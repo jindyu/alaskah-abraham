@@ -42,6 +42,26 @@ export const clockControl = { frozen: false, now: 0 };
 const CAM_EDGE_SIDE = 4;
 const CAM_EDGE_FAR = 3;
 const CAM_EDGE_NEAR = 8;
+/** 레터박스가 들어오고 나가는 빠르기 (1/초, 노아 cutsceneFx 와 같은 dt*4 근사) */
+export const LETTERBOX_RATE = 4;
+/** 컷신 카메라 초점이 목표로 다가가는 빠르기 (1/초, 지수 감쇠라 프레임률과 무관) */
+export const CAM_LERP_RATE = 4.5;
+/** 이보다 멀리 뛰는 초점(무대 이동·순간 이동)은 미끄러지지 않고 바로 옮긴다 (월드 단위) */
+export const CAM_SNAP_DIST = 28;
+/** 컷신이 끝난 뒤 플레이어로 돌아오는 미끄러짐이 이만큼 가까워지면 다시 그대로 따라간다 */
+const CAM_SETTLE_DIST = 0.05;
+
+/** 레터박스 한 프레임 보간 (target 0/1). 거의 닿으면 딱 맞춘다 — dt=0(QA 고정 시계)이면 바로 목표로 */
+export function easeLetterbox(cur: number, target: number, dt: number): number {
+  if (dt <= 0) return target;
+  const next = cur + (target - cur) * Math.min(1, dt * LETTERBOX_RATE);
+  return Math.abs(target - next) < 0.01 ? target : next;
+}
+
+/** 지수 감쇠 보간 계수 (dt 초 동안 rate 로 다가감) */
+export function lerpFactor(dt: number, rate: number): number {
+  return dt <= 0 ? 1 : 1 - Math.exp(-dt * rate);
+}
 
 export interface InputState {
   keys: Set<string>;
@@ -85,6 +105,21 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
   const targetMarkerObj = { x: 0, y: 0, z: 0 };
   const guideOut: GuidanceTarget = { x: 0, z: 0, height: 1, label: '' };
   const focus = new THREE.Vector3();
+  /** 실제로 카메라가 보는 초점 (컷신 중에는 focus 로 미끄러져 다가감) */
+  const camFocus = new THREE.Vector3();
+  /** 컷신 뒤 플레이어로 돌아올 때 남은 어긋남 (플레이어가 걸어도 정해진 빠르기로 줄어듦 — 따라가며 뒤처지지 않게) */
+  const camOff = new THREE.Vector3();
+  // 카메라 상태: [초기화됨, 돌아오기 단계 (0 없음 · 1 컷신 초점 중 · 2 플레이어로 돌아오는 중)] (클로저 let 대신 고정 배열)
+  const CAM_INIT = 0, CAM_SETTLING = 1;
+  const camState = new Uint8Array(2);
+  let camStage: unknown = null;
+
+  // 컷신 공통 정리: 어떤 장면이 끝나거나 건너뛰어져도 기울기·제목 띠·카메라 초점이 남지 않게 (장면별 정리 단계를 빠뜨려도 안전)
+  cutscene.onEnd = () => {
+    pr.resetTilt();
+    hud.cinematicTitle = null;
+    cameraFocus.set(0, 0, 0);
+  };
   const moveInput: MoveInput = { x: 0, z: 0, run: false };
   const EMPTY: { x: number; z: number; r: number }[] = [];
   // 클로저에 잡힌 let 숫자는 쓸 때마다 힙 숫자를 새로 만들므로, 타이머는 고정 Float64Array 에 둔다 (프레임당 할당 0)
@@ -138,6 +173,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
 
     // 고대 우르 대기 중 미세 모래 먼지(Dust Motes) 방출
     const inAnyCutscene = cutsceneEngine.running || cutscene.running;
+    // 레터박스: 컷신 동안 서서히 들어오고 끝나면 서서히 빠진다 (hudFrame 이 letterbox>0 이면 미니맵·목표·안내 마커를 숨김)
+    hud.letterbox = easeLetterbox(hud.letterbox, inAnyCutscene ? 1 : 0, dt);
     if (st && st.urDetails && !inAnyCutscene) {
       if (dt > 0 && Math.random() < 0.22) {
         particles.emit('desert_dust', p.x - 12 + Math.random() * 24, 0.4 + Math.random() * 2.2, p.z - 12 + Math.random() * 24, 1);
@@ -212,7 +249,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
       pp = prompt;
     }
 
-    if (cutscene.running && cameraFocus.lengthSq() > 0) focus.copy(cameraFocus);
+    const sceneFocus = cutscene.running && cameraFocus.lengthSq() > 0;
+    if (sceneFocus) focus.copy(cameraFocus);
     else {
       focus.set(p.x, 0.7, p.z);
       // 지도 가장자리에서는 카메라가 지도 밖(빈 지평선)까지 비추지 않도록 초점을 안쪽으로 붙잡는다
@@ -222,7 +260,25 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
         focus.z = Math.min(Math.max(focus.z, cb.minZ + CAM_EDGE_FAR), cb.maxZ - CAM_EDGE_NEAR);
       }
     }
-    pr.follow(focus);
+    // 카메라 초점: 평소엔 플레이어를 그대로 따라가고, 컷신 초점과 그 뒤 돌아오는 길은 부드럽게 미끄러진다.
+    // 무대가 바뀌었거나(새 무대 불러옴) 멀리 뛰면 바로 옮긴다
+    const stageChanged = st !== camStage;
+    camStage = st;
+    const jump = camFocus.distanceToSquared(focus);
+    if (!camState[CAM_INIT] || stageChanged || jump > CAM_SNAP_DIST * CAM_SNAP_DIST) {
+      camState[CAM_INIT] = 1;
+      camState[CAM_SETTLING] = 0;
+      camFocus.copy(focus);
+    } else if (sceneFocus) {
+      camFocus.lerp(focus, lerpFactor(dt, CAM_LERP_RATE));
+      camState[CAM_SETTLING] = 1;
+    } else if (camState[CAM_SETTLING]) {
+      if (camState[CAM_SETTLING] === 1) { camOff.subVectors(camFocus, focus); camState[CAM_SETTLING] = 2; }
+      camOff.multiplyScalar(1 - lerpFactor(dt, CAM_LERP_RATE));
+      if (camOff.lengthSq() < CAM_SETTLE_DIST * CAM_SETTLE_DIST) { camState[CAM_SETTLING] = 0; camFocus.copy(focus); }
+      else camFocus.addVectors(focus, camOff);
+    } else camFocus.copy(focus);
+    pr.follow(camFocus);
     pr.render();
     hud.draw(dt, pp);
   };

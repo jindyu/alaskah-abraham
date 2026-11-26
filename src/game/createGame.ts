@@ -222,6 +222,7 @@ export function createGame(): void {
       state: () => ({ book: state.book, chapter: state.chapter, stage: stageManager.stage?.id ?? null }),
       goto: (book, chapter, force = true) => flow.loadChapter(book, chapter, force),
       advance: () => flow.advanceChapter(),
+      cancelScript: () => flow.cancelScript(),
     });
   }
 

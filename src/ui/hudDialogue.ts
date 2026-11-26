@@ -469,7 +469,7 @@ export function drawCaption(h: Hud, c: CaptionState) {
   // 줄 수에 맞춰 띠 높이를 키운다 (두 줄 자막이 화면 아래로 잘리지 않게) — 레터박스가 없을 때는 어두운 바탕을 깔아 장면 위에서도 읽히게
   const needH = lines.length * lh - 8 + 18;
   const barH = Math.max(bh, 30, voice ? 0 : needH), textH = Math.max(30, barH - h.edge.bottom), barTop = h.h - h.edge.bottom - textH;
-  if (!voice && h.letterbox <= 0) {
+  if (!voice && bh < barH) { // 레터박스가 들어오는 중이거나 자막이 띠보다 길 때도 읽히게 바탕을 깐다
     g.globalAlpha = a * 0.6;
     g.fillStyle = '#0a0806';
     g.fillRect(0, barTop, h.w, textH + h.edge.bottom);

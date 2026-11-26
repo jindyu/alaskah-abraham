@@ -26,6 +26,8 @@ export interface DevHookDeps {
   state: () => { book: number; chapter: number; stage: string | null };
   goto: (book: number, chapter: number, force?: boolean) => void;
   advance: () => void;
+  /** 연출 뒤에 이어 붙기로 한 장 대본 취소 */
+  cancelScript?: () => void;
 }
 
 /**
@@ -69,7 +71,11 @@ export function installDevHooks(d: DevHookDeps): void {
     setCullInterior: (on: boolean) => { voxelConfig.cullInterior = on; },
     /** QA 용: 다음 N 프레임이 지나면 resolve (rAF 기준) */
     frames: (n: number) => new Promise<void>((res) => { const t = () => (--n <= 0 ? res() : requestAnimationFrame(t)); requestAnimationFrame(t); }),
-    skipCutscenes: () => { cutscene.abort(); cutsceneEngine.stop(); },
+    skipCutscenes: () => {
+      // 완료 콜백은 부른다 (장 완료가 컷신 끝에 걸린 장). 스테이징이 끝나며 바로 이어 붙는 장 대본(마이크로태스크)도 함께 멈춘다
+      d.cancelScript?.();
+      cutscene.skipToEnd(); cutsceneEngine.stop();
+    },
     /** QA 용: 끝낸 장·한 선택을 채워 넣는다 (장 선택 화면의 ✓·선택 요약을 증거 스크린샷에 담기 위해) */
     setProgress: (done: string[], picks: Record<string, string>) => {
       for (const k of done) (hud.doneChapters as Set<string>).add(k);

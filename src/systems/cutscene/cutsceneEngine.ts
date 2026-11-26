@@ -8,6 +8,7 @@ import type { Hud } from '../../ui/hud';
 import type { PixelRenderer } from '../../renderer/pixelRenderer';
 import type { ParticleManager } from '../../renderer/particles';
 import { tr } from '../../i18n/tr';
+import { SKIP_GUARD } from './cutscene';
 
 export interface CutsceneStep {
   step_type: string;
@@ -37,6 +38,8 @@ export class CutsceneEngine {
   private cameraTarget: { toX: number; toZ: number; startX: number; startZ: number; t: number; dur: number } | null = null;
   private followingActorId: string | null = null;
   private arrivedIds: string[] = [];
+  /** 지금 대사가 뜬 뒤 흐른 시간 (초) — SKIP_GUARD 전의 넘기기 입력은 버린다 */
+  private stepAge = 0;
 
   constructor(host: CutsceneHost) {
     this.host = host;
@@ -71,6 +74,8 @@ export class CutsceneEngine {
   advance(): void {
     if (!this.isRunning) return;
     if (this.waitingForAdvance) {
+      // 대사가 막 떴을 때의 입력은 버린다 (상호작용을 연 E 키·연타가 첫 대사를 건너뛰지 않게)
+      if (this.stepAge <= SKIP_GUARD) return;
       this.waitingForAdvance = false;
       this.host.audio.stopVoice();
       this.currentStepIndex++;
@@ -83,6 +88,7 @@ export class CutsceneEngine {
 
   update(dt: number): void {
     if (!this.isRunning) return;
+    this.stepAge += dt;
 
     // ── 카메라 추적/이동 ──
     if (this.followingActorId) {
@@ -178,6 +184,7 @@ export class CutsceneEngine {
         // 보이스 클립은 한국어뿐이다: 영어 모드에서는 화자별 블립으로 대사가 넘어가는 소리를 대신한다
         if (!isKo()) this.host.audio.playVoiceBlip(step.speaker || 'narrator');
         this.waitingForAdvance = true;
+        this.stepAge = 0;
         break;
       }
 

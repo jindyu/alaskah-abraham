@@ -2,6 +2,8 @@ import type { LegacyStep } from './chapterScript';
 import { dialogueOnlySteps, traditionSources, withChapterIntro } from './chapterScript';
 import { tr } from '../i18n/tr';
 import { after } from './timers';
+import { afterCutsceneEnds } from '../systems/cutscene/cutscene';
+import { noteError } from '../core/diagnostics';
 
 type BookScript = { default: { chapters: Array<{ steps: LegacyStep[] }> } };
 
@@ -15,6 +17,7 @@ export const BOOK_SCRIPTS: Record<number, () => Promise<BookScript>> = {
   6: () => import('../data/books/abraham_6.json') as unknown as Promise<BookScript>,
 };
 
+/** 연출 끝 알림(afterStaging)을 놓쳤을 때를 위한 안전망 폴링 간격 — 평소엔 알림으로 곧바로 잇는다 */
 const STAGING_POLL_MS = 400;
 
 export interface ChapterMeta { title?: string; summary?: string; tags?: string[] }
@@ -28,6 +31,11 @@ export interface PlaybackDeps {
   busy: () => boolean;
   /** 이 장의 연출(staging)이 재생 중인가 — 그렇다면 연출이 끝난 뒤에 원래 대사를 이어서 보인다 (대사를 건너뛰지 않는다) */
   stagingRunning?: () => boolean;
+  /**
+   * 연출이 끝나는 순간 한 번 부를 콜백을 건다 (기본: 모든 Cutscene 종료 알림 afterCutsceneEnds).
+   * 폴링 틈(최대 STAGING_POLL_MS) 동안 조작·미니맵이 잠깐 돌아왔다 사라지는 깜빡임을 없앤다
+   */
+  afterStaging?: (resume: () => void) => void;
   playSteps: (steps: unknown[]) => void;
   toast: (key: string, icon: null, text: string, count?: number, life?: number) => void;
   /** 테스트에서 대본 로더를 바꿔 끼울 수 있게 (기본: BOOK_SCRIPTS) */
@@ -47,6 +55,7 @@ export function createChapterPlayback(d: PlaybackDeps): ChapterPlayback {
   let token = 0;
   const announcedBooks = new Set<number>();
   const load = d.loadScript ?? ((b: number) => BOOK_SCRIPTS[b]());
+  const afterStaging = d.afterStaging ?? afterCutsceneEnds;
 
   function play(retry = true): void {
     const book = d.getBook();
@@ -56,7 +65,11 @@ export function createChapterPlayback(d: PlaybackDeps): ChapterPlayback {
       // 연출이 먼저 나오는 장: 끝날 때까지 기다렸다가 원래 대사를 재생한다 (타이머라 프레임 루프와 무관, 장이 바뀌면 stale 로 버려진다)
       if (d.stagingRunning?.()) {
         const my0 = ++token;
-        after(() => { if (my0 === token && book === d.getBook() && chapter === d.getChapter()) play(retry); }, STAGING_POLL_MS);
+        const resume = (): void => { if (my0 === token && book === d.getBook() && chapter === d.getChapter()) play(retry); };
+        // 연출이 끝나는 즉시 대본을 잇는다 (대본은 미리 불러 두어 끝나자마자 같은 프레임 안에 시작되게)
+        afterStaging(resume);
+        load(book).catch((e) => noteError('chapterPlayback:prefetch', e)); // 실패해도 본 재생 경로가 다시 시도하고 알린다
+        after(resume, STAGING_POLL_MS); // 안전망: 알림이 오지 않는 경로(테스트 대역 등)
       }
       return;
     }

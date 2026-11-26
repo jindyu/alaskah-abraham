@@ -19,6 +19,26 @@ export interface VoiceSink {
 
 export const SKIP_BEGIN = 'skip-begin';
 export const SKIP_END = 'skip-end';
+/** 단계(자막)가 시작된 뒤 이 시간(초)이 지나야 넘기기 입력을 받는다 — 장면을 연 E 키가 첫 자막을 건너뛰지 않게 (노아: age > 0.6) */
+export const SKIP_GUARD = 0.6;
+/** 음성이 자막보다 길 때 붙잡아 두는 상한 (초) */
+export const VOICE_HOLD_MAX = 30;
+/** 음성이 끝난 뒤 자막을 조금 더 남겨 두는 여유 (초) */
+export const VOICE_HOLD_TAIL = 0.5;
+/** 음성 길이에 맞춘 자막 유지 시간 (노아 holdForVoice 와 같은 식) */
+export const holdForVoice = (hold: number, duration: number): number => Math.max(hold, Math.min(VOICE_HOLD_MAX, duration + VOICE_HOLD_TAIL));
+
+/** 어떤 Cutscene 이든 끝나면(정상 종료·중단) 한 번 부를 콜백들 — 연출 뒤에 장 대본을 곧바로 잇는 데 쓴다 (폴링 틈 없음) */
+let endWaiters: Array<() => void> = [];
+export function afterCutsceneEnds(cb: () => void): void { endWaiters.push(cb); }
+function flushEndWaiters(): void {
+  if (endWaiters.length === 0) return;
+  const list = endWaiters;
+  endWaiters = [];
+  for (let i = 0; i < list.length; i++) {
+    try { list[i](); } catch (e) { noteError('cutscene:waiter', e); }
+  }
+}
 
 export type Step =
   | { wait: number }
@@ -55,6 +75,13 @@ export class Cutscene {
   tag = '';
   audio?: VoiceSink | null = null;
   private currentVoice: HTMLAudioElement | null = null;
+  /** 지금 자막의 유지 시간을 음성 길이로 이미 늘렸나 (메타데이터가 늦게 오므로 프레임마다 한 번 확인) */
+  private voiceHoldDone = false;
+  /**
+   * 장면이 끝나거나(건너뛰기 포함) 중단될 때 항상 부르는 공통 정리 (기울기·제목 띠·카메라 초점 되돌리기).
+   * 개별 장면이 정리 단계를 빠뜨려도 새지 않게 한곳에서 보장한다 (frameLoop 가 연결)
+   */
+  onEnd: ((tag: string) => void) | null = null;
 
   constructor(audio?: VoiceSink | null) {
     if (audio !== undefined) this.audio = audio;
@@ -83,6 +110,8 @@ export class Cutscene {
 
   play(steps: Step[], onDone?: () => void, tag = '') {
     this.stopVoice();
+    // 돌던 장면을 새 장면이 대신하면 이전 장면의 기울기·제목이 새지 않게 먼저 정리한다 (새 장면의 첫 단계가 다시 정함)
+    if (this.running) this.runEnd();
     this.steps = steps;
     this.i = 0;
     this.t = 0;
@@ -93,10 +122,17 @@ export class Cutscene {
     this.enter();
   }
 
+  /** 지금 단계가 시작된 뒤 흐른 시간 (초) */
+  get stepAge(): number { return this.t; }
+
   key(e: KeyboardEvent) {
-    if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) {
-      this.skip = true;
-      if (this.caption) this.stopVoice();
+    const c = e.code;
+    if ((c === 'KeyE' || c === 'Enter' || c === 'Space') && !e.repeat) {
+      // 단계가 막 시작했을 때의 입력은 버린다 (장면을 연 키·연타가 첫 자막을 건너뛰지 않게)
+      if (this.running && this.t > SKIP_GUARD) {
+        this.skip = true;
+        if (this.caption) this.stopVoice();
+      }
     }
     if (e.code === 'Escape' && !e.repeat && this.running) {
       this.stopVoice();
@@ -129,6 +165,7 @@ export class Cutscene {
     this.i = end;
     this.skip = false;
     this.t = 0;
+    this.enter(); // SKIP_END 표시를 지나 다음 단계로 (표시 단계에서 멈춰 있지 않게)
   }
 
   private enter() {
@@ -151,6 +188,7 @@ export class Cutscene {
         }
         const hold = s.hold ?? Math.max(2.5, text.length * 0.12);
         this.caption = { text, style: s.style ?? 'narration', speaker: s.speaker, age: 0, hold };
+        this.voiceHoldDone = false;
 
         const a = this.getAudio();
         if (a && typeof a.playVoice === 'function') {
@@ -187,8 +225,17 @@ export class Cutscene {
     const s = this.steps[this.i];
 
     if ('caption' in s && this.caption) {
-      this.caption.age += dt;
-      if (this.skip || this.caption.age >= this.caption.hold) {
+      const cap = this.caption;
+      cap.age += dt;
+      // 음성 길이가 알려지면(메타데이터) 그 자막을 음성이 끝날 때까지 붙잡아 둔다 (모르면 쓴 hold 그대로)
+      if (!this.voiceHoldDone && this.currentVoice) {
+        const d = this.currentVoice.duration;
+        if (d > 0 && d < Infinity) {
+          cap.hold = holdForVoice(cap.hold, d);
+          this.voiceHoldDone = true;
+        }
+      }
+      if ((this.skip && cap.age > SKIP_GUARD) || cap.age >= cap.hold) {
         this.stopVoice();
         this.caption = null;
         this.skip = false;
@@ -231,24 +278,49 @@ export class Cutscene {
         this.t = 0;
         this.i++;
         this.enter();
-      }
+      } else this.skip = false; // 넘길 수 없는 대기 중 누른 입력이 다음 자막까지 남지 않게
       return;
     }
   }
 
+  /** 공통 정리 (onEnd) */
+  private runEnd() {
+    const f = this.onEnd;
+    if (!f) return;
+    try { f(this.tag); } catch (e) { noteError('cutscene:onEnd', e); }
+  }
+
   finish() {
     this.stopVoice();
+    const was = this.running;
     this.running = false;
     this.caption = null;
+    this.skip = false;
+    if (was) this.runEnd();
     const done = this.onDone;
     this.onDone = null;
     if (done) done();
+    if (was) flushEndWaiters();
+  }
+
+  /** 남은 단계를 건너뛰고 끝난 것으로 친다 (QA·개발 훅용): abort 와 같되 완료 콜백(onDone)을 부른다 */
+  skipToEnd() {
+    const cb = this.running ? this.onDone : null;
+    this.abort();
+    if (cb) cb();
   }
 
   abort() {
     this.stopVoice();
+    const was = this.running;
     this.running = false;
     this.caption = null;
+    this.skip = false;
     this.steps = [];
+    this.onDone = null;
+    if (was) {
+      this.runEnd();
+      flushEndWaiters();
+    }
   }
 }

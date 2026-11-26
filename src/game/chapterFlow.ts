@@ -73,6 +73,8 @@ export interface ChapterFlow {
   advanceChapter(): void;
   setupInteractiveLoop(): void;
   markChapterDone(): void;
+  /** 연출 뒤에 이어 붙기로 한 장 대본을 취소한다 (QA 의 컷신 건너뛰기용) */
+  cancelScript(): void;
 }
 
 /**
@@ -135,7 +137,8 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
   function setupInteractiveLoop(): void {
     loopWired = true;
     wireActions();
-    if (state.book >= 2 && state.book <= 6 && interactions.size > 0) {
+    // 1~6권 모두 장마다 그 장의 행동만 건다 (1권도 장별 루프)
+    if (state.book >= 1 && state.book <= 6 && interactions.size > 0) {
       // 서명은 (권, 장)별: 끝낸 장의 기록이 같은 행동 id 를 등록하는 다른 장을 비우지 않는다
       const sig = loopSignature(state.book, idsOf(), state.chapter);
       // 이미 끝낸 루프는 반복하지 않는다 (장 선택으로 직접 들어오면 다시 플레이 가능)
@@ -275,7 +278,7 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     audio.playBgm(stage.bgm);
     audio.playAmbience(stage.ambience);
 
-    // 1권인 경우: alaskah-noah 스타일의 풍부한 우르 시가지와 액션 루프 구동!
+    // 1권: 장마다 그 장의 행동(우르 공방 세 장 + 단계형 루프)을 걸고, 들어올 때 연출을 먼저 보인다
     if (state.book === 1) {
       setupInteractiveLoop();
       // 첫 시작 시 인트로 재생
@@ -313,5 +316,7 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     // (다시 걸면 이어하기로 되살린 진행이나 대사 중에 한 행동이 지워진다). 프롤로그·아우트로는 여기서 처음 건다
     setupInteractiveLoop: () => { if (!loopWired) setupInteractiveLoop(); },
     markChapterDone,
+    /** 연출 뒤에 이어 붙기로 한 장 대본을 취소한다 (QA 의 컷신 건너뛰기용) */
+    cancelScript: () => playback.cancel(),
   };
 }
