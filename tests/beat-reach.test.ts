@@ -21,7 +21,8 @@ describe('단계형 루프 도달 가능성', () => {
   const cases: Array<[number, number, StageId, string?]> = [
     [1, 7, 'ur_furnace', '담대히 선포'], [1, 7, 'ur_furnace', '침묵으로 맞섬'],
     [2, 8, 'mamre', '롯을 염려함'], [2, 8, 'mamre', '하나님께 맡김'], [6, 3, 'beersheba', '곁에 앉음'], [6, 3, 'beersheba', '사라 이야기'],
-    [1, 6, 'ur_palace'], [1, 7, 'ur_furnace'], [1, 9, 'haran'], [1, 11, 'esau_camp'],
+    [1, 0, 'ur_workshop'], [1, 1, 'ur_workshop'], [1, 2, 'ur_workshop'], [1, 6, 'ur_palace'], [1, 7, 'ur_furnace'],
+    [1, 8, 'ur_workshop'], [1, 9, 'haran'], [1, 10, 'ur_workshop'], [1, 11, 'esau_camp'], [1, 12, 'esau_camp'],
     [2, 4, 'ur_palace'], [2, 8, 'mamre'], [4, 4, 'beersheba'], [5, 4, 'shechem_bethel'],
     [6, 2, 'beersheba'], [6, 3, 'beersheba'], [6, 5, 'beersheba'],
   ];

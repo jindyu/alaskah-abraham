@@ -4,7 +4,7 @@
 export const PICK_AT: Record<string, readonly [number, number]> = {
   palace_answer: [1, 6],
   haran_depart: [1, 9],
-  esau_eat: [1, 11],
+  esau_eat: [1, 12],
   war_envoy: [2, 4],
   archery_target: [3, 2],
   sarah_tent: [3, 4],

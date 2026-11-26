@@ -56,14 +56,14 @@ export function createBook1IntroSteps(c: SceneContext): Step[] {
       c.audio.playBgm('bgm_nimrod_empire');
     } },
     { wait: 0.8 },
-    { caption: '함의 자손 구스가 사냥꾼 니므롯을 낳았고, 그의 마음속에 하나님이 정하신 운명에 대한 반감이 싹텄다.', hold: 4.5, voice: { chapter: '000_noahs_curse', role: 'narrator', text: '그의 마음속에서, 보이지 않는 손이 정해놓은 운명에 대한 반감이 조용히 자라났다.' } },
+    { caption: '함의 자손 구스가 사냥꾼 니므롯을 낳았다. 전해오는 이야기에 따르면, 그의 마음속에는 하나님이 정하신 운명에 대한 반감이 싹텄다고 한다.', hold: 5.0, voice: { chapter: '000_noahs_curse', role: 'narrator', text: '그의 마음속에서, 보이지 않는 손이 정해놓은 운명에 대한 반감이 조용히 자라났다.' } },
     { caption: '사람들은 시날 평지에 모여 견고한 벽돌과 역청으로 하늘에 닿을 거대한 탑을 쌓기 시작했다.', hold: 4.5, voice: { chapter: '005_tower_of_babel', role: 'narrator', text: '니므롯과 그를 따르는 무리가 시날 땅 평지에 이르러 정착하였으니,' } },
     { caption: '"우리의 이름을 내고 온 지면에 흩어짐을 면하자!" 오만한 제국 바벨의 시작이었다.', hold: 4.0 },
     { caption: '여호와께서 강림하사 사람들의 언어를 혼잡하게 하시고 온 지면에 흩으셨다.', hold: 4.2 },
     { do: () => {
       c.setCameraFocus(-18, 3.5, -12); // 우르 도시 전경으로 이동
     } },
-    { caption: '그러나 흩어진 땅에서도 용사 니므롯은 스스로 신이 되었고, 온 세상은 우상 숭배로 어두워졌다.', hold: 4.5 },
+    { caption: '전해오는 이야기에 따르면, 흩어진 땅에서도 용사 니므롯은 스스로 신이 되었고, 온 세상은 우상 숭배로 어두워졌다고 한다.', hold: 5.0 },
 
     // ── 3막: 갈대아 우르와 청년 아브람 ──
     { do: () => {
@@ -80,15 +80,8 @@ export function createBook1IntroSteps(c: SceneContext): Step[] {
     { do: () => {
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      // 장 선택으로 다른 무대(왕궁·풀무불 등)에서 이 씬이 재생될 때는 우르 목표로 덮어쓰지 않는다
-      const stageId = c.stageManager?.stage?.id;
-      if (!stageId || stageId === 'ur_workshop') {
-        c.hud.goalCategory = '제1권 · 갈대아 우르';
-        c.hud.goal = '우르 거리와 공방 둘러보기\n▪ 식구들과 대화하기 (0/2)\n▪ 공방 작은 우상 살펴보기 (0/3)';
-        c.hud.goalProgress = { current: 0, total: 5, label: '0/5' };
-        c.hud.hint = '거리의 식구들과 대화하고 공방 안 우상을 조사하자';
-        c.hud.toast('start-walk', null, 'WASD나 화살표 키로 움직이고, E키나 클릭으로 대화해보자');
-      }
+      // 목표 패널은 이 장(1권 1장 프롤로그)의 상호작용 루프가 정한다 — 뒷장(우상 공방)의 목표로 덮어쓰지 않는다
+      c.hud.toast('start-walk', null, 'WASD나 화살표 키로 움직이고, E키나 클릭으로 대화해보자');
     } },
   ];
 }
@@ -229,8 +222,9 @@ export function createFurnaceMiracleSteps(c: SceneContext): Step[] {
   return [
     // ── 1. 오프닝 셋업 & 왕실 테라스 니므롯과 풀무불 가마 ──
     { do: () => {
-      // 1) 풀무불 전용 스테이지 로드
-      c.stageManager?.loadStage('ur_furnace');
+      // 1) 풀무불 전용 스테이지 로드 (이미 풀무불 무대면 다시 짓지 않는다) + 가마 소리
+      if (c.stageManager?.stage?.id !== 'ur_furnace') c.stageManager?.loadStage('ur_furnace');
+      c.audio.playAmbience('amb_furnace');
       furnaceStage = c.stageManager?.stage?.furnaceDetails ?? null;
 
       // 2) 플레이어 숨김 및 연출 그룹 생성
@@ -468,8 +462,9 @@ export function createFurnaceMiracleSteps(c: SceneContext): Step[] {
       c.audio.playSfx('crowd_murmur');
     } },
     { caption: '왕실 테라스에서 화로를 내려다보던 니므롯은 경악하여 왕권을 상징하는 황금 홀을 떨어뜨렸다!', hold: 4.8 },
-    { caption: '니므롯: "우리가 결박하여 불 속에 던진 자는 한 사람이 아니었느냐? 어찌하여 네 사람이 자유롭게 거닐고 있느냐!"', hold: 5.2 },
-    { caption: '니므롯: "그 넷째의 모습은... 신들의 아들과 같도다...!"', hold: 4.2 },
+    // 다니엘 3장(세 친구와 넷째)이 아니라 아브람 전승: 불 속에는 아브람 한 사람과 그를 건진 천사뿐이다
+    { caption: '니므롯: "우리가 결박하여 불 속에 던진 자는 한 사람이 아니었느냐? 어찌하여 그 곁에 또 하나가 함께 거닐고 있느냐!"', hold: 5.2 },
+    { caption: '전해오는 이야기에 따르면, 불 속에서 아브람과 함께 거닌 이는 하나님이 보내신 천사였다고 한다.', hold: 4.6 },
 
     // ── 7. 가족의 찬양과 아브람의 당당한 개선 ──
     { do: () => {
@@ -480,7 +475,7 @@ export function createFurnaceMiracleSteps(c: SceneContext): Step[] {
       lotActor?.showBubble('!');
       c.audio.playSfx('crowd_cheer');
     } },
-    { caption: '아버지 데라와 사래, 롯은 살아계신 하나님의 위대한 권능 앞에 눈물 흘리며 찬양을 드렸다.', hold: 4.6 },
+    { caption: '전해오는 이야기에 따르면, 아버지 데라와 사래, 롯은 살아계신 하나님의 위대한 권능 앞에 눈물 흘리며 찬양을 드렸다고 한다.', hold: 5.0 },
     { do: () => {
       c.renderer.setTilt(28);
       c.setCameraFocus(0, 1.2, 0.5);
@@ -533,8 +528,8 @@ export function createFurnaceMiracleSteps(c: SceneContext): Step[] {
   ];
 }
 
-/** 4. 우르 출향 캐러밴과 하란 도착, 데라의 임종 (피날레 컷신) */
-export function createHaranSteps(c: SceneContext): Step[] {
+/** 4-1. 우르 성문을 나서는 행렬 (1권 「제7장 · 밤중의 탈출」의 맺음, 창 11:31). 우르 공방 무대의 동쪽 성문에서 재생한다 */
+export function createUrDepartureSteps(c: SceneContext): Step[] {
   const cutsceneActors: Actor[] = [];
   let cutsceneGroup: THREE.Group | null = null;
   let abramActor: Actor | null = null;
@@ -543,16 +538,13 @@ export function createHaranSteps(c: SceneContext): Step[] {
   let terahActor: Actor | null = null;
 
   const cleanupActors = () => {
-    if (cutsceneGroup && c.scene) {
-      c.scene.remove(cutsceneGroup);
-      cutsceneActors.forEach((a) => a.dispose());
-      cutsceneActors.length = 0;
-      cutsceneGroup = null;
-    }
+    if (cutsceneGroup && c.scene) c.scene.remove(cutsceneGroup);
+    for (const a of cutsceneActors) a.dispose();
+    cutsceneActors.length = 0;
+    cutsceneGroup = null;
   };
 
   return [
-    // ── 1막: 갈대아 우르 성문 출향 캐러밴 ──
     { do: () => {
       cleanupActors();
       cutsceneGroup = new THREE.Group();
@@ -584,9 +576,7 @@ export function createHaranSteps(c: SceneContext): Step[] {
       cutsceneActors.push(abramActor, saraiActor, lotActor, terahActor);
       cutsceneGroup.add(abramActor.root, saraiActor.root, lotActor.root, terahActor.root);
 
-      if (c.player && 'root' in c.player) {
-        c.player.root.visible = false;
-      }
+      c.player.root.visible = false;
     } },
     {
       animate: 2.8,
@@ -611,9 +601,42 @@ export function createHaranSteps(c: SceneContext): Step[] {
         c.setCameraFocus(22.0 + stepOffset * 0.8, 1.4, 3.5);
       },
     },
+    { do: () => { c.hud.cinematicTitle = null; } },
     { caption: '풀무불의 기적으로 니므롯의 손에서 벗어난 아브람은, 온 집안과 가축을 이끌고 우르 성문을 나섰다.', hold: 4.8 },
     { caption: '거대한 지구라트와 갈대아 우르의 도성이 석양 너머로 아득히 작아져 갔다.', hold: 4.5 },
+    { do: () => {
+      cleanupActors();
+      c.renderer.resetTilt();
+      c.hud.cinematicTitle = null;
+      c.player.root.visible = true;
+    } },
+  ];
+}
 
+/** 4. 우르 출향 캐러밴과 하란 도착, 데라의 임종 (개발용 통합 컷신: 행렬 → 하란) */
+export function createHaranSteps(c: SceneContext): Step[] {
+  return [...createUrDepartureSteps(c), ...createHaranArrivalSteps(c)];
+}
+
+/** 4-2. 하란 도착, 데라의 임종과 하란의 재소명 (창 11:32-12:4) */
+export function createHaranArrivalSteps(c: SceneContext): Step[] {
+  const cutsceneActors: Actor[] = [];
+  let cutsceneGroup: THREE.Group | null = null;
+  let abramActor: Actor | null = null;
+  let saraiActor: Actor | null = null;
+  let lotActor: Actor | null = null;
+  let terahActor: Actor | null = null;
+
+  const cleanupActors = () => {
+    if (cutsceneGroup && c.scene) {
+      c.scene.remove(cutsceneGroup);
+      cutsceneActors.forEach((a) => a.dispose());
+      cutsceneActors.length = 0;
+      cutsceneGroup = null;
+    }
+  };
+
+  return [
     // ── 2막: 하란 오아시스 도착과 아버지 데라의 임종 ──
     { do: () => {
       cleanupActors();
@@ -621,7 +644,8 @@ export function createHaranSteps(c: SceneContext): Step[] {
       cutsceneGroup.name = 'haran_scene_group';
       c.scene?.add(cutsceneGroup);
 
-      c.stageManager?.loadStage('haran');
+      if (c.stageManager?.stage?.id !== 'haran') c.stageManager?.loadStage('haran');
+      c.player.root.visible = false;
       c.audio.playBgm('bgm_lament');
       c.hud.cinematicTitle = '하란의 장막\n아버지 데라의 안식 (창 11:32)';
       c.hud.unlockCodex('terah_peace');
@@ -660,7 +684,7 @@ export function createHaranSteps(c: SceneContext): Step[] {
       c.audio.playSfx('ui_confirm');
     } },
     { caption: '데라는 장막에서 마지막 숨을 몰아쉬며, 아들 아브람의 손을 굳게 잡았다.', hold: 4.2 },
-    { caption: '데라: "아브람아... 네가 만난 살아계신 하나님을... 결코 의심하지 말고 끝까지 따라가거라..."', hold: 5.0 },
+    { caption: '전해오는 이야기에 따르면, 데라는 마지막에 아들에게 이렇게 말했다고 한다. "아브람아... 네가 만난 살아계신 하나님을... 결코 의심하지 말고 끝까지 따라가거라..."', hold: 5.6 },
     { caption: '향년 205세로 데라가 평안히 눈을 감았다. 아브람과 사래, 롯은 깊이 애도하며 돌무덤을 쌓았다.', hold: 4.6 },
     { wait: 1.0 },
 
@@ -709,7 +733,7 @@ export function createHaranSteps(c: SceneContext): Step[] {
       if (c.player && 'root' in c.player) {
         c.player.root.visible = true;
       }
-      c.hud.cinematicTitle = '하란의 안식과 대소명\n약속의 땅으로의 결단';
+      c.hud.cinematicTitle = null; // 타이틀 띠가 장면 뒤에 남지 않게
       c.hud.celebrate('하란 여정 완료', '약속의 땅으로 부르심을 받은 아브람!');
     } },
   ];
@@ -739,7 +763,7 @@ export function createNimrodTrialSteps(c: SceneContext, onTrialComplete?: () => 
   return [
     // 1막: 바벨 이슈타르 왕궁 진입
     { do: () => {
-      c.stageManager?.loadStage('ur_palace');
+      if (c.stageManager?.stage?.id !== 'ur_palace') c.stageManager?.loadStage('ur_palace');
       c.player.root.visible = false;
 
       cutsceneGroup = new THREE.Group();
@@ -788,7 +812,7 @@ export function createNimrodTrialSteps(c: SceneContext, onTrialComplete?: () => 
     } },
     { wait: 1.2 },
     { do: () => { c.hud.cinematicTitle = null; } },
-    { caption: '우상을 부순 죄목으로 체포된 아브람은, 바벨의 황제 니므롯의 푸른 유약벽돌 궁정으로 끌려왔다.', hold: 4.5 },
+    { caption: '전해오는 이야기에 따르면, 우상을 부순 죄목으로 체포된 아브람은 바벨의 황제 니므롯의 푸른 유약벽돌 궁정으로 끌려왔다고 한다.', hold: 4.8 },
     { do: () => {
       nimrodActor?.showBubble('anger');
       c.setCameraFocus(0, 2.8, -10.5);
@@ -821,6 +845,8 @@ export function createNimrodTrialSteps(c: SceneContext, onTrialComplete?: () => 
     { do: () => {
       cleanupActors();
       c.renderer.resetTilt();
+      c.hud.cinematicTitle = null;
+      c.player.root.visible = true; // 장면만 따로 끝나도(다음 장면이 이어지지 않아도) 주인공이 사라진 채 남지 않게
       if (onTrialComplete) onTrialComplete();
     } },
   ];
@@ -847,7 +873,7 @@ export function createEsauLentilStewSteps(c: SceneContext, onComplete?: () => vo
   return [
     // 1막: 시대 전환 - 가나안 헤브론 장막
     { do: () => {
-      c.stageManager?.loadStage('esau_camp');
+      if (c.stageManager?.stage?.id !== 'esau_camp') c.stageManager?.loadStage('esau_camp');
       c.player.root.visible = false;
 
       cutsceneGroup = new THREE.Group();
@@ -924,7 +950,7 @@ export function createEsauLentilStewSteps(c: SceneContext, onComplete?: () => vo
       c.player.root.visible = true;
       c.renderer.resetTilt();
       c.hud.celebrate('제1권 [불과 팥죽] 완주', '믿음과 언약의 대단원!');
-      c.hud.cinematicTitle = '제1권 · 불과 팥죽 완주\n제2권 [약속의 땅]으로 이어집니다';
+      c.hud.cinematicTitle = null; // 완주 알림은 celebrate 배너가 맡는다 (타이틀 띠가 다음 장 위에 남지 않게)
       if (onComplete) onComplete();
     } },
   ];

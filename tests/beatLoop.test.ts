@@ -34,19 +34,20 @@ describe('beatLoop', () => {
 
 import { setupBook1Beats } from '../src/systems/actions/book1Beats';
 describe('book1Beats', () => {
-  it('궁정·풀무불·하란·에서 진영 장에 루프를 걸고 그 밖의 장은 걸지 않는다', () => {
+  it('단계형 장(공방 세 장 3·4·5 를 뺀 1권 모든 장)에 루프를 걸고, 공방 세 장과 무대가 맞지 않는 장은 걸지 않는다', () => {
     const mk = () => ({
       interactions: new Interactions(),
       hud: { goal: '', goalProgress: null, toast: () => undefined } as unknown as Hud,
       audio: { playVoiceBlip: () => undefined } as unknown as AudioManager,
       onComplete: () => undefined,
     });
-    for (const [stage, ch] of [['ur_palace', 6], ['ur_furnace', 7], ['haran', 9], ['esau_camp', 11]] as const) {
+    for (const [stage, ch, n] of [['ur_workshop', 0, 3], ['ur_workshop', 1, 3], ['ur_workshop', 2, 3], ['ur_palace', 6, 5], ['ur_furnace', 7, 5], ['ur_workshop', 8, 3], ['haran', 9, 5], ['ur_workshop', 10, 3], ['esau_camp', 11, 3], ['esau_camp', 12, 4]] as const) {
       const d = mk();
-      expect(setupBook1Beats({ ...d, stageId: stage, chapterIndex: ch })).toBe(true);
-      expect(d.interactions.size).toBe(5);
+      expect(setupBook1Beats({ ...d, stageId: stage, chapterIndex: ch }), `${ch}`).toBe(true);
+      expect(d.interactions.size, `${ch}`).toBe(n);
     }
-    expect(setupBook1Beats({ ...mk(), stageId: 'esau_camp', chapterIndex: 12 })).toBe(false);
+    for (const ch of [3, 4, 5]) expect(setupBook1Beats({ ...mk(), stageId: 'ur_workshop', chapterIndex: ch })).toBe(false);
+    expect(setupBook1Beats({ ...mk(), stageId: 'haran', chapterIndex: 12 })).toBe(false);
   });
 });
 

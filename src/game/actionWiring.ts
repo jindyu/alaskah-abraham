@@ -6,15 +6,12 @@ import type { ParticleManager } from '../renderer/particles';
 import type { Cutscene } from '../systems/cutscene/cutscene';
 import type { SceneContext } from '../systems/scenes/book1/book1Scenes';
 import type { StageInfo } from '../world/stageManager';
-import { bookStartTarget } from './progression';
 import { setupBook1Actions } from '../systems/actions/book1Actions';
 import { setupBook2Actions } from '../systems/actions/book2Actions';
 import { setupBook3Actions } from '../systems/actions/book3Actions';
 import { setupBook4Actions } from '../systems/actions/book4Actions';
 import { setupBook5Actions } from '../systems/actions/book5Actions';
 import { setupBook6Actions } from '../systems/actions/book6Actions';
-import { setupBook1Beats } from '../systems/actions/book1Beats';
-import { setupBook1LentilActions } from '../systems/actions/book1LentilActions';
 
 /** 장 상호작용 루프를 거는 데 필요한 것 (createGame 이 넘겨 줌 — 클로저 상태에 직접 닿지 않는다) */
 export interface WireDeps {
@@ -40,13 +37,14 @@ export interface WireDeps {
   getTrait: GetTrait;
 }
 
-/** (권, 장, 무대) 에 맞는 액션 모듈을 골라 상호작용을 등록한다. 어디에도 해당하지 않으면 1권 팥죽 단일 상호작용 */
+/** (권, 장, 무대) 에 맞는 액션 모듈을 골라 상호작용을 등록한다. 어디에도 해당하지 않으면 아무것도 걸지 않는다 */
 export function wireChapterActions(d: WireDeps): void {
   /** 선택(갈래) 읽기/기록 — 액션 모듈마다 같은 두 함수를 넘기므로 한 곳에 모은다 (3권은 기록만 쓰지만 같이 받아도 무해) */
   const picks = { getPick: d.getPick, setPick: d.setPick };
   if (d.book === 1) {
     const st = d.stage;
-    if (st && st.urDetails) {
+    if (st) {
+      // 1권도 장마다 그 장의 행동만 건다 (우르 공방 세 장 + 단계형 루프). 장을 마치면 다음 장, 마지막 장이면 2권으로
       setupBook1Actions({
         interactions: d.interactions,
         hud: d.hud,
@@ -55,10 +53,11 @@ export function wireChapterActions(d: WireDeps): void {
         cutscene: d.cutscene,
         sceneCtx: d.sceneCtx,
         urStage: st.urDetails,
+        stageId: st.id,
+        chapterIndex: d.chapter,
+        ...picks,
         onBook1Complete: () => {
-          // 1권은 한 장소에서 전체 서사를 끝내는 통합 루프라 다음 장이 아니라 2권으로 넘어간다
-          const target = bookStartTarget(2);
-          d.loadChapter(target.book, target.chapter);
+          d.advanceChapter();
         },
       });
       return;
@@ -171,24 +170,6 @@ export function wireChapterActions(d: WireDeps): void {
     }
   }
 
-  if (d.book === 1) {
-    const st1 = d.stage;
-    if (st1 && setupBook1Beats({
-      interactions: d.interactions, hud: d.hud, audio: d.audio, stageId: st1.id, chapterIndex: d.chapter,
-      onComplete: () => { d.advanceChapter(); },
-      ...picks,
-    })) return;
-  }
-
-  setupBook1LentilActions({
-    interactions: d.interactions,
-    hud: d.hud,
-    audio: d.audio,
-    particles: d.particles,
-    bookIndex: d.book,
-    chapterIndex: d.chapter,
-    onLoopComplete: () => {
-      d.advanceChapter();
-    },
-  });
+  // 프롤로그·아우트로 등 액션 모듈이 없는 장: 아무것도 걸지 않는다 (장 흐름의 '다음 이야기로' 안전망이 대신한다)
+  d.interactions.clear();
 }
