@@ -331,6 +331,27 @@ export function drawPauseMenu(h: Hud): void {
   h.pauseItemRects.length = items.length;
 }
 
+/** 도움말 표 (한국어 원문 — 그릴 때 tr). 모듈 상수라 도움말이 열려 있는 동안 프레임마다 배열을 만들지 않는다 */
+const HELP_TOUCH_ROWS: ReadonlyArray<readonly [string, string]> = [
+  ['가상 스틱 (좌하단)', '8방향 이동 및 메뉴 항목 이동'],
+  ['행동 단추', '상호작용, 대사 넘기기, 대화 선택 확인'],
+  ['달리기 단추', '달리기 모드 켜기 / 끄기 토글'],
+  ['장 선택 단추', '원하는 권과 챕터로 즉시 이동'],
+  ['도감 단추', '성경 본문 및 미드라시 전승 도감 열람'],
+  ['메뉴 단추', '일시정지 메뉴 열기 및 열린 창 닫기'],
+  ['화면 탭 / 터치', '해당 위치로 걸어가기 또는 대상 상호작용'],
+];
+const HELP_PC_ROWS: ReadonlyArray<readonly [string, string]> = [
+  ['이동 (WASD / 방향키)', '캐릭터 이동 (또는 마우스 지면 클릭)'],
+  ['상호작용 [E]', '사물 조사, 인물 대화, 행동 실행 (클릭 가능)'],
+  ['대사 넘기기 [Space / Enter]', '컷신 및 대화 진행, 선택지 결정'],
+  ['달리기 [Shift]', '누른 상태로 빠르게 달리기'],
+  ['권 / 장 선택 [Tab]', '전체 6권 50개 챕터 바로가기 오버레이'],
+  ['미드라시 도감 [C]', '성서 배경 및 랍비 구전 전승 열람'],
+  ['일시정지 메뉴 [Esc]', '게임 메뉴, 사운드 볼륨, 언어 설정'],
+  ['도움말 [F1 / H]', '언제든 이 조작 안내창 다시 열기'],
+];
+
 export function drawHelp(h: Hud): void {
   const g = h.ctx;
   g.fillStyle = 'rgba(0, 0, 0, 0.72)';
@@ -369,17 +390,9 @@ export function drawHelp(h: Hud): void {
   const isTouch = h.touch;
 
   if (isTouch) {
-    const touchRows: [string, string][] = [
-      [tr('가상 스틱 (좌하단)'), tr('8방향 이동 및 메뉴 항목 이동')],
-      [tr('행동 단추'), tr('상호작용, 대사 넘기기, 대화 선택 확인')],
-      [tr('달리기 단추'), tr('달리기 모드 켜기 / 끄기 토글')],
-      [tr('장 선택 단추'), tr('원하는 권과 챕터로 즉시 이동')],
-      [tr('도감 단추'), tr('성경 본문 및 미드라시 전승 도감 열람')],
-      [tr('메뉴 단추'), tr('일시정지 메뉴 열기 및 열린 창 닫기')],
-      [tr('화면 탭 / 터치'), tr('해당 위치로 걸어가기 또는 대상 상호작용')],
-    ];
+    const touchRows = HELP_TOUCH_ROWS;
     for (let idx = 0; idx < touchRows.length; idx++) {
-      const [keyName, desc] = touchRows[idx];
+      const keyName = tr(touchRows[idx][0]), desc = tr(touchRows[idx][1]);
       const rowY = contentY + idx * 36;
       const kEl = h.txt(keyName, 12, ACCENT);
       const dEl = h.txt(desc, 11, INK);
@@ -387,18 +400,9 @@ export function drawHelp(h: Hud): void {
       h.put(dEl, mx + 160, rowY + 1);
     }
   } else {
-    const pcRows: [string, string][] = [
-      [tr('이동 (WASD / 방향키)'), tr('캐릭터 이동 (또는 마우스 지면 클릭)')],
-      [tr('상호작용 [E]'), tr('사물 조사, 인물 대화, 행동 실행 (클릭 가능)')],
-      [tr('대사 넘기기 [Space / Enter]'), tr('컷신 및 대화 진행, 선택지 결정')],
-      [tr('달리기 [Shift]'), tr('누른 상태로 빠르게 달리기')],
-      [tr('권 / 장 선택 [Tab]'), tr('전체 6권 50개 챕터 바로가기 오버레이')],
-      [tr('미드라시 도감 [C]'), tr('성서 배경 및 랍비 구전 전승 열람')],
-      [tr('일시정지 메뉴 [Esc]'), tr('게임 메뉴, 사운드 볼륨, 언어 설정')],
-      [tr('도움말 [F1 / H]'), tr('언제든 이 조작 안내창 다시 열기')],
-    ];
+    const pcRows = HELP_PC_ROWS;
     for (let idx = 0; idx < pcRows.length; idx++) {
-      const [keyName, desc] = pcRows[idx];
+      const keyName = tr(pcRows[idx][0]), desc = tr(pcRows[idx][1]);
       const rowY = contentY + idx * 34;
       const kEl = h.txt(keyName, 12, ACCENT);
       const dEl = h.txt(desc, 11, INK);
@@ -426,6 +430,18 @@ export function drawCodex(h: Hud): void {
   const my = Math.round((h.h - mh) / 2);
 
   h.panel(mx, my, mw, mh);
+  { const r = h.codexPanelRect; r.x = mx; r.y = my; r.w = mw; r.h = mh; }
+
+  // 오른쪽 위 닫기 단추 ✕ (장 선택·도움말과 같은 모양 — 터치에서는 메뉴가 열린 동안 화면 단추가 숨는다)
+  const cr = h.codexCloseRect;
+  cr.w = 26; cr.h = 22; cr.x = mx + mw - cr.w - 10; cr.y = my + 10;
+  g.fillStyle = PAPER_SHADOW;
+  g.fillRect(cr.x, cr.y, cr.w, cr.h);
+  g.strokeStyle = WOOD;
+  g.lineWidth = 1;
+  g.strokeRect(cr.x + 0.5, cr.y + 0.5, cr.w - 1, cr.h - 1);
+  const xs = h.txt('✕', 13, INK);
+  h.put(xs, cr.x + Math.round((cr.w - h.tw(xs)) / 2), cr.y + 3);
 
   // 상단 헤더
   const headerTitle = h.txt('📖 성경 & 미드라시 도감 (Biblical Lore Codex)', 14, INK);
@@ -436,7 +452,7 @@ export function drawCodex(h: Hud): void {
     if (h.codex.entries[i].unlocked) unlockedCount++;
   }
   const countText = h.txt(`기록된 전승: ${unlockedCount} / ${h.codex.entries.length}`, 11, INK_SOFT);
-  h.put(countText, mx + mw - h.tw(countText) - 24, my + 18);
+  h.put(countText, cr.x - h.tw(countText) - 10, my + 18);
 
   // 구분선
   g.fillStyle = '#c8b496';
@@ -536,6 +552,6 @@ export function drawCodex(h: Hud): void {
   }
 
   // 하단 닫기 안내
-  const footerHint = h.txt(tr(h.touch ? '▼ [✕] 또는 도감 단추로 닫기  |  항목을 탭해 선택' : '▼ [C / Esc] 닫기  |  [↑ / ↓] 항목 이동  |  [클릭] 선택'), 10, INK_SOFT);
+  const footerHint = h.txt(tr(h.touch ? '▼ [✕] 또는 바깥을 탭해 닫기  |  항목을 탭해 선택' : '▼ [C / Esc] 닫기  |  [↑ / ↓] 항목 이동  |  [클릭] 선택'), 10, INK_SOFT);
   h.put(footerHint, mx + 24, my + mh - 24);
 }

@@ -4,7 +4,7 @@ import type { CaptionState } from '../systems/cutscene/cutscene';
 import { CREAM, INK, OUTLINE, PAPER_SHADOW, WOOD, WOOD_LIGHT } from './theme';
 import { wrapLines } from './wrap';
 import { tr } from '../i18n/tr';
-import { handleChapterSelectClick, handlePauseMenuClick, handleHelpClick, handleCodexClick, handleChoiceClick } from './hudClicks';
+import { handleChapterSelectClick, handleChapterSelectRelease, handlePauseMenuClick, handleHelpClick, handleCodexClick, handleChoiceClick } from './hudClicks';
 import { drawFrame } from './hudFrame';
 import { createCodexEntries } from './hudCodex';
 import { layoutCaption, type CaptionLayout } from './hudLayout';
@@ -82,6 +82,8 @@ export class Hud {
   caption: CaptionState | null = null;
   /** 대화 패널 */
   dialogue: { speaker: string; text: string; portrait: string | null } | null = null;
+  /** 지금 대사가 끝난 뒤 차례로 띄울 대사 (toast(..., queue=true)) — 앞 대사를 덮어쓰지 않게 */
+  readonly dialogueQueue: { speaker: string | null; text: string; life: number }[] = [];
   /** 인터랙티브 대화 2지선다 선택지 패널 */
   choice: DialogueChoice | null = null;
   choiceOptionRects: { x: number; y: number; w: number; h: number }[] = [];
@@ -104,6 +106,11 @@ export class Hud {
     entries: createCodexEntries(),
   };
   codexItemRects: { x: number; y: number; w: number; h: number; index: number }[] = [];
+  /** 도감 패널과 오른쪽 위 ✕ (그릴 때 채움, 너비 0 = 아직 안 그림) */
+  codexPanelRect = { x: 0, y: 0, w: 0, h: 0 };
+  codexCloseRect = { x: 0, y: 0, w: 0, h: 0 };
+  /** 장 목록에서 이미 골라진 장을 누른 채인 경우 그 장 번호 (손을 떼면 이동, -1 = 없음) */
+  chapterPressIndex = -1;
   chapterBookRects: { x: number; y: number; w: number; h: number; index: number }[] = [];
   chapterItemRects: { x: number; y: number; w: number; h: number; index: number }[] = [];
   /** 끝낸 장 ("권:장") — 장 선택에서 ✓ 표시 */
@@ -141,6 +148,8 @@ export class Hud {
   minimap = {
     label: '우르',
     visible: true,
+    /** 아래 landmarks(우르 공방 거리 좌표)를 그릴지 — 우르 공방 무대에서만 켬. 다른 무대는 플레이어와 목표 방향만 */
+    showLandmarks: true,
     playerX: 0,
     playerZ: 0,
     playerFacing: 0,
@@ -315,8 +324,15 @@ export class Hud {
     };
   }
 
+  /** 지금 대사가 끝났을 때 (hudDialogue) — 기다리던 다음 대사가 있으면 띄움 */
+  nextQueuedDialogue(): void {
+    const n = this.dialogueQueue.shift();
+    if (n) this.showDialogue(n.speaker, n.text, n.life);
+  }
+
   clearDialogue(): void {
     this.activeDialogue = null;
+    this.dialogueQueue.length = 0;
   }
 
   /** 좌상단 미니맵 지명 라벨 설정 */
@@ -324,8 +340,11 @@ export class Hud {
     this.minimap.label = name;
   }
 
-  /** 획득 알림. 같은 key가 떠 있으면 개수를 합침 */
-  toast(key: string, iconId: string | null, name: string, count = 0, life?: number) {
+  /**
+   * 획득 알림. 같은 key가 떠 있으면 개수를 합침.
+   * queue: 스토리 대사일 때, 지금 떠 있는 대사를 덮지 않고 그것이 끝난 뒤에 띄움
+   */
+  toast(key: string, iconId: string | null, name: string, count = 0, life?: number, queue = false) {
     // 시스템 알림(오디오 볼륨, 저장, 시스템 에러, 카운트 획득 등)을 제외한 스토리 대사 및 안내는
     // 좌하단이 아닌 주인공 캐릭터 아래쪽의 크고 또렷한 대사 패널로 노출
     const isSystemToast = key === 'audio' || key.startsWith('save-') || key.startsWith('act-') || count > 0 || iconId !== null;
@@ -352,7 +371,9 @@ export class Hud {
         };
         if (knownSpeakers[key]) speaker = knownSpeakers[key];
       }
-      this.showDialogue(speaker, text, speaker ? (life ?? 4.5) : narrationLife(life ?? 3.8, text.length));
+      const dlife = speaker ? (life ?? 4.5) : narrationLife(life ?? 3.8, text.length);
+      if (queue && (this.activeDialogue || this.dialogueQueue.length > 0)) this.dialogueQueue.push({ speaker, text, life: dlife });
+      else this.showDialogue(speaker, text, dlife);
       return;
     }
 
@@ -367,6 +388,7 @@ export class Hud {
   /** 떠 있는 알림을 모두 지움 (장이 바뀔 때 이전 장의 알림이 남지 않게) */
   clearToasts() {
     this.toasts.length = 0;
+    this.dialogueQueue.length = 0;
     // 도감 기록처럼 작은 배너(compact)도 새 장 화면에 남지 않게 한다 — 장 완료·결말 같은 큰 배너는 그대로 둔다
     if (clearsOnChapterChange(this.banner)) this.banner = null;
   }
@@ -430,6 +452,8 @@ export class Hud {
 
 
   handleChapterSelectClick(...a: DropFirst<Parameters<typeof handleChapterSelectClick>>): ReturnType<typeof handleChapterSelectClick> { return handleChapterSelectClick(this, ...a); }
+
+  handleChapterSelectRelease(...a: DropFirst<Parameters<typeof handleChapterSelectRelease>>): ReturnType<typeof handleChapterSelectRelease> { return handleChapterSelectRelease(this, ...a); }
 
   handlePauseMenuClick(...a: DropFirst<Parameters<typeof handlePauseMenuClick>>): ReturnType<typeof handlePauseMenuClick> { return handlePauseMenuClick(this, ...a); }
 

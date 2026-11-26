@@ -71,7 +71,7 @@ const CSS = `
 .abraham-act{right:var(--sr);bottom:var(--sb);width:var(--act);height:var(--act);font-size:18px}
 .abraham-sm{width:var(--sm);height:var(--sm);font-size:13px}
 .abraham-help{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 92px);width:auto;max-width:116px;min-width:64px;height:36px;border-radius:18px;padding:0 14px;font-size:13px}
-.abraham-touch.abraham-cut .abraham-stick,.abraham-touch.abraham-cut .abraham-sm{display:none}
+.abraham-touch.abraham-cut .abraham-stick,.abraham-touch.abraham-cut .abraham-g0{display:none}
 
 .abraham-g0{right:calc(var(--sr) + var(--sm) + var(--gap));bottom:calc(var(--sb) + var(--act) + var(--gap) + var(--sm) + var(--gap))}
 .abraham-g1{right:var(--sr);bottom:calc(var(--sb) + var(--act) + var(--gap) + var(--sm) + var(--gap))}
@@ -120,8 +120,11 @@ export interface TouchControls {
   destroy(): void;
 }
 
-/** DOM 이 없는 환경(테스트)에서는 아무것도 하지 않는 껍데기를 돌려줌 */
-export function mountTouchControls(win: Window = window): TouchControls {
+/**
+ * DOM 이 없는 환경(테스트)에서는 아무것도 하지 않는 껍데기를 돌려줌.
+ * onVisibleChange: 보임/숨김이 바뀔 때마다 (첫 터치로 나타남·물리 키보드로 숨음) — HUD 의 터치 안내 문구를 함께 바꾸려고
+ */
+export function mountTouchControls(win: Window = window, onVisibleChange?: (visible: boolean) => void): TouchControls {
   const doc = win.document;
   const none: TouchControls = { visible: false, show() {}, hide() {}, suppress() {}, setCutscene() {}, destroy() {} };
   if (!doc || typeof doc.createElement !== 'function') return none;
@@ -201,13 +204,21 @@ export function mountTouchControls(win: Window = window): TouchControls {
 
   // ── 보임/숨김 ──
   let visible = false;
-  const show = () => { visible = true; root.hidden = suppressed; };
+  const show = () => {
+    const was = visible;
+    visible = true; root.hidden = suppressed;
+    if (!was) onVisibleChange?.(true);
+  };
   const reset = () => {
     stickId = -1; knob.style.transform = ''; setHeld(0);
     if (running) { running = false; run.classList.remove('on'); fire('keyup', 'ShiftLeft'); }
     fire('keyup', 'KeyE');
   };
-  const hide = () => { visible = false; root.hidden = true; reset(); };
+  const hide = () => {
+    const was = visible;
+    visible = false; root.hidden = true; reset();
+    if (was) onVisibleChange?.(false);
+  };
   let suppressed = false;
   const suppress = (on: boolean) => {
     if (on === suppressed) return;

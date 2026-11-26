@@ -12,7 +12,8 @@ describe('chapterLog', () => {
   });
   it('깨진 입력은 null', () => {
     expect(parseLog('zzz')).toBeNull();
-    expect(parseLog('v1@1:2|q:3')).toBeNull();
+    expect(parseLog('v2@1:2|q:3')).toBeNull();
+    expect(parseLog('v1@2:1|a:x')).toBeNull(); // 직접 연 선택지가 빠진 옛 기록은 버린다
     expect(parseLog(5)).toBeNull();
   });
   it('재생 중에는 기록하지 않고 선택지는 기록값으로 응답한다', () => {

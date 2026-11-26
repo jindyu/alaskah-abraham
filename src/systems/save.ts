@@ -100,6 +100,7 @@ export function importIntoSlot(slot: number, raw: string): boolean {
     }
     try { localStorage.removeItem(`${k}.broken`); } catch (e) { noteSaveError('clearBrokenMark', e); /* 알림 표시만 */ }
     known.set(slot, savedAtOf(raw));
+    newerLocked.delete(slot); // 사용자가 직접 이 칸을 바꿈
     return true;
   } catch (e) { noteSaveError('write', e); return false; }
 }
@@ -111,6 +112,8 @@ export function importIntoSlot(slot: number, raw: string): boolean {
 export function readSave(slot = activeSlot()): SaveData | null {
   const p = peekSave(slot);
   if (p.status === 'broken') quarantine(slot, p.raw);
+  // 더 새 버전의 저장: 이 빌드는 이 칸을 절대 덮어쓰지 않도록 잠근다 (사용자가 직접 가져오기·되살리기·새로 시작하면 풀림)
+  if (p.status === 'newer') newerLocked.add(slot);
   // 이 탭이 본 마지막 저장 시각 (다른 탭이 그 뒤에 썼는지 판정하는 기준)
   known.set(slot, storedSavedAt(slot) ?? 0);
   return p.data;
@@ -118,6 +121,12 @@ export function readSave(slot = activeSlot()): SaveData | null {
 
 /** 이 탭이 칸마다 마지막으로 읽거나 쓴 savedAt */
 const known = new Map<number, number>();
+/** 더 새 버전의 저장이 들어 있어 이 빌드가 쓰지 않는 칸 */
+const newerLocked = new Set<number>();
+/** 이 칸이 더 새 버전의 저장 때문에 잠겼나 (readSave 가 'newer' 를 만나면 잠김) */
+export function isSlotLocked(slot: number): boolean { return newerLocked.has(slot); }
+/** 잠금을 풂 (사용자가 그 칸을 직접 바꿨을 때·테스트) */
+export function unlockSlot(slot?: number): void { if (slot === undefined) newerLocked.clear(); else newerLocked.delete(slot); }
 /**
  * 이 탭이 이 칸을 아직 본 적이 없으면 저장소의 지금 savedAt(빈 칸이면 0)을 기준으로 기록 (이미 본 적이 있으면 그대로).
  * 불러오지 않고 연 칸(loadfail 등)도 이후 다른 탭의 쓰기를 알아보게 함. 돌려주는 값 = 이 탭의 기준
@@ -144,6 +153,7 @@ export function adoptForeign(slot: number): number {
 /** 이 탭이 본 저장 시각 기억을 지움 (칸을 지웠거나 테스트에서 저장소를 비울 때) */
 export function forgetSeen(slot?: number) {
   if (slot === undefined) known.clear(); else known.delete(slot);
+  unlockSlot(slot); // 칸을 잊으면 더 새 버전 잠금도 다시 판정한다 (다음 readSave·쓰기에서)
 }
 /** 저장 글에서 savedAt 만 꺼냄 (전체를 파싱하지 않음) */
 export function savedAtOf(raw: string | null): number {
@@ -307,6 +317,7 @@ export function restoreBackup(slot: number, suffix: string): boolean {
     localStorage.setItem(k, raw);
     try { localStorage.removeItem(`${k}.broken`); } catch (e) { noteSaveError('clearBrokenMark2', e); /* 알림 표시만 */ }
     known.set(slot, savedAtOf(raw)); // 이 탭이 방금 쓴 것으로 침 (다른 탭 충돌 판정 기준)
+    newerLocked.delete(slot);
     return true;
   } catch (e) { noteSaveError('discard', e); return false; }
 }
@@ -334,8 +345,8 @@ export function shouldReplacePrev(lastReplacedAt: number | null, nowSavedAt: num
 }
 
 export type WriteResult = 'ok' | 'fail' | 'conflict';
-/** 쓰기가 안 된 까닭: quota 저장 공간 부족 · unavailable 저장소를 못 씀(시크릿 창·차단 등) · conflict 다른 탭이 더 새로 저장 */
-export type WriteReason = 'quota' | 'unavailable' | 'conflict';
+/** 쓰기가 안 된 까닭: quota 저장 공간 부족 · unavailable 저장소를 못 씀(시크릿 창·차단 등) · conflict 다른 탭이 더 새로 저장 · newer 더 새 버전의 저장이라 잠긴 칸 */
+export type WriteReason = 'quota' | 'unavailable' | 'conflict' | 'newer';
 export interface WriteDetail { result: WriteResult; reason?: WriteReason }
 
 /** 저장소 예외가 용량 부족인가 (순수). 브라우저마다 이름·코드가 다름 (QuotaExceededError · NS_ERROR_DOM_QUOTA_REACHED · code 22/1014) */
@@ -360,8 +371,11 @@ export function writeSaveEx(d: Omit<SaveData, 'version' | 'savedAt'>, slot = act
 /** writeSaveEx 와 같되 실패한 까닭(reason)도 돌려줌 */
 export function writeSaveDetail(d: Omit<SaveData, 'version' | 'savedAt'>, slot = activeSlot()): WriteDetail {
   try {
+    if (newerLocked.has(slot)) return { result: 'fail', reason: 'newer' };
     const k = slotKey(slot);
     const cur = localStorage.getItem(k);
+    // 더 새 버전의 저장은 읽은 적이 없어도 덮어쓰지 않는다
+    if (cur !== null && classifyRaw(cur).status === 'newer') { newerLocked.add(slot); return { result: 'fail', reason: 'newer' }; }
     // 이 탭이 이 칸을 본 적이 없으면 "빈 칸(0)을 보았다"로 침 — 그 사이 다른 탭이 쓴 저장을 첫 쓰기가 덮지 않음 (빈 칸에 처음 쓰는 정상 저장은 그대로 통과)
     const seen = known.get(slot) ?? 0;
     const curAt = cur === null ? null : savedAtOf(cur);
@@ -414,6 +428,7 @@ export function discardSave(slot = activeSlot()): boolean {
     const k = slotKey(slot), raw = localStorage.getItem(k);
     if (raw) kept = ensureBackup(slot, raw);
     localStorage.removeItem(k);
+    newerLocked.delete(slot);
     known.set(slot, 0); // 칸을 비웠으니 이 탭의 기준은 "빈 칸" (그 뒤 다른 탭이 먼저 쓰면 첫 저장이 덮어쓰지 않음)
   } catch (e) { noteSaveError('discardBackup', e); kept = false; }
   return kept;

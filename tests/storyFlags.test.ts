@@ -10,7 +10,7 @@ describe('storyFlags', () => {
     });
     expect(flags['loop:2:a,b']).toBe(true);
     expect(flags['pick:palace_answer']).toBe('담대히 선포');
-    expect(Object.keys(flags).some((k) => k.startsWith('chlog:v1@2:0|'))).toBe(true);
+    expect(Object.keys(flags).some((k) => k.startsWith('chlog:v2@2:0|'))).toBe(true);
     const into = { loopsDone: new Set<string>(), picks: new Map<string, string>(), doneChapters: new Set<string>() };
     restoreFlags(flags, ['1:6'], into);
     expect([...into.loopsDone]).toEqual(['2:a,b']);

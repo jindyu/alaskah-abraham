@@ -59,3 +59,15 @@ export function clampTarget(
   const clampedChapter = Math.max(0, Math.min(maxChapter, chapter));
   return { book: clampedBook, chapter: clampedChapter };
 }
+
+/**
+ * 이 이동이 마지막 권(6권)의 끝에서 아우트로로 들어가는 것인가 (순수).
+ * 이때 지금까지의 선택을 되짚는 맺음말(대단원 요약)을 아우트로 앞에 보인다.
+ */
+export function entersFinale(
+  books: ReadonlyArray<{ chapters: ReadonlyArray<unknown> }>,
+  curBook: number,
+  target: ChapterTarget,
+): boolean {
+  return !target.ending && books.length >= 2 && curBook === books.length - 2 && target.book === books.length - 1;
+}

@@ -59,7 +59,7 @@ const ROLE_TO_ID: Record<string, string> = {
   '세관 관헌': 'customs',
 };
 
-function resolveVoicePath(
+export function resolveVoicePath(
   textOrKey: string,
   role = 'narrator',
   chapter = '',
@@ -377,21 +377,38 @@ export class AudioManager {
     });
   }
 
-  playAmbience(key: string): void {
+  /** 환경음 목표 음량. 배경음(BGM)을 꺼도 바람·물소리 같은 환경음은 효과음 쪽 음량을 따라 남는다 */
+  private ambTarget(): number {
+    return this.muted ? 0 : this.masterVol * this.sfxVol * AudioManager.AMB_SCALE;
+  }
+  private static readonly AMB_SCALE = 0.55;
+
+  /** 환경음 전환: 이전 루프는 서서히 줄이고 새 루프는 서서히 키운다 (장면이 바뀔 때 뚝 끊기지 않게) */
+  playAmbience(key: string, fadeDuration = 1.2): void {
     if (!key || key === this.currentAmbKey) return;
     this.currentAmbKey = key;
 
-    if (this.ambAudio) {
-      this.ambAudio.pause();
-      this.ambAudio.src = '';
-    }
+    const prev = this.ambAudio;
+    if (prev) this.fadeAudio(prev, 0, fadeDuration, () => { prev.pause(); prev.src = ''; });
 
     const targetUrl = `audio/ambience/${key}.ogg`;
     const amb = new Audio(targetUrl);
     amb.loop = true;
-    amb.volume = this.muted ? 0 : this.masterVol * this.bgmVol * 0.6;
+    amb.volume = 0;
     this.ambAudio = amb;
     amb.play().catch((e) => noteError('audio:playAmbience', e));
+    this.fadeAudio(amb, this.ambTarget(), fadeDuration);
+  }
+
+  /** 음량 설정을 바꾼 뒤 부른다: 지금 울리는 배경음·환경음·음성에 바로 반영하고 설정을 저장한다 */
+  applyVolumes(): void {
+    if (this.bgmAudio && this.currentBgmKey) {
+      const v = this.muted ? 0 : this.masterVol * this.bgmVol;
+      this.fadeAudio(this.bgmAudio, v, 0.25);
+    }
+    if (this.ambAudio && this.currentAmbKey) this.fadeAudio(this.ambAudio, this.ambTarget(), 0.25);
+    if (this.currentVoiceAudio) this.currentVoiceAudio.volume = this.muted ? 0 : Math.min(1, this.masterVol * this.voiceVol);
+    this.saveSettings();
   }
 
   playSfx(key: string): void {

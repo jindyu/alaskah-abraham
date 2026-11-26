@@ -74,20 +74,21 @@ export function addBeatLoop(d: BeatLoopDeps): void {
       label: () => (done[i] || (i > 0 && !done[i - 1]) ? null : b.label),
       act: () => {
         if (done[i] || (i > 0 && !done[i - 1])) return;
-        const finish = (): void => {
+        // queued: 선택지의 답(reply)이 떠 있으면 그것을 덮지 않고 끝난 뒤에 마무리 대사를 띄운다
+        const finish = (queued: boolean): void => {
           done[i] = true;
           if (b.voice) audio.playVoiceBlip(b.voice);
-          hud.toast(b.id, null, typeof b.toast === 'function' ? b.toast(d.getPick ?? noPick) : b.toast);
+          hud.toast(b.id, null, typeof b.toast === 'function' ? b.toast(d.getPick ?? noPick) : b.toast, 0, undefined, queued);
           refresh();
         };
         const ch = b.choice;
-        if (!ch) { finish(); return; }
+        if (!ch) { finish(false); return; }
         const opts = ch.options.map((o) => ({ text: o.text }));
         hud.showChoice(ch.prompt, opts, (idx: number) => {
           const o = ch.options[idx];
           if (!o) return;
           hud.toast(`${b.id}_reply`, null, o.reply);
-          if (o.ok) { picked[i] = o.tag ?? ''; if (o.tag && d.setPick) d.setPick(b.id, o.tag); finish(); }
+          if (o.ok) { picked[i] = o.tag ?? ''; if (o.tag && d.setPick) d.setPick(b.id, o.tag); finish(true); }
         });
       },
     });

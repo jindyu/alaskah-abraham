@@ -50,7 +50,17 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   let furnaceTriggered = false;
   let confrontedTerah = false;
 
+  let nightCalled = false;
+
   const WX = 0, WZ = -7;
+  // 위치는 매 프레임 물어보므로(interaction.nearest) 고정 객체를 돌려준다 — 프레임마다 {x,z} 를 새로 만들지 않게
+  const P_TERAH = { x: -2.5, z: 0.8 }, P_CUSTOMER = { x: -5.5, z: 1.2 }, P_LOT = { x: -8.5, z: 3.5 };
+  const P_SARAI = { x: 12.0, z: -1.5 }, P_MERCHANT = { x: 4.0, z: 7.8 }, P_CAMEL = { x: 5.5, z: 12.0 }, P_GOAT = { x: 9.8, z: -4.8 };
+  const P_BOWL = { x: WX + 3.8, z: WZ - 1.5 }, P_IDOLS = { x: WX - 3.5, z: WZ - 2.5 }, P_ROOF = { x: WX, z: WZ };
+  const P_AXE = { x: WX + 2.2, z: WZ - 1.2 }, P_BIG_IDOL = { x: WX, z: WZ - 2.2 };
+  const P_GATE_EAST = { x: 22.0, z: 3.5 }, P_GATE_HARAN = { x: 0, z: 7.0 };
+  /** 식구와의 대화가 아직 필요한가 (둘과 나누면 됨) */
+  const needsFamily = (): boolean => talkedPeople.size < 2 && !hasFlourBowl && !placedFlourBowl && !hasAxe;
 
   /** 우상단 퀘스트 패널의 목표 텍스트와 진행상황 실시간 동기화 */
   const updateGoal = () => {
@@ -102,6 +112,14 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
       return;
     }
 
+    // 5-2) 옥상 부르심을 마친 뒤 -> 밀가루 제물 사발 챙기기 (부르심 장면 끝에서 띄운 목표와 같은 글)
+    if (nightCalled) {
+      hud.goal = '공방 우측 선반에서 밀가루 제물 그릇 챙기기\n▪ 여인의 밀가루 제물 그릇 들기 (0/1)';
+      hud.goalProgress = { current: 0, total: 1, label: '0/1' };
+      hud.hint = '공방 우측 선반의 밀가루 사발 (! 표시)';
+      return;
+    }
+
     // 6) 식구 대화 및 우상 조사 완료 -> 옥상 별밤 부르심 유도
     const familyCount = talkedPeople.size;
     if (examinedIdols >= 3 && familyCount >= 2) {
@@ -149,7 +167,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 아버지 데라 (공방 앞마당)
   interactions.add({
     id: 'npc_terah',
-    pos: () => ({ x: -2.5, z: 0.8 }),
+    pos: () => P_TERAH,
+    goal: () => (placedAxeOnBigIdol ? !confrontedTerah : needsFamily() && !talkedPeople.has('terah')),
     height: 1.2,
     r: 1.8,
     label: () => (placedAxeOnBigIdol ? '데라와 담판 짓기' : '아버지 데라와 대화'),
@@ -225,7 +244,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 미드라시 50세 노인 손님 (창세기 라바 38:13 명장면)
   interactions.add({
     id: 'npc_old_customer',
-    pos: () => ({ x: -5.5, z: 1.2 }),
+    pos: () => P_CUSTOMER,
+    goal: () => needsFamily() && !metOldCustomer,
     height: 1.1,
     r: 1.8,
     label: () => (metOldCustomer ? '돌아서는 노인 손님' : '우상 사러 온 노인 손님과 대화'),
@@ -279,7 +299,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 조카 어린 롯 (우물가 쉼터)
   interactions.add({
     id: 'npc_lot',
-    pos: () => ({ x: -8.5, z: 3.5 }),
+    pos: () => P_LOT,
+    goal: () => needsFamily() && !talkedPeople.has('lot'),
     height: 1.0,
     r: 1.8,
     label: () => '조카 롯과 대화',
@@ -296,7 +317,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 아내 사래 (동쪽 안채 앞마당)
   interactions.add({
     id: 'npc_sarai',
-    pos: () => ({ x: 12.0, z: -1.5 }),
+    pos: () => P_SARAI,
+    goal: () => needsFamily() && !talkedPeople.has('sarai'),
     height: 1.1,
     r: 1.8,
     label: () => '사래와 대화',
@@ -313,7 +335,7 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 수메르 장터 상인
   interactions.add({
     id: 'npc_merchant',
-    pos: () => ({ x: 4.0, z: 7.8 }),
+    pos: () => P_MERCHANT,
     height: 1.1,
     r: 1.8,
     label: () => '장터 상인과 대화',
@@ -327,7 +349,7 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 장터 낙타 상호작용
   interactions.add({
     id: 'animal_camel',
-    pos: () => ({ x: 5.5, z: 12.0 }),
+    pos: () => P_CAMEL,
     height: 1.5,
     r: 2.2,
     label: () => '짐실은 낙타 쓰다듬기',
@@ -340,7 +362,7 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 안채 아기 염소 상호작용
   interactions.add({
     id: 'animal_goat',
-    pos: () => ({ x: 9.8, z: -4.8 }),
+    pos: () => P_GOAT,
     height: 0.8,
     r: 1.8,
     label: () => '아기 염소 쓰다듬기',
@@ -363,7 +385,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 미드라시 제물 그릇 (공방 우측 선반)
   interactions.add({
     id: 'offering_bowl',
-    pos: () => ({ x: WX + 3.8, z: WZ - 1.5 }),
+    pos: () => P_BOWL,
+    goal: () => nightCalled,
     height: 1.0,
     r: 1.8,
     label: () => (!hasFlourBowl && !placedFlourBowl && examinedIdols >= 3 ? '미드라시 제물: 여인이 바친 고운 밀가루 사발 들기' : null),
@@ -383,7 +406,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 공방 작업대 위 작은 우상들 조사 & 분쇄
   interactions.add({
     id: 'inspect_small_idols',
-    pos: () => ({ x: WX - 3.5, z: WZ - 2.5 }),
+    pos: () => P_IDOLS,
+    goal: true, // 문구가 있을 때(살펴보기 3번·부수기 3번)는 언제나 필수 단계
     height: 1.0,
     r: 1.8,
     label: () => {
@@ -445,12 +469,17 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 공방 옥상 테라스 (밤하늘 부르심 이벤트)
   interactions.add({
     id: 'rooftop_stars',
-    pos: () => ({ x: WX, z: WZ }),
+    pos: () => P_ROOF,
+    goal: () => talkedPeople.size >= 2,
     height: 3.8,
     r: 2.2,
-    label: () => (examinedIdols >= 3 && !hasAxe && smashedIdols === 0 ? '옥상에서 밤하늘 별 올려다보기' : null),
+    // 부르심은 한 번만 (끝난 뒤 다시 보지 않게) — 밀가루 사발을 든 뒤에도 안 뜬다
+    label: () => (!nightCalled && examinedIdols >= 3 && !hasFlourBowl && !placedFlourBowl && !hasAxe && smashedIdols === 0 ? '옥상에서 밤하늘 별 올려다보기' : null),
     act: () => {
+      if (nightCalled) return;
+      nightCalled = true;
       audio.playSfx('ui_confirm');
+      // 장면 끝에서 정한 '밀가루 사발 챙기기' 목표를 updateGoal 이 그대로 유지한다 (nightCalled 분기)
       cutscene.play(createNightCallingSteps(sceneCtx), () => {
         updateGoal();
       }, 'night_calling');
@@ -463,7 +492,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 도끼 거치대
   interactions.add({
     id: 'axe_rack',
-    pos: () => ({ x: WX + 2.2, z: WZ - 1.2 }),
+    pos: () => P_AXE,
+    goal: true,
     height: 1.0,
     r: 1.6,
     label: () => (!hasAxe && placedFlourBowl ? '작업대에서 청동 도끼 집어 들기' : null),
@@ -483,7 +513,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // 큰 우상 (중앙 거대 신상) - 제물 그릇 놓기 & 도끼 쥐여주기
   interactions.add({
     id: 'big_idol_pedestal',
-    pos: () => ({ x: WX, z: WZ - 2.2 }),
+    pos: () => P_BIG_IDOL,
+    goal: true,
     height: 2.2,
     r: 2.2,
     label: () => {
@@ -537,7 +568,8 @@ export function setupBook1Actions(ctx: Book1ActionContext): void {
   // ─────────────────────────────────────────────────────────────
   interactions.add({
     id: 'city_gate_exit',
-    pos: () => (furnaceTriggered ? { x: 0, z: 7.0 } : { x: 22.0, z: 3.5 }),
+    pos: () => (furnaceTriggered ? P_GATE_HARAN : P_GATE_EAST),
+    goal: () => placedAxeOnBigIdol && confrontedTerah,
     height: 1.5,
     r: 3.0,
     label: () => {

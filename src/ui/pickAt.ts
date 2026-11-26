@@ -6,8 +6,8 @@ export const PICK_AT: Record<string, readonly [number, number]> = {
   haran_depart: [1, 9],
   esau_eat: [1, 11],
   war_envoy: [2, 4],
-  archery_target: [3, 0],
-  sarah_tent: [3, 0],
+  archery_target: [3, 2],
+  sarah_tent: [3, 4],
   satan_elder: [5, 4],
   isaac_field: [6, 2],
 };

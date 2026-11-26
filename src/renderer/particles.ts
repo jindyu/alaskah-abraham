@@ -1,22 +1,33 @@
 import * as THREE from 'three';
 
-export type ParticleEffectType =
-  | 'collapse_dust'
-  | 'impact_dust'
-  | 'embers'
-  | 'trail_dust'
-  | 'charge_dust'
-  | 'fallen_haze'
-  | 'glory_sparkles'
-  | 'altar_smoke'
-  | 'inferno_flame'
-  | 'furnace_smoke'
-  | 'rose_petals'
-  | 'divine_beam_motes'
-  | 'miracle_dew'
-  | 'dissolve_sparks'
-  | 'desert_dust'
-  | 'stone_debris';
+export const PARTICLE_EFFECTS = [
+  'collapse_dust',
+  'impact_dust',
+  'embers',
+  'trail_dust',
+  'charge_dust',
+  'fallen_haze',
+  'glory_sparkles',
+  'altar_smoke',
+  'inferno_flame',
+  'furnace_smoke',
+  'rose_petals',
+  'divine_beam_motes',
+  'miracle_dew',
+  'dissolve_sparks',
+  'desert_dust',
+  'stone_debris',
+] as const;
+
+export type ParticleEffectType = typeof PARTICLE_EFFECTS[number];
+
+/** 장면 코드가 쓰는 별칭 → 실제 효과. 'fire_ember' 는 등록된 적 없는 이름이라 회색 기본 큐브로 나가던 것 (횃불 언약·호바·소돔) */
+const EFFECT_ALIASES: Record<string, ParticleEffectType> = { fire_ember: 'embers' };
+
+export function resolveEffect(effect: ParticleEffectType | string): ParticleEffectType {
+  if (!effect) return 'impact_dust';
+  return EFFECT_ALIASES[effect] ?? (effect as ParticleEffectType);
+}
 
 interface Particle {
   active: boolean;
@@ -95,7 +106,7 @@ export class ParticleManager {
     amount = 16,
     customColor?: { r: number; g: number; b: number },
   ): void {
-    const eff = (effect || 'impact_dust') as ParticleEffectType;
+    const eff = resolveEffect(effect);
     let count = 0;
 
     for (let i = 0; i < MAX_PARTICLES && count < amount; i++) {

@@ -14,8 +14,8 @@ export function boxesOverlap(ax: number, ay: number, aw: number, ah: number, b: 
  * 겹치면 프롬프트 아래(minY~maxY 안일 때) 또는 위 중 원래 자리에 가까운 쪽. 둘 다 안 되면 원래 자리(범위 안으로 맞춤).
  */
 export function avoidPrompt(y: number, x: number, panelW: number, panelH: number, minY: number, maxY: number, prompt: Box | null, gap = 4): number {
-  const clamp = (v: number) => Math.max(minY, Math.min(Math.max(minY, maxY), v));
-  const y0 = clamp(y);
+  // 범위 안으로 맞춤 (프레임마다 불리므로 클로저를 만들지 않고 바로 계산)
+  const y0 = Math.max(minY, Math.min(Math.max(minY, maxY), y));
   if (!prompt || !boxesOverlap(x, y0, panelW, panelH, prompt, gap)) return y0;
   const below = prompt.y + prompt.h + gap, above = prompt.y - panelH - gap;
   const okBelow = below >= minY && below <= maxY, okAbove = above >= minY && above <= maxY;

@@ -14,6 +14,14 @@ import { lang, setLang, nextLang, LANG_LABEL } from '../i18n/lang';
 import { tr } from '../i18n/tr';
 import { BOOKS } from '../data/books';
 
+/** 클릭·탭으로 Cutscene(스크립트 컷신)을 넘길 때 쓰는 고정 키 이벤트 (Cutscene.key 는 code·repeat 만 본다) */
+const SKIP_KEY = { code: 'Space', repeat: false } as KeyboardEvent;
+
+/** 선택지를 '결정'하는 키인가 (숫자 단축키 포함) — 누르고 있어 생기는 반복 입력으로 첫 답이 저절로 골라지지 않게 */
+export function isChoiceConfirmKey(code: string): boolean {
+  return code === 'Enter' || code === 'Space' || code === 'KeyE' || code === 'Digit1' || code === 'Digit2' || code === 'Digit3' || code === 'Digit4';
+}
+
 export interface MenuDeps {
   audio: AudioManager;
   hud: Hud;
@@ -37,6 +45,8 @@ export function installMenus(d: MenuDeps): void {
     key(e) {
       if (!hud.choice) return false;
       const ch = hud.choice;
+      // 꾹 누른 E/Enter 의 반복 입력은 결정으로 받지 않는다 (행동 키로 대화를 열자마자 첫 답이 골라지던 문제)
+      if (e.repeat && isChoiceConfirmKey(e.code)) return true;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         ch.selectedIndex = Math.max(0, ch.selectedIndex - 1);
         audio.playSfx('ui_confirm');
@@ -133,6 +143,7 @@ export function installMenus(d: MenuDeps): void {
     pointer(ev) {
       if (!hud.chapterSelect.open) return false;
       if (ev.kind === 'wheel') {
+        hud.chapterPressIndex = -1; // 끌어서 스크롤했으면 손을 떼도 장을 불러오지 않는다
         const chCount = BOOKS[hud.chapterSelect.bookIndex]?.chapters.length || 1;
         if (ev.dy > 0) {
           hud.chapterSelect.chapterIndex = (hud.chapterSelect.chapterIndex + 1) % chCount;
@@ -213,14 +224,17 @@ export function installMenus(d: MenuDeps): void {
     } else if (idx === 3) {
       // BGM
       audio.bgmVol = audio.bgmVol > 0.1 ? 0 : 0.7;
+      audio.applyVolumes();
       hud.toast('audio', null, tr(`BGM 볼륨: ${Math.round(audio.bgmVol * 100)}%`));
     } else if (idx === 4) {
       // SFX
       audio.sfxVol = audio.sfxVol > 0.1 ? 0 : 0.8;
+      audio.applyVolumes();
       hud.toast('audio', null, tr(`SFX 볼륨: ${Math.round(audio.sfxVol * 100)}%`));
     } else if (idx === 5) {
       // 보이스
       audio.voiceVol = audio.voiceVol > 0.1 ? 0 : 0.9;
+      audio.applyVolumes();
       hud.toast('audio', null, tr(`보이스 볼륨: ${Math.round(audio.voiceVol * 100)}%`));
     } else if (idx === 6) {
       // 언어 토글 (한국어 / English)
@@ -296,6 +310,8 @@ export function installMenus(d: MenuDeps): void {
   panels.addKey({
     get open() { return cutsceneEngine.running || cutscene.running; },
     key(e) {
+      // 장 선택은 컷신 중에도 열 수 있다. Esc 는 연출 컷신에서는 구간 건너뛰기, 대본 대사 중에는 일시정지
+      if (e.code === 'Tab' || (e.code === 'Escape' && !cutscene.running)) return false;
       if (cutscene.running) {
         cutscene.key(e);
         return true;
@@ -305,6 +321,13 @@ export function installMenus(d: MenuDeps): void {
         return true;
       }
       return false;
+    },
+    // 클릭·탭으로도 대사를 넘긴다 (열린 컷신이 클릭을 삼키므로 월드 클릭 쪽의 넘기기에는 닿지 않는다)
+    pointer(ev) {
+      if (ev.kind !== 'down' || ev.button !== 0) return false;
+      if (cutscene.running) cutscene.key(SKIP_KEY);
+      else cutsceneEngine.advance();
+      return true;
     },
   }, 20);
 

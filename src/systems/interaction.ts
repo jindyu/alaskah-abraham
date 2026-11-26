@@ -32,6 +32,17 @@ export interface Interactable {
   wants?(): readonly ItemId[] | null;
   /** 클수록 다른 대상보다 먼저 골라짐 (밭처럼 촘촘한 대상이 곁의 동물에 밀리지 않게) */
   bias?: number | (() => number);
+  /**
+   * 지금 이야기를 진행시키는 필수 단계인가 (목표 핀·안내 빛이 이것을 먼저 가리킴). 없거나 false 면 일반 대상.
+   * 지금 할 수 있는 goal 대상이 하나라도 있으면 핀은 그중 가장 가까운 것, 없으면 예전처럼 가장 가까운 대상 (guidance.ts)
+   */
+  goal?: boolean | (() => boolean);
+}
+
+/** 대상이 지금 필수 단계(goal)로 표시되어 있나 */
+export function isGoal(it: Interactable): boolean {
+  const g = it.goal;
+  return typeof g === 'function' ? g() : g === true;
 }
 
 /** 캐릭터 앞쪽에서 가장 가까운 대상 고르기 */

@@ -67,6 +67,7 @@ export function drawDialogue(h: Hud, dt: number): void {
   d.age += dt;
   if (d.age >= d.life) {
     h.activeDialogue = null; h.dialogueRect.h = 0;
+    h.nextQueuedDialogue?.(); // 차례를 기다리던 대사가 있으면 다음 프레임부터 그린다
     return;
   }
 
@@ -243,24 +244,60 @@ export function drawDialoguePanel(h: Hud, d: { speaker: string; text: string; po
   h.put(advanceHint, x + panelW - h.tw(advanceHint) - 16, y + panelH - 18);
 }
 
+/** 선택지 글자 크기·줄 간격·한 답의 최대 줄 수 */
+const CHOICE_PX = 12, CHOICE_MAX_LINES = 4;
+/** 선택지 한 답(카드)의 최소 높이 — 한 줄짜리 답은 예전과 같은 44(카드 38 + 틈 6) */
+const CHOICE_MIN_CARD_H = 38, CHOICE_GAP = 6;
+/** 이보다 좁으면 뱃지를 답 글 위 한 줄로 올린다 (좁은 세로 화면에서 뱃지가 글 폭을 다 먹지 않게) */
+const CHOICE_STACK_BADGE_W = 200;
+/** 답마다의 배치 (프레임마다 새 배열을 만들지 않게 재사용) */
+const choiceCardH: number[] = [];
+const choiceLines: (readonly string[])[] = [];
+const choiceBadgeW: number[] = [];
+const choiceStack: boolean[] = [];
+
+/**
+ * 선택지 패널. 긴 답은 카드 폭에 맞춰 줄바꿈하고 카드 높이를 줄 수에 맞춘다.
+ * 클릭 영역(choiceOptionRects)은 그린 카드와 같은 사각형 — 그리기 전에 높이를 먼저 모두 재어 패널 높이를 정한다.
+ */
 export function drawChoicePanel(h: Hud, ch: DialogueChoice): void {
   const g = h.ctx;
-  const e = h.edge;
-  h.choiceOptionRects.length = 0; // 새 배열을 만들지 않고 비운다
+  const n = ch.options.length;
 
-  const optH = 44;
   const headerH = 32;
   const footerH = 20;
   const panelW = Math.min(580, Math.round(h.w * 0.94));
-  const panelH = headerH + ch.options.length * optH + footerH + 8;
   const x = Math.round((h.w - panelW) / 2);
+  const ox = x + 14;
+  const ow = panelW - 28;
+  const lineH = 16 + h.grow(CHOICE_PX);
+
+  // 1) 답마다 줄바꿈·카드 높이 재기 (선택 여부와 상관없이 같은 폭 — 고를 때마다 줄이 바뀌지 않게)
+  let listH = 0;
+  for (let idx = 0; idx < n; idx++) {
+    const opt = ch.options[idx];
+    let bw = 0;
+    if (opt.badge) bw = Math.round(h.tw(h.txt(opt.badge, 10, '#ffffff'))) + 12;
+    const textLeft = 16;
+    const inlineW = ow - textLeft - (bw ? bw + 8 : 0) - 10;
+    const stack = bw > 0 && inlineW < CHOICE_STACK_BADGE_W;
+    const textW = stack ? ow - textLeft - 10 : inlineW;
+    const lines = h.wrapMemo(tr(opt.text), Math.max(40, textW), CHOICE_PX, CHOICE_MAX_LINES);
+    const textH = lines.length * lineH;
+    const cardH = Math.max(CHOICE_MIN_CARD_H, textH + 12 + (stack ? 22 : 0));
+    choiceCardH[idx] = cardH; choiceLines[idx] = lines; choiceBadgeW[idx] = bw; choiceStack[idx] = stack;
+    listH += cardH + CHOICE_GAP;
+  }
+
+  const panelH = headerH + listH + footerH + 8;
   // 대사창 바로 위에 가지런히 배치
   const y = Math.max(16, h.h - panelH - (h.dialogue ? 116 : 28) - dockBottom(h));
 
   h.panel(x, y, panelW, panelH);
 
-  // 제목/상황 프롬프트 바
-  const pTitle = h.txt(ch.prompt || '아브람의 대답 선택', 11, '#ffffff');
+  // 제목/상황 프롬프트 바 (패널 폭을 넘으면 말줄임 대신 폭 안에서 자른 첫 줄만 — 아래 답 카드는 가리지 않는다)
+  const promptLines = h.wrapMemo(tr(ch.prompt || '아브람의 대답 선택'), panelW - 48, 11, 1, '#ffffff');
+  const pTitle = h.txt(promptLines[0] ?? '', 11, '#ffffff');
   const bw = Math.round(h.tw(pTitle)) + 20;
   const bh = 22;
   const bx = x + 14;
@@ -271,17 +308,16 @@ export function drawChoicePanel(h: Hud, ch: DialogueChoice): void {
   h.fillIn('#4a2e1b', f, 1, 1, 1, 1);
   h.put(pTitle, bx + 10, centerY(pTitle, by, by + bh - 1));
 
-  // 선택지 리스트
-  const startY = y + headerH;
-  for (let idx = 0; idx < ch.options.length; idx++) {
+  // 2) 선택지 카드 (클릭 영역 객체는 재사용 — 프레임마다 만들지 않음)
+  const rects = h.choiceOptionRects;
+  let oy = y + headerH;
+  for (let idx = 0; idx < n; idx++) {
     const opt = ch.options[idx];
     const isSel = idx === ch.selectedIndex;
-    const oy = startY + idx * optH;
-    const ox = x + 14;
-    const ow = panelW - 28;
-    const oh = optH - 6;
+    const oh = choiceCardH[idx];
 
-    h.choiceOptionRects.push({ x: ox, y: oy, w: ow, h: oh });
+    if (idx < rects.length) { const r = rects[idx]; r.x = ox; r.y = oy; r.w = ow; r.h = oh; }
+    else rects.push({ x: ox, y: oy, w: ow, h: oh });
 
     // 카드 배경
     g.fillStyle = isSel ? '#fff7e4' : '#ede2ce';
@@ -298,28 +334,43 @@ export function drawChoicePanel(h: Hud, ch: DialogueChoice): void {
       g.fillRect(ox, oy, 4, oh);
     }
 
-    // 뱃지 (예: [미드라시 풍자] / [성경적 직언])
-    let textOffsetX = ox + (isSel ? 16 : 12);
+    // 뱃지 (예: [미드라시 풍자] / [성경적 직언]) — 좁으면 글 위 한 줄
+    const lines = choiceLines[idx];
+    const stack = choiceStack[idx];
+    const textH = lines.length * lineH;
+    let textX = ox + 16;
+    let textY = oy + Math.round((oh - textH) / 2) + 1;
     if (opt.badge) {
       const badgeColor = opt.badgeColor || (idx === 0 ? '#b85422' : '#28629e');
       const bText = h.txt(opt.badge, 10, '#ffffff');
-      const bW = Math.round(h.tw(bText)) + 12;
+      const bW = choiceBadgeW[idx];
       const bH = 18;
-      const bY = oy + Math.round((oh - bH) / 2);
+      const bY = stack ? oy + 6 : oy + Math.round((oh - bH) / 2);
       g.fillStyle = badgeColor;
-      g.fillRect(textOffsetX, bY, bW, bH);
-      h.put(bText, textOffsetX + 6, bY + 3);
-      textOffsetX += bW + 8;
+      g.fillRect(textX, bY, bW, bH);
+      h.put(bText, textX + 6, bY + 3);
+      if (stack) textY = oy + 6 + bH + 4;
+      else textX += bW + 8;
     }
 
-    // 옵션 본문
-    const optText = h.txt(opt.text, 12, isSel ? '#2a1a10' : INK);
-    h.put(optText, textOffsetX, oy + Math.round((oh - 14) / 2));
+    // 옵션 본문 (줄바꿈된 여러 줄)
+    const col = isSel ? '#2a1a10' : INK;
+    for (let li = 0; li < lines.length; li++) h.put(h.txt(lines[li], CHOICE_PX, col), textX, textY + li * lineH);
+
+    oy += oh + CHOICE_GAP;
   }
+  rects.length = n;
 
   // 하단 키 안내
   const hintText = h.txt(h.touch ? '[탭] 답을 골라 결정' : '[위/아래] 선택  ·  [1, 2] 단축키  ·  [Enter / 클릭] 결정', 10, INK_SOFT);
   h.put(hintText, x + Math.round((panelW - h.tw(hintText)) / 2), y + panelH - 17);
+}
+
+/** 초상 없이 '하늘의 음성'으로 그릴 화자 */
+const DIVINE_SPEAKERS = new Set(['여호와', '하나님', '음성', '여호와의 음성', '하나님의 음성']);
+
+export function isDivineVoice(c: { speaker?: string | null; style?: string | null }): boolean {
+  return c.style === 'voice' && !!c.speaker && DIVINE_SPEAKERS.has(c.speaker.trim());
 }
 
 /**
@@ -328,7 +379,8 @@ export function drawChoicePanel(h: Hud, ch: DialogueChoice): void {
  */
 export function drawCaption(h: Hud, c: CaptionState) {
   const g = h.ctx;
-  const portraitKey = c.speaker ? resolvePortraitKey(c.speaker) : null;
+  // 하나님의 음성은 초상 없이 화면 가운데 금빛 글자로 (천사·사람 화자는 초상 대화창을 쓴다)
+  const portraitKey = c.speaker && !isDivineVoice(c) ? resolvePortraitKey(c.speaker) : null;
 
   if (portraitKey) {
     // 글자는 어느 화면에서든 화면 기준 CAPTION_MIN_CSS_PX 이상으로 (UI 1칸이 작은 폰·저해상도에서도 읽히게)

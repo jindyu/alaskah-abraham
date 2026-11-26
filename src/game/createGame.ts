@@ -26,6 +26,7 @@ import { ambientFor, type AmbientKind } from './timeOfDay';
 import { createAtmosphere } from './atmosphere';
 import { ChapterLog } from './chapterLog';
 import { anyModalOpen, toggleChapterSelect, toggleCodex, toggleHelp, togglePause } from './panelToggles';
+import type { StageId } from '../world/stageManager';
 import { ParticleManager } from '../renderer/particles';
 import { tr } from '../i18n/tr';
 import { createGameState } from './gameState';
@@ -35,6 +36,14 @@ import { createChapterFlow, stageForMapId, type ChapterFlow } from './chapterFlo
 import { createSaveSession, hasSeenHelp, markHelpSeen, resumeFromSave } from './saveSession';
 import { createWalkState } from './playerMotion';
 import { createFrameLoop, type InputState } from './frameLoop';
+
+/** Cutscene.key 에 넘길 넘기기 키 (code·repeat 만 본다) */
+const SKIP_KEY = { code: 'Space', repeat: false } as KeyboardEvent;
+
+/** 미니맵의 우르 거리 랜드마크(hud.minimap.landmarks)가 맞는 무대인가 — 그 좌표는 우르 공방 무대 기준이다 */
+export function hasMinimapLandmarks(stageId: StageId): boolean {
+  return stageId === 'ur_workshop';
+}
 
 /** 조립 루트: 서브시스템을 만들고 서로 연결만 한다. 규칙·상태·루프는 각 모듈(gameState·chapterFlow·saveSession·frameLoop 등)에 있다. */
 export function createGame(): void {
@@ -88,7 +97,8 @@ export function createGame(): void {
   hud.doneChapters = state.doneChapters;
   hud.picks = state.picks;
   pr.resized(() => hud.resize(pr.size.w, pr.size.h, pr.size.scale));
-  const touch = mountTouchControls();
+  // 터치 단추가 나타나거나(첫 터치) 숨을 때(물리 키보드) HUD 의 터치/키보드 안내 문구도 함께 바꾼다
+  const touch = mountTouchControls(window, (v) => { hud.touch = v; });
   hud.touch = touch.visible;
   if (touch.visible) touch.show();
 
@@ -110,6 +120,7 @@ export function createGame(): void {
   let ambientKind: AmbientKind | null = null;
   const applyAtmosphere: typeof applyBaseAtmosphere = (region, stageId) => {
     applyBaseAtmosphere(region, stageId);
+    hud.minimap.showLandmarks = hasMinimapLandmarks(stageId);
     ambientKind = ambientFor(state.book, stageId);
   };
 
@@ -158,7 +169,7 @@ export function createGame(): void {
   const input: InputState = { keys: new Set<string>(), walk: createWalkState(), aimed: null };
   const walk = input.walk;
   const skipOrAdvance = (): void => {
-    if (cutscene.running) cutscene.key(new KeyboardEvent('keydown', { code: 'Space' }));
+    if (cutscene.running) cutscene.key(SKIP_KEY);
     else cutsceneEngine.advance();
   };
   const click: ClickApi = {
@@ -181,10 +192,6 @@ export function createGame(): void {
 
   hud.onBlip = (speaker) => { audio.playVoiceBlip(speaker); };
 
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyC' && toggleCodex(hud, cutsceneEngine.running || cutscene.running)) audio.playSfx('ui_confirm');
-  });
-
   bindInput(window, {
     hud, keys: input.keys, panels, click,
     panelOpen: () => panels.anyOpen() || anyModalOpen(hud),
@@ -198,6 +205,8 @@ export function createGame(): void {
     openChapterSelect: () => toggleChapterSelect(hud, state.book, state.chapter),
     openPause: () => togglePause(hud),
     openHelp: () => toggleHelp(hud, cutsceneEngine.running || cutscene.running),
+    // C 는 여기서 열기만 한다 — 열린 도감이 C/Esc 를 받아 닫는다 (예전엔 창 리스너가 열고 같은 키를 도감 창이 곧바로 닫았다)
+    openCodex: () => { if (toggleCodex(hud, cutsceneEngine.running || cutscene.running)) audio.playSfx('ui_confirm'); },
   });
 
   if (!hasSeenHelp()) {
@@ -219,10 +228,19 @@ export function createGame(): void {
   flow.loadChapter(state.book, state.chapter);
   if (loaded) resumeFromSave(loaded, state, player, interactions, chapterLog, hud);
 
+  // 프레임 루프가 매 프레임 부르는 터치 연결: 메뉴 중 가림 + 컷신 중에는 스틱·작은 단추를 숨기고 행동 단추만 (할당 없음)
+  const touchFrame = {
+    get visible() { return touch.visible; },
+    suppress(on: boolean) {
+      touch.suppress(on);
+      touch.setCutscene(cutsceneEngine.running || cutscene.running);
+    },
+  };
+
   // ── 프레임 루프 (frameLoop.ts) ──
   createFrameLoop({
     state, pr, hud, player, stageManager, interactions, cutscene, cutsceneEngine, crowd, particles, beam,
-    torchLight, cameraFocus, panels, lifecycle, input, touch,
+    torchLight, cameraFocus, panels, lifecycle, input, touch: touchFrame,
     dummyCol: new Collision(),
     toUi,
     ambientKind: () => ambientKind,

@@ -22,6 +22,8 @@ export interface InputContext {
   openPause(): void;
   /** F1: 도움말 */
   openHelp?(): void;
+  /** C: 도감 열기 (닫기는 열린 도감 창이 C 를 받아 처리 — 여기서는 열기만) */
+  openCodex?(): void;
   /** 월드 클릭 연결 (createGame.ts). 없으면 월드 클릭은 하지 않음 */
   click?: ClickApi;
 }
@@ -64,13 +66,14 @@ export function bindInput(target: Window, c: InputContext) {
   target.addEventListener('keydown', (e) => {
     // 브라우저 단축키(새로고침·전체화면·개발자 도구, Ctrl/⌘ 조합)는 열린 창이 삼키지 않게 그대로 통과
     if (isBrowserShortcut(e)) return;
-    if (e.repeat && ['Tab', 'Escape', 'F1', 'KeyH'].includes(e.code)) { e.preventDefault(); return; }
+    if (e.repeat && (e.code === 'Tab' || e.code === 'Escape' || e.code === 'F1' || e.code === 'KeyH' || e.code === 'KeyC')) { e.preventDefault(); return; }
     // 열린 창에 keyRank 순으로 키를 줌. 처리되면 여기서 끝
     if (c.panels.routeKey(e)) return;
     if (c.transitioning()) return; // 장면 전환 중에는 창을 열지 않음
     if (e.code === 'Tab') { e.preventDefault(); c.openChapterSelect(); return; }
     if (e.code === 'F1' || e.code === 'KeyH') { e.preventDefault(); c.openHelp?.(); return; }
     if (e.code === 'Escape') { c.openPause(); return; }
+    if (e.code === 'KeyC') { c.openCodex?.(); return; }
     keys.add(e.code);
     // 상호작용 (누른 순간만)
     const a = (e.code === 'KeyE' || e.code === 'Space') && !e.repeat ? c.aim() : null;
@@ -97,8 +100,20 @@ export function bindInput(target: Window, c: InputContext) {
   target.addEventListener('contextmenu', (e) => { if (!onFormControl(e.target)) e.preventDefault(); });
   // 터치로 목록을 끄는 스크롤 (휠 대신): 창 안에서 누른 손가락이 위아래로 DRAG_STEP_PX 움직일 때마다 휠 한 칸
   const DRAG_STEP_PX = 28;
-  let drag: { id: number; y: number; acc: number } | null = null;
-  const endDrag = (e: PointerEvent) => { if (drag && drag.id === e.pointerId) drag = null; };
+  /** 이만큼(CSS px) 넘게 움직였으면 '탭'이 아니라 끌기 — 손을 떼도 목록 항목을 실행하지 않는다 */
+  const TAP_SLOP_PX = 10;
+  /** 창이 받은 누름 하나 (id -1 = 없음). 누를 때마다 새 객체를 만들지 않고 재사용 */
+  const drag = { id: -1, y: 0, acc: 0, travel: 0, touch: false, moved: false };
+  const endDrag = (e: PointerEvent) => {
+    if (drag.id !== e.pointerId) return;
+    const tap = e.type === 'pointerup' && !drag.moved;
+    drag.id = -1;
+    if (!tap) { hud.chapterPressIndex = -1; return; }
+    const rect = hud.canvas.getBoundingClientRect();
+    if (!(rect.width > 0) || !(hud.uiW > 0)) return;
+    const p = toUiCoords(e.clientX, e.clientY, rect, hud.uiW);
+    hud.handleChapterSelectRelease(p.x, p.y);
+  };
   target.addEventListener('pointerup', endDrag, { passive: true });
   target.addEventListener('pointercancel', endDrag, { passive: true });
   target.addEventListener('pointerdown', (e) => {
@@ -106,7 +121,10 @@ export function bindInput(target: Window, c: InputContext) {
     if (c.transitioning()) return;
     const ev = toEv(e.clientX, e.clientY, 'down', e.button, 0);
     if (!ev) return;
-    if (c.panels.routePointer(ev)) { if (e.pointerType === 'touch') drag = { id: e.pointerId, y: e.clientY, acc: 0 }; return; } // 열린 창(컷신 포함)이 소비하거나 삼킴
+    if (c.panels.routePointer(ev)) { // 열린 창(컷신 포함)이 소비하거나 삼킴
+      drag.id = e.pointerId; drag.y = e.clientY; drag.acc = 0; drag.travel = 0; drag.touch = e.pointerType === 'touch'; drag.moved = false;
+      return;
+    }
     if (c.panelOpen() || ev.button !== 0) return; // 우클릭·가운데 클릭은 월드에서 아무 것도 하지 않음
     const click = c.click;
     if (!click) return;
@@ -119,8 +137,14 @@ export function bindInput(target: Window, c: InputContext) {
   target.addEventListener('pointermove', (e) => {
     if (e.isPrimary === false || c.transitioning()) { setCursor(''); return; }
     if (onFormControl(e.target)) return;
-    if (drag && drag.id === e.pointerId && c.panelOpen()) {
-      drag.acc += e.clientY - drag.y; drag.y = e.clientY;
+    if (drag.id === e.pointerId) {
+      const dy = e.clientY - drag.y;
+      drag.y = e.clientY;
+      drag.travel += Math.abs(dy);
+      if (drag.travel > TAP_SLOP_PX) drag.moved = true;
+      if (drag.touch && c.panelOpen()) drag.acc += dy;
+    }
+    if (drag.id === e.pointerId && drag.touch && c.panelOpen()) {
       while (Math.abs(drag.acc) >= DRAG_STEP_PX) {
         const down = drag.acc < 0;                       // 손가락을 위로 끌면 목록은 아래로(휠 +)
         drag.acc += down ? DRAG_STEP_PX : -DRAG_STEP_PX;

@@ -7,18 +7,22 @@ import ledger from '../data/ledger.json';
  *  - `loop:<서명>` = true       끝낸 상호작용 묶음
  *  - `pick:<단계 id>` = 갈래 이름  이후 장의 대사·할 일이 읽는 선택
  *  - `chlog:<권:장|…>` = true    이 장 안의 진행 기록 (입력 재생용)
+ *  - `codex:<항목 id>` = true     해금한 성경·미드라시 도감 항목
  */
 export interface StoryState {
   loopsDone: ReadonlySet<string>;
   picks: ReadonlyMap<string, string>;
   doneChapters: ReadonlySet<string>;
   chapterLog: { book: number; chapter: number; entries: ReadonlyArray<LogEntry> };
+  /** 해금한 도감 항목 id (없으면 저장하지 않음) */
+  codex?: Iterable<string>;
 }
 
 export function buildFlags(s: StoryState): Record<string, boolean | string> {
   const f: Record<string, boolean | string> = {};
   for (const [id, tag] of s.picks) f['pick:' + id] = tag;
   for (const sig of s.loopsDone) f['loop:' + sig] = true;
+  if (s.codex) for (const id of s.codex) f['codex:' + id] = true;
   if (s.chapterLog.entries.length > 0) {
     const lg = serializeLog(s.chapterLog.book, s.chapterLog.chapter, s.chapterLog.entries);
     if (lg) f['chlog:' + lg] = true;
@@ -31,7 +35,7 @@ export function buildFlags(s: StoryState): Record<string, boolean | string> {
 export function restoreFlags(
   flags: Record<string, number | boolean | string> | undefined,
   done: ReadonlyArray<unknown> | undefined,
-  into: { loopsDone: Set<string>; picks: Map<string, string>; doneChapters: Set<string> },
+  into: { loopsDone: Set<string>; picks: Map<string, string>; doneChapters: Set<string>; codex?: Set<string> },
 ): void {
   if (done) for (const k of done) if (typeof k === 'string') into.doneChapters.add(k);
   if (!flags) return;
@@ -39,6 +43,7 @@ export function restoreFlags(
     const v = flags[k];
     if (k.startsWith('loop:') && v) into.loopsDone.add(k.slice(5));
     else if (k.startsWith('pick:') && typeof v === 'string' && v) into.picks.set(k.slice(5), v);
+    else if (k.startsWith('codex:') && v === true && k.length > 6 && into.codex) into.codex.add(k.slice(6));
   }
 }
 

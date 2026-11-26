@@ -380,28 +380,46 @@ export function drawMinimap(hud: Hud, x: number, y: number): void {
   const ox = cx - hud.minimap.playerX * 0.3 * zoom;
   const oy = cy - hud.minimap.playerZ * 0.3 * zoom;
 
-  // 주 도로 십자선 (동서 대로 & 남북 길)
-  g.fillStyle = '#caa070';
-  g.fillRect(innerX, (oy + 3.5 * zoom) - 2, innerW, 4);
-  g.fillRect((ox + 0 * zoom) - 2, innerY, 4, innerH);
+  // 랜드마크·길은 우르 공방 거리의 좌표 — 그 무대에서만 그린다. 다른 무대는 플레이어(가운데)와 목표 방향만
+  const ur = hud.minimap.showLandmarks;
+  if (ur) {
+    // 주 도로 십자선 (동서 대로 & 남북 길)
+    g.fillStyle = '#caa070';
+    g.fillRect(innerX, (oy + 3.5 * zoom) - 2, innerW, 4);
+    g.fillRect((ox + 0 * zoom) - 2, innerY, 4, innerH);
 
-  // 랜드마크 렌더링
-  const lms = hud.minimap.landmarks as readonly { x: number; z: number; color: string }[];
-  for (let li = 0; li < lms.length; li++) {
-    const lm = lms[li];
-    const mx = Math.round((ox + lm.x * zoom));
-    const my = Math.round((oy + lm.z * zoom));
-    g.fillStyle = lm.color;
-    g.fillRect(mx - 2, my - 2, 5, 5);
-    g.strokeStyle = '#3a2210';
-    g.lineWidth = 1;
-    g.strokeRect(mx - 2.5, my - 2.5, 6, 6);
+    // 랜드마크 렌더링
+    const lms = hud.minimap.landmarks as readonly { x: number; z: number; color: string }[];
+    for (let li = 0; li < lms.length; li++) {
+      const lm = lms[li];
+      const mx = Math.round((ox + lm.x * zoom));
+      const my = Math.round((oy + lm.z * zoom));
+      g.fillStyle = lm.color;
+      g.fillRect(mx - 2, my - 2, 5, 5);
+      g.strokeStyle = '#3a2210';
+      g.lineWidth = 1;
+      g.strokeRect(mx - 2.5, my - 2.5, 6, 6);
+    }
   }
 
-  // 퀘스트 목표 핀 (타겟 핀이 있을 때)
-  if (hud.minimap.targetPin) {
-    const tx = Math.round((ox + hud.minimap.targetPin.x * zoom));
-    const ty = Math.round((oy + hud.minimap.targetPin.z * zoom));
+  // 플레이어 자리: 우르는 거리 지도 위 위치, 다른 무대는 지도 가운데
+  const px = ur ? Math.round((ox + hud.minimap.playerX * zoom)) : Math.round(cx);
+  const py = ur ? Math.round((oy + hud.minimap.playerZ * zoom)) : Math.round(cy);
+
+  // 퀘스트 목표 핀 (타겟 핀이 있을 때). 우르 밖에서는 플레이어 기준 방향 — 지도 밖이면 가장자리에 붙여 방향만 알린다
+  const pin = hud.minimap.targetPin;
+  if (pin) {
+    let tx: number, ty: number;
+    if (ur) {
+      tx = Math.round((ox + pin.x * zoom));
+      ty = Math.round((oy + pin.z * zoom));
+    } else {
+      const dx = (pin.x - hud.minimap.playerX) * zoom, dz = (pin.z - hud.minimap.playerZ) * zoom;
+      const lim = innerW / 2 - 4, m = Math.max(Math.abs(dx), Math.abs(dz));
+      const k = m > lim ? lim / m : 1;
+      tx = Math.round(px + dx * k);
+      ty = Math.round(py + dz * k);
+    }
     const pulse = 3 + Math.sin(hud.time * 8) * 1.5;
     g.fillStyle = '#e03030';
     g.beginPath();
@@ -412,8 +430,6 @@ export function drawMinimap(hud: Hud, x: number, y: number): void {
   }
 
   // 플레이어 마커 (현재 위치 & 시선 방향)
-  const px = Math.round((ox + hud.minimap.playerX * zoom));
-  const py = Math.round((oy + hud.minimap.playerZ * zoom));
   const facing = hud.minimap.playerFacing;
 
   // 시선 방향 콘 화살표

@@ -53,13 +53,19 @@ export class PanelStack {
     return this;
   }
 
-  anyOpen(): boolean { return this.drawn.some((p) => p.open); }
+  /** 매 프레임 불리므로 콜백 클로저 없이 반복 */
+  anyOpen(): boolean {
+    const d = this.drawn;
+    for (let i = 0; i < d.length; i++) if (d[i].open) return true;
+    return false;
+  }
 
   drawAll(dt: number): void { for (const p of this.drawn) p.draw(dt); }
 
   /** 우선순위 순으로 열린 창에 키를 줌. 누군가 처리했으면 true */
   routeKey(e: KeyboardEvent): boolean {
-    for (const { route } of this.keyed) if (route.open && route.key(e)) return true;
+    const k = this.keyed;
+    for (let i = 0; i < k.length; i++) { const route = k[i].route; if (route.open && route.key(e)) return true; }
     return false;
   }
 
@@ -69,7 +75,9 @@ export class PanelStack {
    */
   routePointer(ev: PointerEv): boolean {
     let anyOpen = false;
-    for (const { route } of this.keyed) {
+    const k = this.keyed;
+    for (let i = 0; i < k.length; i++) {
+      const route = k[i].route;
       if (!route.open) continue;
       anyOpen = true;
       if (route.pointer?.(ev)) return true;

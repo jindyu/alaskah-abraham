@@ -41,8 +41,15 @@ export class SaveLifecycle {
   private readOnly = false;
   private reason: FailReason | null = null;
   private suspendedBy: string | null = null;
+  private retry = false;
+  /**
+   * exitWrite: 탭을 숨기거나 닫을 때 메뉴·선택지·컷신이 열려 있어 지금 상태를 쓸 수 없으면 대신 쓰는
+   * "마지막으로 일관된 체크포인트" 쓰기 (없으면 그때는 저장하지 않음)
+   */
   constructor(private readonly gate: () => SaveGate, private readonly write: () => WriteOutcome, private readonly failed: (reason: FailReason | null) => void,
-    private readonly conflict: () => void = () => {}) {}
+    private readonly conflict: () => void = () => {}, private readonly exitWrite: (() => WriteOutcome) | null = null) {}
+  /** 메뉴·컷신 때문에 자동 저장을 미뤘고 아직 다시 시도하지 않았나 */
+  get retryPending(): boolean { return this.retry; }
   /** 다른 탭과 겹쳐 읽기 전용으로 잠겼나 */
   get isReadOnly() { return this.readOnly; }
   /** 자동 저장을 멈춘 까닭 (멈추지 않았으면 null) — 프레임이 계속 실패하는 안전 모드 등 */
@@ -86,12 +93,44 @@ export class SaveLifecycle {
     this.reason = null;
     return was;
   }
+  /** 저장 자체가 막힌 상태인가 (읽기 전용·멈춤·꺼짐·떠나는 중·시작 전·잠긴 칸) — 메뉴·컷신은 따로 본다 */
+  private blocked(g: SaveGate): boolean {
+    return this.readOnly || this.suspendedBy !== null || g.disabled || g.leaving || !g.started || g.locked;
+  }
   save(force = false): boolean {
     this.reason = null;
     const g = this.gate();
-    if (this.readOnly || this.suspendedBy !== null || g.disabled || g.leaving || !g.started || g.locked || ((g.cutscene || !!g.menu) && !force)) return false;
+    if (this.blocked(g)) return false;
+    if ((g.cutscene || !!g.menu) && !force) { this.retry = true; return false; }
+    this.retry = false;
+    return this.run(this.write);
+  }
+  /**
+   * 미뤄 둔 자동 저장을 다시 시도 (메뉴·컷신이 닫혔을 때만). 짧은 주기 타이머가 부른다 — 다음 정규 자동 저장(20초)까지 기다리지 않게.
+   * 미뤄 둔 것이 없거나 아직 열려 있으면 false
+   */
+  retrySave(): boolean {
+    if (!this.retry) return false;
+    const g = this.gate();
+    if (this.blocked(g)) { this.retry = false; return false; }
+    if (g.cutscene || !!g.menu) return false;
+    return this.save();
+  }
+  /**
+   * 탭을 숨기거나 닫을 때의 저장: 지금 상태를 쓸 수 있으면 쓰고, 메뉴·선택지·컷신이 열려 있으면
+   * 마지막으로 일관된 체크포인트(exitWrite)를 쓴다 — 마지막 자동 저장 뒤의 진행을 잃지 않게
+   */
+  saveOnExit(): boolean {
+    this.reason = null;
+    const g = this.gate();
+    if (this.blocked(g)) return false;
+    if (!(g.cutscene || !!g.menu)) return this.save();
+    if (!this.exitWrite) return false;
+    return this.run(this.exitWrite);
+  }
+  private run(write: () => WriteOutcome): boolean {
     let out: WriteOutcome = false;
-    try { out = this.write(); } catch (e) { noteError('saveLifecycle:write', e); /* 저장소 예외도 실패 알림으로 처리 */ }
+    try { out = write(); } catch (e) { noteError('saveLifecycle:write', e); /* 저장소 예외도 실패 알림으로 처리 */ }
     if (out === 'conflict') {
       this.readOnly = true;
       try { this.conflict(); } catch (e) { noteError('saveLifecycle:conflictNotice', e); }
@@ -116,8 +155,8 @@ export class SaveLifecycle {
     return () => target.removeEventListener('storage', onStorage);
   }
   bind(target: Window, doc: Document) {
-    const hidden = () => { if (doc.visibilityState === 'hidden') this.save(); };
-    const pagehide = () => { this.save(); };
+    const hidden = () => { if (doc.visibilityState === 'hidden') this.saveOnExit(); };
+    const pagehide = () => { this.saveOnExit(); };
     doc.addEventListener('visibilitychange', hidden);
     target.addEventListener('pagehide', pagehide);
     return () => { doc.removeEventListener('visibilitychange', hidden); target.removeEventListener('pagehide', pagehide); };
