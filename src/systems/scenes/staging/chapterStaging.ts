@@ -173,6 +173,8 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
     const wantMove = beat.walk || beat.npc || beat.focus;
     if (wantMove) {
       let px0 = 0, pz0 = 0, nx0 = 0, nz0 = 0, fx0 = 0, fz0 = 0;
+      /** 직전 프레임의 진행도 — 등장인물 걷기 애니메이션에 넘길 프레임 시간(dt)을 진행도 차이로 구한다 */
+      let lastP = 0;
       const px1 = beat.walk ? beat.walk[0] : 0;
       const pz1 = beat.walk ? beat.walk[1] : 0;
       const nx1 = beat.npc ? beat.npc.to[0] : 0;
@@ -192,6 +194,7 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
         px0 = c.player.root.position.x; pz0 = c.player.root.position.z;
         const a = npc ? actors.get(npc.id) : undefined;
         if (a) { nx0 = a.root.position.x; nz0 = a.root.position.z; a.face({ x: nx1, z: nz1 }); }
+        lastP = 0;
         fx0 = startFx; fz0 = startFz;
         if (hasWalk) c.player.face(Math.atan2(px1 - px0, pz1 - pz0));
       } });
@@ -199,7 +202,13 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
         const e = p * p * (3 - 2 * p);
         if (hasWalk) c.player.root.position.set(px0 + (px1 - px0) * e, 0, pz0 + (pz1 - pz0) * e);
         const a = npc ? actors.get(npc.id) : undefined;
-        if (a && npc) a.root.position.set(nx0 + (nx1 - nx0) * e, 0, nz0 + (nz1 - nz0) * e);
+        if (a && npc) {
+          a.root.position.set(nx0 + (nx1 - nx0) * e, 0, nz0 + (nz1 - nz0) * e);
+          // 미끄러지지 않고 걷게: 움직이는 동안 다리·팔을 흔들고, 끝(p=1)에서는 선 자세로 돌린다 (할당 없음)
+          const dt = p > lastP ? (p - lastP) * dur : 0;
+          a.updateAnimation(dt, p < 1);
+        }
+        lastP = p;
         c.setCameraFocus(fx0 + (tx - fx0) * e, FOCUS_Y, fz0 + (tz - fz0) * e);
       } });
       fx = tx; fz = tz;

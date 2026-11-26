@@ -1,23 +1,27 @@
 /**
  * (권, 장) → 직접 쓴 컷신 장면 라우팅 표 (순수, three.js/DOM 없음).
  *
- * 장에 직접 쓴 장면이 있으면 그것을 재생하고, 없으면 챕터 대본(JSON)의 대사(chapterScript.ts)를 재생한다.
- * 상호작용 루프(액션)는 권·무대 단위로 따로 정해진다 (systems/actions/book*Actions.ts).
- * 1권은 우르 통합 루프라 첫 시작 인트로만 따로 다룬다 (createGame.ts).
+ * 장에 직접 쓴 장면이 있으면 들어올 때 그것을 재생하고(챕터 대본 대사는 건너뜀), 없으면 staging.json 의 짧은 연출 뒤에
+ * 챕터 대본(JSON)의 대사를 재생한다 (chapterScript.ts). 상호작용 루프(액션)는 권·장·무대 단위로 따로 정해진다
+ * (systems/actions/book*Actions.ts). 1권은 우르 통합 루프라 첫 시작 인트로만 따로 다룬다 (createGame.ts).
+ *
+ * 표에는 "그 장의 도입" 장면만 둔다. 플레이어 행동의 결과로 재생되는 장면(아케다 결박·에브론 계량·리브가의 우물·
+ * 아브라함의 안식)은 액션이 한 번만 재생하므로 여기 두지 않는다 — 들어올 때 미리 보여 주면 결말을 먼저 알리고 두 번 재생된다.
+ * 장면이 그 장의 사건과 맞아야 한다: 4권 2장(소돔의 법)·5권 5장(사탄의 참소)은 다음 장의 장면이 아니라 자기 대본을 재생한다.
  */
 export type SceneKey =
   | 'book2_shechem' | 'book2_egypt' | 'book2_hobah'
   | 'book3_stars'
   | 'book4_visitors' | 'book4_sodom'
-  | 'book5_isaac_birth' | 'book5_moriah_road' | 'book5_moriah_akedah'
-  | 'book6_sarah' | 'book6_ephron' | 'book6_rebekah' | 'book6_abraham_death';
+  | 'book5_isaac_birth' | 'book5_moriah_road'
+  | 'book6_sarah';
 
 const SCENES: Readonly<Record<number, Readonly<Record<number, SceneKey>>>> = {
   2: { 0: 'book2_shechem', 1: 'book2_egypt', 6: 'book2_hobah' },
   3: { 0: 'book3_stars' },
-  4: { 0: 'book4_visitors', 1: 'book4_sodom', 2: 'book4_sodom' },
-  5: { 0: 'book5_isaac_birth', 4: 'book5_moriah_road', 5: 'book5_moriah_road', 6: 'book5_moriah_akedah' },
-  6: { 0: 'book6_sarah', 1: 'book6_ephron', 4: 'book6_rebekah', 6: 'book6_abraham_death' },
+  4: { 0: 'book4_visitors', 2: 'book4_sodom' },
+  5: { 0: 'book5_isaac_birth', 5: 'book5_moriah_road' },
+  6: { 0: 'book6_sarah' },
 };
 
 /** 이 장에서 재생할 직접 쓴 장면 키 (없으면 null → 챕터 대본 대사로 대체) */

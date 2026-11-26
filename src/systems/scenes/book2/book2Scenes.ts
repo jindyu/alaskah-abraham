@@ -28,10 +28,7 @@ export function createShechemAltarSteps(c: SceneContext): Step[] {
       if (c.beam) c.beam.strength = 0;
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      c.hud.goalCategory = '제2권 · 약속의 땅';
-      c.hud.goal = '세겜과 벧엘 둘러보기\n▪ 첫 제단 앞에서 감사 기도 드리기 (0/1)\n▪ 벧엘 언덕 정상 오르기 (0/1)';
-      c.hud.goalProgress = { current: 0, total: 2, label: '0/2' };
-      c.hud.hint = '돌 제단과 벧엘 언덕 꼭대기를 둘러보자';
+      // 목표 패널은 1장 액션 루프(돌 줍기 → 제단 → 기도)가 정한 것을 그대로 둔다 (벧엘 조망은 4장)
     } },
   ];
 }
@@ -57,10 +54,7 @@ export function createEgyptBorderSteps(c: SceneContext): Step[] {
     { do: () => {
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      c.hud.goalCategory = '제2권 · 애굽 국경';
-      c.hud.goal = '애굽 국경 통과하기\n▪ 세관 관리와 담판 짓기 (0/1)\n▪ 나일강 수로 둘러보기 (0/1)';
-      c.hud.goalProgress = { current: 0, total: 2, label: '0/2' };
-      c.hud.hint = '국경 초소 관리와 대화하여 세관을 통과하자';
+      // 목표 패널은 2장 액션 루프(세관 심문 → 보석 상자)가 정한 것을 그대로 둔다
     } },
   ];
 }
@@ -107,15 +101,11 @@ export function createLotPartingSteps(c: SceneContext): Step[] {
     { do: () => {
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      c.hud.goalCategory = '제2권 · 벧엘 언덕';
-      c.hud.goal = '약속의 땅 바라보기\n▪ 벧엘 전망대에서 동서남북 조망 (0/1)';
-      c.hud.goalProgress = { current: 0, total: 1, label: '0/1' };
-      c.hud.hint = '높은 언덕 바위 위에서 가나안 땅을 조망하자';
     } },
   ];
 }
 
-/** 5. 싯딤 골짜기 전쟁과 롯 구출 */
+/** 5. 싯딤 골짜기 전쟁 (6장 전장 살펴보기에서 재생 — 롯 구출은 7장) */
 export function createSiddimWarSteps(c: SceneContext): Step[] {
   return [
     { do: () => {
@@ -155,10 +145,7 @@ export function createHobahRescueSteps(c: SceneContext): Step[] {
     { do: () => {
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      c.hud.goalCategory = '제2권 · 롯 구출 작전';
-      c.hud.goal = '적진 잔당 소탕 및 롯 구출\n▪ 전장의 횃불 밝히기 (0/3)\n▪ 조카 롯과 감격의 재회 (0/1)';
-      c.hud.goalProgress = { current: 0, total: 4, label: '0/4' };
-      c.hud.hint = '전장의 횃불을 밝히고 롯을 만나자';
+      // 목표 패널은 7장 액션 루프(횃불 둘 → 롯 구출)가 정한 것을 그대로 둔다
     } },
   ];
 }
@@ -188,7 +175,7 @@ export function createMelchizedekSteps(c: SceneContext): Step[] {
   ];
 }
 
-/** 8. 언약의 방패와 소돔 왕의 제안 거절 */
+/** 8. 소돔 왕의 제안 거절 (창 14:21-24 — 8장 멜기세덱 장면 뒤에 이어진다. '두려워 말라'는 말씀은 9장 루프가 맡는다) */
 export function createShieldRewardSteps(c: SceneContext): Step[] {
   return [
     { do: () => {
@@ -199,11 +186,9 @@ export function createShieldRewardSteps(c: SceneContext): Step[] {
     { wait: 0.8 },
     { caption: '소돔 왕: "사람은 내게 돌려보내고, 전리품은 네가 모두 가지라!"', hold: 4.2, voice: { chapter: '08_melchizedek_blessing', role: 'narrator', text: '소돔 왕이 아브람에게 말했다: 사람은 내게 보내고 물품은 네가 가지라.' } },
     { caption: '아브람: "내가 네 실 한오라기나 들메끈 한 가닥도 가지지 아니하리라! 네가 나로 부자가 되었다 할까 하노라."', hold: 5.2, voice: { chapter: '08_melchizedek_blessing', role: 'abram', text: '네게 속한 것은 실 한 오라기나 들메끈 한 가닥도 내가 가지지 아니하리라.' } },
-    { caption: '"아브람아 두려워하지 말라. 나는 네 방패요, 너의 지극히 큰 상급이니라!"', style: 'voice', speaker: '여호와', hold: 5.0, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '나는 네 방패요 너의 지극히 큰 상급이다.' } },
     { caption: '전쟁에서 이기고 재물을 마다한 의로운 사람에게도, 밤하늘 아래 채워지지 않는 깊은 갈망이 있었다.', hold: 5.0, voice: { chapter: '09_shield_and_reward', role: 'narrator', text: '전쟁에서 이기고 재물을 마다한 사람에게도, 채워지지 않는 것은 그대로 남아 있었다.' } },
     { do: () => {
       c.hud.cinematicTitle = null;
-      c.hud.toast('book2-complete', null, '제2권 <약속의 땅> 완료! 제3권 <별과 언약>으로 나아갈 수 있습니다.');
     } },
   ];
 }

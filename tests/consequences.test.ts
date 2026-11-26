@@ -92,13 +92,9 @@ describe('중반 선택 → 손으로 짠 장면의 기계적 변화', () => {
   it('3권: 활을 가르친 아브라함에게만 장막에서 셋째 선택지(이스마엘을 위한 간구)가 열리고, 고르면 그 갈래가 기록되고 장면이 달라진다', () => {
     const run = (taught: boolean, pickIdx?: number) => {
       const picked: Array<[string, string]> = [];
-      const b = base('mamre', 0, taught ? { archery_target: '활을 가르침' } : { archery_target: '지켜봐 줌' }, { setPick: (i: string, t: string) => picked.push([i, t]), onBook3Complete: () => undefined });
+      // 활쏘기(3장, archery_target 기록)는 앞 장에서 끝났고, 장막 대화는 5장(chapterIndex 4)에서만 걸린다
+      const b = base('mamre', 4, taught ? { archery_target: '활을 가르침' } : { archery_target: '지켜봐 줌' }, { setPick: (i: string, t: string) => picked.push([i, t]), onBook3Complete: () => undefined });
       setupBook3Actions(b.ctx);
-      // 순서대로 앞 단계를 모두 지나 장막에 이른다
-      for (const id of ['stars_vista', 'altar_covenant']) b.interactions.get(id)!.act();
-      b.hud.showChoice = (_p: string, _o: unknown, cb: (i: number) => void) => cb(0);
-      b.interactions.get('archery_target')!.act();
-      b.interactions.get('new_name_ceremony')!.act();
       b.interactions.get('sarah_tent')!.act();
       const opts = b.hud.choice.options as Array<{ text: string }>;
       if (pickIdx !== undefined) b.hud.choice.onSelect(pickIdx);
@@ -177,11 +173,9 @@ describe('대단원 변형', () => {
 
   /** 6권 헤브론: 안식 장면에서 실제로 재생되는 단계를 모아 본다 */
   const playFinale = (picks: Record<string, string>, getTrait?: () => Trait | null) => {
-    const b = base('hebron_machpelah', 0, picks, { onBook6Complete: () => undefined, onSwitchStage: () => undefined, ...(getTrait ? { getTrait } : {}) });
+    // 아브라함의 죽음은 6권 마지막 장(장 번호 6)의 사건이다 (애도·매입·엘리에셀의 심부름은 앞 장들에서 끝났다)
+    const b = base('hebron_machpelah', 6, picks, { onBook6Complete: () => undefined, ...(getTrait ? { getTrait } : {}) });
     setupBook6Actions(b.ctx);
-    b.interactions.get('machpelah_tomb')!.act();
-    b.interactions.get('ephron_scale')!.act();
-    b.hud.choice.onSelect(0);
     b.played.length = 0;
     b.interactions.get('abraham_resting_place')!.act();
     return captions(b.played);
@@ -207,10 +201,11 @@ describe('대단원 변형', () => {
   /** 5권 모리아: 여호와 이레 뒤 성향별 장면 */
   const playMoriah = (picks: Record<string, string>) => {
     let completed = false;
-    const b = base('moriah', 0, picks, { onBook5Complete: () => { completed = true; } });
+    // 결박·숫양은 5권 7장(모리아산)의 행동이다 (산길 오르기는 6장으로 나뉘었다)
+    const b = base('moriah', 6, picks, { onBook5Complete: () => { completed = true; } });
     setupBook5Actions(b.ctx);
     b.hud.choice = null;
-    for (const id of ['donkey_basecamp', 'wood_pile', 'trail_climb', 'akedah_altar']) {
+    for (const id of ['akedah_altar']) {
       b.interactions.get(id)!.act();
       if (b.hud.choice && b.hud.choice.onSelect) b.hud.choice.onSelect(0);
     }

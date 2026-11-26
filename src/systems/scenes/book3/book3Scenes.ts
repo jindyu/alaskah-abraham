@@ -23,16 +23,13 @@ export function createStarsCovenantSteps(c: SceneContext): Step[] {
     { caption: '"장막 밖으로 나와 하늘을 우러러 뭇별을 셀 수 있나 보라. 네 자손이 이와 같으리라!"', style: 'voice', speaker: '여호와', hold: 5.0, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '하늘을 우러러 뭇 별을 셀 수 있나 보라. 네 자손이 이와 같을 것이다.' } },
     { caption: '아브람: "…셀 수 없다면, 하늘의 별처럼 셀 수 없는 대로 믿겠습니다."', style: 'voice', speaker: '아브람', hold: 4.8, voice: { chapter: '01_covenant_of_stars', role: 'abram', text: '…셀 수 없다면, 셀 수 없는 대로 믿겠습니다.' } },
     { caption: '아브람이 여호와를 믿으니, 여호와께서 이를 그의 의로 여기셨다.', hold: 4.2, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '아브람이 여호와를 믿으니, 여호와께서 이를 그의 의로 여기셨다.' } },
-    { caption: '해 질 무렵 솔개들이 제물 위로 내릴 때 아브람이 쫓아내며 깊은 잠에 들었다.', hold: 4.5, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '솔개가 그 사체 위에 내릴 때에는 아브람이 쫓았더라.' } },
-    { caption: '해가 져서 어둘 때에 연기 나는 화로가 보이며 타는 횃불이 쪼갠 고기 사이로 지나갔다.', style: 'voice', hold: 5.2, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '해가 져서 어두울 때에 연기 나는 화로가 보이며 타는 횃불이 쪼갠 고기 사이로 지나더라.' } },
+    { caption: '해 질 무렵 솔개들이 제물 위로 내릴 때 아브람이 쫓아내며 깊은 잠에 들었다.', hold: 4.5, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '솔개가 그 사체 위에 내릴 때에는 아브람이 쫓았더라.', path: 'audio/voice/ko/abraham_3/01_covenant_of_stars/narrator_95927bebeb8ef9e2.ogg' } },
+    { caption: '해가 져서 어둘 때에 연기 나는 화로가 보이며 타는 횃불이 쪼갠 고기 사이로 지나갔다.', style: 'voice', hold: 5.2, voice: { chapter: '01_covenant_of_stars', role: 'narrator', text: '해가 져서 어두울 때에 연기 나는 화로가 보이며 타는 횃불이 쪼갠 고기 사이로 지나더라.', path: 'audio/voice/ko/abraham_3/01_covenant_of_stars/narrator_f08c2d0eabfe6c8a.ogg' } },
     { do: () => {
       if (c.beam) c.beam.strength = 0;
       c.renderer.resetTilt();
       c.hud.cinematicTitle = null;
-      c.hud.goalCategory = '제3권 · 별과 언약';
-      c.hud.goal = '마므레 장막 둘러보기\n▪ 횃불 언약 제단 살펴보기 (0/1)\n▪ 소년 이스마엘의 활 연습 보기 (0/1)';
-      c.hud.goalProgress = { current: 0, total: 2, label: '0/2' };
-      c.hud.hint = '제단과 남동쪽 활쏘기 과녁을 둘러보자';
+      // 목표 패널은 1장 액션 루프(뭇별 → 횃불 언약)가 정한 것을 그대로 둔다 (이스마엘의 활은 3장)
     } },
   ];
 }
@@ -71,7 +68,7 @@ export function createIshmaelArcherSteps(c: SceneContext): Step[] {
     { caption: '세월이 흘러 소년이 된 이스마엘은 활을 메고 광야를 힘차게 누비며 자라났다.', hold: 4.8, voice: { chapter: '03_ishmael_of_the_wild', role: 'narrator', text: '세월이 흘러 이스마엘은 소년이 되었다. 활을 메고 광야를 누비며 자랐다.' } },
     { caption: '아브람: "…네가 자라서 무엇이 되고 싶으냐, 내 아들아."', style: 'voice', speaker: '아브람', hold: 4.2, voice: { chapter: '03_ishmael_of_the_wild', role: 'abram', text: '…네가 자라서 무엇이 되고 싶으냐.' } },
     { caption: '이스마엘: "아버지처럼 자유로운 사람이 되고 싶습니다, 누구에게도 매이지 않는 들사람으로!"', style: 'voice', speaker: '이스마엘', hold: 4.8, voice: { chapter: '03_ishmael_of_the_wild', role: 'ishmael', text: '아버지처럼, 자유로운 사람이 되고 싶습니다. 누구에게도 매이지 않는.' } },
-    { caption: '이스마엘이 자라나매 하나님이 그 아이와 함께하시니 광야에 거주하며 활 쏘는 자가 되었다.', hold: 4.8, voice: { chapter: '03_ishmael_of_the_wild', role: 'narrator', text: '하나님이 그 아이와 함께 계시매 그가 자라 광야에서 거주하며 활 쏘는 자가 되었더니' } },
+    { caption: '이스마엘이 자라나매 하나님이 그 아이와 함께하시니 광야에 거주하며 활 쏘는 자가 되었다.', hold: 4.8, voice: { chapter: '03_ishmael_of_the_wild', role: 'narrator', text: '하나님이 그 아이와 함께 계시매 그가 자라 광야에서 거주하며 활 쏘는 자가 되었더니', path: 'audio/voice/ko/abraham_5/02_ishmael_in_wilderness/narrator_1ec0f6ace52bc4f7.ogg' } },
     { caption: '거칠고 당당한 들사람으로 자라난 이스마엘은 장막 주변의 들짐승들을 용맹하게 쫓아냈다.', hold: 4.5, voice: { chapter: '03_ishmael_of_the_wild', role: 'narrator', text: '그가 바란 광야에 거주할 때에 그의 어머니가 그를 위하여 애굽 땅에서 아내를 얻어 주었더라.' } },
     { do: () => {
       c.renderer.resetTilt();
@@ -121,7 +118,7 @@ export function createAbrahamsLaughterSteps(c: SceneContext): Step[] {
     { caption: '"내가 그와 영원한 언약을 세우리니 그의 후손에게 영원한 언약이 되리라!"', style: 'voice', speaker: '여호와', hold: 4.8, voice: { chapter: '05_abrahams_laughter', role: 'narrator', text: '내가 그와 내 언약을 세워 그 후손에게 영원한 언약이 되게 하겠다.' } },
     { do: () => {
       c.hud.cinematicTitle = null;
-      c.hud.toast('book3-complete', null, '제3권 <별과 언약> 완료! 제4권 <소돔의 불>로 나아갈 수 있습니다.');
+      // 3권 완료 알림은 마지막 6장(회복과 기다림)이 띄운다 — 이 장면은 5장에서 재생된다
     } },
   ];
 }

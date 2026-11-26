@@ -20,6 +20,22 @@ describe('챕터 라우팅 표 (chapterRouter)', () => {
     }
   });
 
+  it('라우팅 표: 장의 도입 장면만 둔다 (결과 장면·다음 장 장면은 두지 않는다)', () => {
+    const table = Object.fromEntries(allScenePlans().map((p) => [`${p.book}:${p.chapter}`, p.key]));
+    expect(table).toEqual({
+      '2:0': 'book2_shechem', '2:1': 'book2_egypt', '2:6': 'book2_hobah',
+      '3:0': 'book3_stars',
+      '4:0': 'book4_visitors', '4:2': 'book4_sodom',
+      '5:0': 'book5_isaac_birth', '5:5': 'book5_moriah_road',
+      '6:0': 'book6_sarah',
+    });
+    // 4권 2장(소돔의 법)·5권 5장(사탄의 참소)은 다음 장의 장면을 미리 재생하지 않고 자기 대본을 재생한다
+    expect(sceneKeyFor(4, 1)).toBeNull();
+    expect(sceneKeyFor(5, 4)).toBeNull();
+    // 행동의 결과로 재생되는 장면은 들어올 때 미리 재생하지 않는다 (아케다·에브론 계량·리브가 우물·아브라함의 안식)
+    for (const [b, c] of [[5, 6], [6, 1], [6, 4], [6, 6]] as const) expect(sceneKeyFor(b, c), `${b}:${c}`).toBeNull();
+  });
+
   it('표에 없는 장은 null (챕터 대본 대사로 대체)', () => {
     expect(sceneKeyFor(3, 1)).toBeNull();
     expect(sceneKeyFor(99, 0)).toBeNull();

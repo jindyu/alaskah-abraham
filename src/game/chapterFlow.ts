@@ -14,15 +14,15 @@ import { playChapterStaging } from '../systems/scenes/staging/chapterStaging';
 import { createShechemAltarSteps, createEgyptBorderSteps, createHobahRescueSteps } from '../systems/scenes/book2/book2Scenes';
 import { createStarsCovenantSteps } from '../systems/scenes/book3/book3Scenes';
 import { createThreeVisitorsSteps, createSodomRiotSteps } from '../systems/scenes/book4/book4Scenes';
-import { createIsaacBirthFeastSteps, createRoadToMoriahSteps, createMountMoriahAkedahSteps } from '../systems/scenes/book5/book5Scenes';
-import { createSarahMourningSteps, createEphronBargainSteps, createRebekahWellSteps, createAbrahamPassingSteps } from '../systems/scenes/book6/book6Scenes';
+import { createIsaacBirthFeastSteps, createRoadToMoriahSteps } from '../systems/scenes/book5/book5Scenes';
+import { createSarahMourningSteps } from '../systems/scenes/book6/book6Scenes';
 import { BOOKS } from '../data/books';
 import { getChapterContext } from '../systems/story';
 import { SAFETY_NET_ID } from './guidance';
 import { MINIMAP_LABELS, type Region } from './atmosphere';
 import { sceneKeyFor, type SceneKey } from './chapterRouter';
 import { cancelTimers } from './timers';
-import { nextChapterTarget, clampTarget } from './progression';
+import { nextChapterTarget, clampTarget, entersFinale } from './progression';
 import { wrapCutscene, wrapHud, wrapQuiet, type ChapterLog } from './chapterLog';
 import { wireChapterActions } from './actionWiring';
 import { createChapterPlayback } from './chapterPlayback';
@@ -92,11 +92,7 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     book4_sodom: () => createSodomRiotSteps(sceneCtx),
     book5_isaac_birth: () => createIsaacBirthFeastSteps(sceneCtx),
     book5_moriah_road: () => createRoadToMoriahSteps(sceneCtx),
-    book5_moriah_akedah: () => createMountMoriahAkedahSteps(sceneCtx),
     book6_sarah: () => createSarahMourningSteps(sceneCtx),
-    book6_ephron: () => createEphronBargainSteps(sceneCtx),
-    book6_rebekah: () => createRebekahWellSteps(sceneCtx),
-    book6_abraham_death: () => createAbrahamPassingSteps(sceneCtx),
   };
 
   // ── 챕터 대본(JSON) 대사 재생·전승 안내: chapterPlayback.ts (직접 쓴 장면이 없는 챕터에서만, 해당 권만 동적으로 불러온다) ──
@@ -112,16 +108,42 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
   function markChapterDone(): void { state.doneChapters.add(`${state.book}:${state.chapter}`); }
 
+  /** 이번 장 불러오기에서 상호작용 루프를 이미 걸었나 (장 대본 재생이 끝날 때 다시 걸어 진행을 지우지 않게) */
+  let loopWired = false;
+  /** 같은 장 안에서 무대를 오가도 남는 액션 상태 (장이 바뀌면 비운다) */
+  const chapterMemo = new Map<string, unknown>();
+  /** 장 불러오기 횟수 — 첫 불러오기(이어하기) 뒤에는 저장 당시 무대를 되살리지 않는다 */
+  let loads = 0;
+  /** 이번 판에서 맺음말(선택 요약)을 이미 보였나 */
+  let summaryShown = false;
+
+  /** 이어하기: 장 진행 재생이 끝나면 저장 당시의 무대로 되돌린다 (컷신이 바꾼 무대 — 예: 1권 풀무불 뒤의 풀무불 무대) */
+  function restoreSavedStage(): void {
+    const id = state.resumeStageId;
+    state.resumeStageId = null;
+    if (!id || stageManager.stage?.id === id) return;
+    if (!Object.prototype.hasOwnProperty.call(MINIMAP_LABELS, id)) return; // 알 수 없는 무대: 장 기본 무대 그대로
+    const st = stageManager.loadStage(id as StageId);
+    d.applyAtmosphere(st.region, st.id);
+    player.root.position.set(st.spawn.x, 0, st.spawn.z);
+    audio.playBgm(st.bgm);
+    audio.playAmbience(st.ambience);
+  }
+  chapterLog.onReplayEnd = restoreSavedStage;
+
   /** 장면별 액션을 등록하고, 아무 상호작용도 없는 장(소프트락)에는 '다음 이야기로' 안전망을 둔다 */
   function setupInteractiveLoop(): void {
+    loopWired = true;
     wireActions();
     if (state.book >= 2 && state.book <= 6 && interactions.size > 0) {
-      const sig = loopSignature(state.book, idsOf());
+      // 서명은 (권, 장)별: 끝낸 장의 기록이 같은 행동 id 를 등록하는 다른 장을 비우지 않는다
+      const sig = loopSignature(state.book, idsOf(), state.chapter);
       // 이미 끝낸 루프는 반복하지 않는다 (장 선택으로 직접 들어오면 다시 플레이 가능)
       if (!state.forceLoop && state.loopsDone.has(sig)) interactions.clear();
       else state.chapterSigs.add(sig);
     }
-    if (state.book >= 1 && state.book <= 6 && interactions.size === 0) addContinueInteraction();
+    // 프롤로그(0)·아우트로(7)도 대본이 끝나면 '다음 이야기로'(아우트로는 '마무리하기')로 이어 갈 수 있다
+    if (state.book >= 0 && state.book < BOOKS.length && interactions.size === 0) addContinueInteraction();
   }
 
   function* idsOf(): Generator<string> { for (const it of interactions.values()) yield it.id; }
@@ -158,6 +180,7 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       particles: wrapQuiet(particles, chapterLog),
       cutscene: wrapCutscene(cutscene, chapterLog),
       sceneCtx,
+      chapterMemo,
       advanceChapter: () => advanceChapter(),
       loadChapter: (bk, ch) => { markChapterDone(); loadChapter(bk, ch); },
       getPick: (id) => state.picks.get(id),
@@ -174,21 +197,35 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     });
   }
 
+  /** 지금까지 한 선택의 맺음말 자막을 보인 뒤 대단원 배너를 띄우고 then 을 부른다 (자막이 없으면 배너만) */
+  function showSummary(then: () => void): void {
+    summaryShown = true;
+    const ep = epilogueFor(state.picks);
+    const lines = epilogueLines(state.picks);
+    if (lines.length > 0) {
+      cutscene.play(lines.map((caption) => ({ caption, hold: 4.6 })), () => {
+        hud.celebrate(ep.title, ep.sub);
+        then();
+      }, 'epilogue');
+      return;
+    }
+    hud.celebrate(ep.title, ep.sub);
+    then();
+  }
+
   function advanceChapter(): void {
     markChapterDone();
     for (const sig of state.chapterSigs) state.loopsDone.add(sig);
     const target = nextChapterTarget(BOOKS, state.book, state.chapter);
+    // 6권 마지막 장 → 아우트로: 선택의 성향에 따른 맺음말과 여정의 기록을 아우트로 앞에 보인다
+    if (entersFinale(BOOKS, state.book, target)) {
+      showSummary(() => loadChapter(target.book, target.chapter));
+      return;
+    }
     if (target.ending) {
+      // 아우트로를 마칠 때: 맺음말을 아직 보지 않았으면(장 선택으로 바로 들어온 경우) 여기서 보이고, 봤으면 배너만
+      if (!summaryShown) { showSummary(() => loadChapter(target.book, target.chapter)); return; }
       const ep = epilogueFor(state.picks);
-      const lines = epilogueLines(state.picks);
-      if (lines.length > 0) {
-        // 선택의 성향에 따른 맺음말 자막 세 줄을 보인 뒤 대단원 배너를 띄우고 처음으로 돌아간다
-        cutscene.play(lines.map((caption) => ({ caption, hold: 4.6 })), () => {
-          hud.celebrate(ep.title, ep.sub);
-          loadChapter(target.book, target.chapter);
-        }, 'epilogue');
-        return;
-      }
       hud.celebrate(ep.title, ep.sub);
     }
     loadChapter(target.book, target.chapter);
@@ -203,6 +240,9 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
   function loadChapterCore(bookIdx: number, chapterIdx: number, forceLoop: boolean): void {
     cancelTimers(); // 이전 장에서 걸어 둔 대사·선택지 지연 실행을 무효화
+    if (loads++ > 0) state.resumeStageId = null; // 이어하기의 첫 장이 아니면 저장 당시 무대는 무관
+    loopWired = false;
+    chapterMemo.clear();
     hud.clearToasts(); // 이전 장의 도감·획득 알림이 새 장 화면에 남지 않게
     state.chapterSigs.clear();
     chapterLog.reset();
@@ -266,5 +306,12 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     }
   }
 
-  return { loadChapter, advanceChapter, setupInteractiveLoop, markChapterDone };
+  return {
+    loadChapter,
+    advanceChapter,
+    // 컷신 엔진이 장 대본(대사) 재생을 마칠 때 부른다: 이번 장에서 이미 루프를 걸었으면 다시 걸지 않는다
+    // (다시 걸면 이어하기로 되살린 진행이나 대사 중에 한 행동이 지워진다). 프롤로그·아우트로는 여기서 처음 건다
+    setupInteractiveLoop: () => { if (!loopWired) setupInteractiveLoop(); },
+    markChapterDone,
+  };
 }

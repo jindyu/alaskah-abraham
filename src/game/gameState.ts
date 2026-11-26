@@ -11,7 +11,7 @@ export interface GameState {
   chapter: number;
   hero: ProtagonistId;
   playSeconds: number;
-  /** 같은 상호작용 묶음(루프)은 한 번 끝내면 다음 방문부터 컷신 + '다음 이야기로'만 보여 준다 (저장: story.flags 'loop:…') */
+  /** 같은 장의 상호작용 묶음(루프)은 한 번 끝내면 다음 방문부터 컷신 + '다음 이야기로'만 보여 준다 (저장: story.flags 'loop:…', 서명은 loopSignature — (권, 장)별) */
   loopsDone: Set<string>;
   /** 지금 장에 등록된 루프 식별자 */
   chapterSigs: Set<string>;
@@ -21,6 +21,10 @@ export interface GameState {
   doneChapters: Set<string>;
   /** 장 선택으로 직접 들어와 끝낸 루프도 다시 하게 할지 */
   forceLoop: boolean;
+  /** 해금한 도감 항목 id (저장: story.flags 'codex:…') — 이어하기 때 HUD 도감에 되살린다 */
+  codex: Set<string>;
+  /** 저장 당시의 무대 — 이어하기에서 장 진행을 재생한 뒤 이 무대로 되돌린다 (첫 장 불러오기 뒤에는 null) */
+  resumeStageId: string | null;
 }
 
 export function createGameState(loaded: SaveData | null): GameState {
@@ -34,14 +38,20 @@ export function createGameState(loaded: SaveData | null): GameState {
     picks: new Map<string, string>(),
     doneChapters: new Set<string>(),
     forceLoop: false,
+    codex: new Set<string>(),
+    resumeStageId: typeof loaded?.stageId === 'string' ? loaded.stageId : typeof loaded?.story?.stageId === 'string' ? loaded.story.stageId : null,
   };
   restoreFlags(loaded?.story?.flags, loaded?.story?.done, state);
   return state;
 }
 
-/** 현재 등록된 상호작용 묶음의 식별자 ("권:id,id,…") */
-export function loopSignature(book: number, ids: Iterable<string>): string {
-  let s = book + ':';
+/**
+ * 현재 등록된 상호작용 묶음의 식별자.
+ * 장 번호를 주면 "권.장:id,id,…" — 장마다 따로 기록되므로 한 장을 끝내도 같은 행동 id 를 쓰는 다른 장이 비지 않는다.
+ * 장 번호가 없으면 예전 형식 "권:id,id,…" (옛 저장의 'loop:…' 키는 이 형식이며 그대로 읽히되 새 서명과는 겹치지 않는다).
+ */
+export function loopSignature(book: number, ids: Iterable<string>, chapter?: number): string {
+  let s = chapter === undefined ? book + ':' : book + '.' + chapter + ':';
   let first = true;
   for (const id of ids) { s += first ? id : ',' + id; first = false; }
   return s;

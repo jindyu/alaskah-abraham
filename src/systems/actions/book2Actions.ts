@@ -1,5 +1,6 @@
 import type { GetPick, SetPick } from './pickTypes';
 import { addBeatLoop } from './beatLoop';
+import { after } from '../../game/timers';
 import type { Interactions } from '../interaction';
 import type { Hud } from '../../ui/hud';
 import type { AudioManager } from '../../audio/audioManager';
@@ -8,12 +9,9 @@ import type { Cutscene } from '../cutscene/cutscene';
 import type { SceneContext } from '../scenes/book1/book1Scenes';
 import { playChapterStaging } from '../scenes/staging/chapterStaging';
 import {
-  createShechemAltarSteps,
-  createEgyptBorderSteps,
   createPharaohPalaceSteps,
   createLotPartingSteps,
   createSiddimWarSteps,
-  createHobahRescueSteps,
   createMelchizedekSteps,
   createShieldRewardSteps,
 } from '../scenes/book2/book2Scenes';
@@ -39,24 +37,83 @@ const POS_SHECHEM_ALTAR = { x: -2, z: -2 };
 const POS_STONE_1 = { x: -3, z: -7 };
 const POS_STONE_2 = { x: 4, z: -4 };
 const POS_STONE_3 = { x: -7, z: 6 };
-const POS_BETHEL_VISTA = { x: 10, z: -10 };
+// 벧엘 바위 테라스(충돌 상자 10,-10 · 11×11)는 올라설 수 없으므로 사다리 계단이 시작되는 남서쪽 모서리에서 조망한다 (옛 10,-10 은 닿을 수 없었다)
+const POS_BETHEL_VISTA = { x: 5.5, z: -5.5 };
 const POS_NPC_LOT = { x: 2, z: 2 };
 
 const POS_EGYPT_CUSTOMS = { x: 0, z: -2 };
 const POS_EGYPT_CHEST = { x: 1.5, z: -2 };
-const POS_EGYPT_PALACE = { x: 10, z: -6 };
+// 바로가 선 자리(staging.json 2권 3장 [6.5, -5]) 곁 — 옛 (10, -6) 은 궁정 벽에 막혀 닿을 수 없었다
+const POS_EGYPT_PALACE = { x: 7, z: -5 };
 
+const POS_SIDDIM_FIELD = { x: 0, z: -3 };
 const POS_TORCH_1 = { x: -5, z: 0 };
 const POS_TORCH_2 = { x: 5, z: 0 };
 const POS_RESCUE_LOT = { x: 0, z: -9 };
 const POS_MELCHIZEDEK = { x: 0, z: 6 };
 
+/** 장(0부터) → 무대. story.ts getChapterContext 와 같은 표 (장마다 그 장의 행동만 건다) */
+export const BOOK2_CHAPTER_STAGES: readonly string[] = [
+  'shechem_bethel', // 0 부르심과 세겜 (창 12:1-9)
+  'egypt',          // 1 애굽 국경 — 상자 속의 사래 (창 12:10-14)
+  'egypt',          // 2 애굽의 사래 (창 12:15-20)
+  'shechem_bethel', // 3 롯과의 결별 (창 13)
+  'ur_palace',      // 4 니므롯의 그림자 (창 14:1-4)
+  'siddim_hobah',   // 5 싯딤 골짜기의 전쟁 (창 14:5-12)
+  'siddim_hobah',   // 6 롯 구출 전쟁 (창 14:13-16)
+  'shechem_bethel', // 7 멜기세덱의 축복 (창 14:17-24)
+  'mamre',          // 8 언약의 방패 (창 15:1-3)
+];
+
+/** 장마다 거는 행동 id (같은 권 안에서 겹치지 않는다 — 끝낸 루프 서명이 다른 장을 지우지 않게). 테스트·점검용 */
+export const BOOK2_CHAPTER_ACTIONS: ReadonlyArray<readonly string[]> = [
+  ['stone_pickup_1', 'stone_pickup_2', 'stone_pickup_3', 'altar_shechem'],
+  ['border_customs_desk', 'border_chest'],
+  ['pharaoh_palace_dais'],
+  ['npc_lot', 'bethel_vista'],
+  ['war_council', 'war_banner', 'war_boast', 'war_hush', 'war_envoy', 'war_gate', 'war_gate_end'],
+  ['siddim_battle_watch'],
+  ['torch_1', 'torch_2', 'rescue_lot'],
+  ['melchizedek_altar'],
+  ['shield_vision', 'shield_fear', 'shield_word', 'shield_lot', 'shield_trust', 'shield_heir', 'shield_heir_end'],
+];
+
+/** 대사(토스트)를 읽을 틈을 주고 장을 넘긴다 (장이 바뀌면 after 는 무효화된다) */
+const FINISH_DELAY_MS = 2600;
+
+/** 장 번호가 없으면(옛 호출) 그 무대를 쓰는 첫 장으로 본다 */
+function resolveChapter(chapterIndex: number | undefined, stageId: string): number {
+  if (chapterIndex !== undefined) return chapterIndex;
+  return BOOK2_CHAPTER_STAGES.indexOf(stageId);
+}
+
 function setupBook2ActionsCore(ctx: Book2ActionContext): void {
   const { interactions, hud, audio, particles, cutscene, sceneCtx, stageId, onBook2Complete } = ctx;
   interactions.clear();
+  const chapter = resolveChapter(ctx.chapterIndex, stageId);
+  // 장의 무대가 아니면 아무것도 걸지 않는다 (장 흐름의 '다음 이야기로' 안전망이 대신한다)
+  if (chapter < 0 || BOOK2_CHAPTER_STAGES[chapter] !== stageId) return;
 
-  // 직접 쓴 상호작용이 없던 장: 단계형 짧은 루프 (5장)
-  if (ctx.chapterIndex === 4 && stageId === "ur_palace") {
+  /** 한 번만 장을 끝낸다 (대사를 읽을 틈을 둔 뒤) */
+  let finished = false;
+  const finishAfterToast = (): void => {
+    if (finished) return;
+    finished = true;
+    after(() => onBook2Complete(), FINISH_DELAY_MS);
+  };
+  const finishOnce = (): void => {
+    if (finished) return;
+    finished = true;
+    onBook2Complete();
+  };
+  const finishAfterScene = (steps: Parameters<typeof cutscene.play>[0]): void => {
+    if (finished) return;
+    finished = true;
+    cutscene.play(steps, () => onBook2Complete());
+  };
+
+  // ── 5장 · 니므롯의 그림자 (시날 궁정): 단계형 짧은 루프 ──
+  if (chapter === 4) {
     addBeatLoop({
       interactions, hud, audio, goalTitle: "시날 연합군의 출정을 지켜보자",
       beats: [
@@ -68,14 +125,14 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       { id: "war_gate", x: 4, z: -1, label: "궁정 문으로 나서는 군대 지켜보기", toast: "북소리와 함께 군대가 문을 나선다. 서쪽에서 불어올 전쟁의 바람이 이 궁정까지 닿는다.", goalItem: "문을 나서는 군대 지켜보기" },
       ],
       finishLabel: "궁정을 나와 다음 이야기로 가기", finishX: 0, finishZ: -5,
-      onComplete: ctx.onBook2Complete,
+      onComplete: finishOnce,
       getPick: ctx.getPick, setPick: ctx.setPick,
     });
     return;
   }
 
-  // 직접 쓴 상호작용이 없던 장: 단계형 짧은 루프 (9장)
-  if (ctx.chapterIndex === 8 && stageId === "mamre") {
+  // ── 9장 · 언약의 방패 (마므레): 단계형 짧은 루프 ──
+  if (chapter === 8) {
     addBeatLoop({
       interactions, hud, audio, goalTitle: "언약의 방패이신 하나님의 위로를 듣자",
       beats: [
@@ -87,22 +144,20 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       { id: "shield_heir", x: 8, z: -6, label: "상속자를 걱정하는 마음 털어놓기", toast: "아브람: “주여, 나는 자식이 없으니 다메섹 엘리에셀이 내 상속자가 되겠나이다.”", goalItem: "상속자에 대한 걱정 아뢰기", voice: "abraham", choice: { prompt: "상속자 걱정을 어떻게 아뢸까?", options: [{ text: "“저는 두려움에 아무 말도 못 하겠습니다.”", reply: "아브람은 입을 다물었으나 하나님은 마음속 걱정을 아신다. 다시 아뢰어 보자.", ok: false }, { text: "“주여, 나는 자식이 없으니 다메섹 엘리에셀이 내 상속자가 되겠나이다.”", reply: "여호와께서 대답하셨다. “그가 네 상속자가 아니요 네 몸에서 날 자가 네 상속자가 되리라.”", ok: true }] } },
       ],
       finishLabel: "장막으로 돌아가 다음 이야기로 가기", finishX: 0, finishZ: 0,
-      onComplete: ctx.onBook2Complete,
+      onComplete: finishOnce,
       getPick: ctx.getPick, setPick: ctx.setPick,
     });
     return;
   }
 
-
-  // ── 1. 세겜 & 벧엘 상수리나무 언덕 ──
-  if (stageId === 'shechem_bethel') {
+  // ── 1장 · 부르심과 세겜: 돌 세 개를 모아 첫 제단을 쌓고 감사 기도 (창 12:6-8) ──
+  if (chapter === 0) {
     let collectedStones = 0;
     let gatheredStone1 = false;
     let gatheredStone2 = false;
     let gatheredStone3 = false;
     let altarBuilt = false;
     let prayedAtAltar = false;
-    let visitedBethelCliff = false;
 
     const updateShechemGoal = () => {
       hud.goalCategory = '제2권 · 약속의 땅';
@@ -114,18 +169,10 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
         hud.goal = '모은 돌로 상수리나무 아래 첫 제단 쌓기 (0/1)';
         hud.goalProgress = { current: 3, total: 5, label: '3/5' };
         hud.hint = '상수리나무 앞 제단 터로 다가가 돌을 쌓자';
-      } else if (!prayedAtAltar) {
-        hud.goal = '세겜 상수리나무 첫 제단에 감사 기도 드리기 (0/1)';
-        hud.goalProgress = { current: 3, total: 5, label: '3/5' };
-        hud.hint = '돌 제단 앞으로 다가가 E키를 누르자';
-      } else if (!visitedBethelCliff) {
-        hud.goal = '벧엘 언덕 정상에서 동서남북 조망하기 (0/1)';
-        hud.goalProgress = { current: 4, total: 5, label: '4/5' };
-        hud.hint = '북동쪽 높은 바위 절벽 정상으로 올라가자';
       } else {
-        hud.goal = '약속의 땅 여정 완수\n▪ 다음 챕터로 나아갈 준비 완료 (5/5)';
-        hud.goalProgress = { current: 5, total: 5, label: '5/5' };
-        hud.hint = '조카 롯과 대화를 나누어 땅을 나누고 평화를 맺자';
+        hud.goal = '세겜 상수리나무 첫 제단에 감사 기도 드리기 (0/1)';
+        hud.goalProgress = { current: prayedAtAltar ? 5 : 4, total: 5, label: prayedAtAltar ? '5/5' : '4/5' };
+        hud.hint = '돌 제단 앞으로 다가가 E키를 누르자';
       }
     };
 
@@ -189,17 +236,19 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       },
     });
 
-    // 제단 쌓기 및 감사 기도
+    // 제단 쌓기 및 감사 기도 → 장 완료
     interactions.add({
       id: 'altar_shechem',
       pos: () => POS_SHECHEM_ALTAR,
       height: 1.2,
       r: 2.5,
       label: () => {
+        if (prayedAtAltar) return null;
         if (!altarBuilt) return collectedStones >= 3 ? '모은 돌 3개로 제단 쌓기' : '제단 터 살펴보기 (돌 3개 필요)';
-        return prayedAtAltar ? '제단 번제 불꽃 묵상하기' : '돌 제단에서 감사 기도 드리기';
+        return '돌 제단에서 감사 기도 드리기';
       },
       act: () => {
+        if (prayedAtAltar) return;
         if (!altarBuilt) {
           if (collectedStones < 3) {
             hud.toast('need-stones', null, `제단을 쌓으려면 돌이 더 필요합니다 (${collectedStones}/3)`);
@@ -219,31 +268,147 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
         hud.toast('altar-pray', null, '하나님께 첫 제단을 쌓고 감사의 번제를 올렸습니다.');
         particles.emit('glory_sparkles', -2, 1.2, -2, 25);
         updateShechemGoal();
+        finishAfterToast();
       },
     });
+    return;
+  }
 
-    // 벧엘 언덕 정상 전망대
+  // ── 2장 · 애굽 국경: 세관 심문 → 보석 상자의 결단 [전해오는 이야기 · 창세기 라바 40:5] ──
+  if (chapter === 1) {
+    let customsInspected = false;
+    let chestInspected = false;
+
+    const updateEgyptGoal = () => {
+      hud.goalCategory = '제2권 · 애굽 국경';
+      if (!customsInspected) {
+        hud.goal = '애굽 국경 세관 관리와 입국 심문 나누기 (0/1)';
+        hud.goalProgress = { current: 0, total: 2, label: '0/2' };
+        hud.hint = '세관 초소 탁자 앞 관리에게 다가가자';
+      } else {
+        hud.goal = '세관 보석 상자 조사 및 결단하기 (0/1)';
+        hud.goalProgress = { current: chestInspected ? 2 : 1, total: 2, label: chestInspected ? '2/2' : '1/2' };
+        hud.hint = '탁자 옆 보석 상자를 조사하자';
+      }
+    };
+
+    updateEgyptGoal();
+
+    // 1단계: 세관 관리 심문
     interactions.add({
-      id: 'bethel_vista',
-      pos: () => POS_BETHEL_VISTA,
-      height: 1.8,
-      r: 3.0,
-      label: () => '벧엘 언덕 꼭대기에서 조망하기',
+      id: 'border_customs_desk',
+      pos: () => POS_EGYPT_CUSTOMS,
+      height: 1.1,
+      r: 2.2,
+      label: () => (customsInspected ? null : '애굽 세관 관리와 입국 심문 나누기'),
       act: () => {
-        visitedBethelCliff = true;
-        cutscene.play(createLotPartingSteps(sceneCtx));
-        updateShechemGoal();
+        if (customsInspected) return;
+        audio.playSfx('ui_confirm');
+        hud.choice = {
+          prompt: '애굽 국경 세관원의 입국 심문',
+          options: [
+            { text: '가나안 땅에 기근이 심하여 잠시 우거하러 왔소.' },
+            { text: '우리는 평화로운 유목민이며 통행세를 낼 준비가 되었소.' },
+          ],
+          selectedIndex: 0,
+          onSelect: () => {
+            hud.choice = null;
+            customsInspected = true;
+            hud.toast('customs-permit', null, '세관원: "짐승과 가솔들은 통과할 수 있으나, 저 큰 궤짝은 반드시 조사해야겠소!"');
+            updateEgyptGoal();
+          },
+        };
       },
     });
 
-    // 조카 롯과의 대화
+    // 2단계: 세관 보석 상자의 결단 → 장 완료 (사래가 바로의 궁으로 불려 가는 일은 다음 장)
+    interactions.add({
+      id: 'border_chest',
+      pos: () => POS_EGYPT_CHEST,
+      height: 1.0,
+      r: 2.2,
+      label: () => (customsInspected && !chestInspected ? '세관 보석 상자 조사하기' : null),
+      act: () => {
+        if (!customsInspected || chestInspected) return;
+        audio.playSfx('wood_chest_open');
+        hud.unlockCodex('sarai_chest');
+        hud.choice = {
+          prompt: '애굽 세관 관헌과의 심문 (보석 상자의 결단)',
+          options: [
+            { text: '정직하게 뚜껑을 열어보시오. 숨긴 재물은 없소.' },
+            { text: '세금을 넉넉히 낼 터이니 상자를 열지 않고 통과하게 해주시오.' },
+          ],
+          selectedIndex: 0,
+          onSelect: (idx: number) => {
+            hud.choice = null;
+            if (chestInspected) return;
+            chestInspected = true;
+            if (idx === 0) {
+              particles.emit('glory_sparkles', 1.5, 1.0, -2, 30);
+              hud.toast('chest-reveal', null, '상자가 열리자 사래의 찬란한 빛과 아름다움이 온 국경을 비추었습니다!');
+            } else {
+              audio.playVoiceBlip('narrator');
+              hud.toast('chest-tax', null, '관리들이 더욱 의심하여 결국 상자를 열어보았습니다.');
+            }
+            updateEgyptGoal();
+            finishAfterToast();
+          },
+        };
+      },
+    });
+    return;
+  }
+
+  // ── 3장 · 애굽의 사래: 바로의 궁정 옥좌 앞으로 (창 12:15-20) ──
+  if (chapter === 2) {
+    hud.goalCategory = '제2권 · 애굽 국경';
+    hud.goal = '바로의 궁정 옥좌 단상으로 나아가기 (0/1)';
+    hud.goalProgress = { current: 0, total: 1, label: '0/1' };
+    hud.hint = '동북쪽 황금 옥좌 단상으로 나아가자';
+
+    interactions.add({
+      id: 'pharaoh_palace_dais',
+      pos: () => POS_EGYPT_PALACE,
+      height: 1.4,
+      r: 2.8,
+      label: () => (finished ? null : '바로 궁정 보좌 앞으로 나아가기'),
+      act: () => {
+        if (finished) return;
+        audio.playVoiceBlip('narrator');
+        finishAfterScene(createPharaohPalaceSteps(sceneCtx));
+      },
+    });
+    return;
+  }
+
+  // ── 4장 · 롯과의 결별: 목자들의 다툼 중재 → 벧엘 언덕에서 동서남북 조망 (창 13) ──
+  if (chapter === 3) {
+    let lotTalked = false;
+
+    const updateLotGoal = () => {
+      hud.goalCategory = '제2권 · 약속의 땅';
+      if (!lotTalked) {
+        hud.goal = '목자들의 다툼을 중재하고 롯과 땅을 나누자';
+        hud.goalProgress = { current: 0, total: 2, label: '0/2' };
+        hud.hint = '조카 롯과 대화를 나누어 땅을 나누고 평화를 맺자';
+      } else {
+        hud.goal = '벧엘 언덕 정상에서 동서남북 조망하기 (0/1)';
+        hud.goalProgress = { current: 1, total: 2, label: '1/2' };
+        hud.hint = '북동쪽 높은 바위 절벽 정상으로 올라가자';
+      }
+    };
+
+    updateLotGoal();
+
+    // 조카 롯과의 대화 (갈등의 중재)
     interactions.add({
       id: 'npc_lot',
       pos: () => POS_NPC_LOT,
       height: 1.2,
       r: 2.2,
-      label: () => '조카 롯과 대화하기',
+      label: () => (lotTalked ? null : '조카 롯과 대화하기'),
       act: () => {
+        if (lotTalked) return;
         audio.playVoiceBlip('lot');
         hud.choice = {
           prompt: '조카 롯과의 대화 (갈등의 중재)',
@@ -259,119 +424,52 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
             } else {
               hud.toast('lot-canaan', null, '롯과 함께 언덕 위를 둘러보며 평화를 약속했습니다.');
             }
-            // 제단 쌓기, 기도, 벧엘 조망을 마친 뒤 롯과 화해하면 챕터 완료
-            if (altarBuilt && prayedAtAltar && visitedBethelCliff) {
-              onBook2Complete();
-            }
+            lotTalked = true;
+            updateLotGoal();
           },
         };
       },
     });
+
+    // 벧엘 언덕 정상 전망대 → 결별과 땅의 약속 장면 후 장 완료
+    interactions.add({
+      id: 'bethel_vista',
+      pos: () => POS_BETHEL_VISTA,
+      height: 1.8,
+      r: 3.0,
+      label: () => (lotTalked && !finished ? '벧엘 언덕 꼭대기에서 조망하기' : null),
+      act: () => {
+        if (!lotTalked || finished) return;
+        finishAfterScene(createLotPartingSteps(sceneCtx));
+      },
+    });
+    return;
   }
 
-  // ── 2. 애굽 국경 세관 및 바로 궁정 ──
-  if (stageId === 'egypt') {
-    let customsInspected = false;
-    let chestInspected = false;
+  // ── 6장 · 싯딤 골짜기의 전쟁: 전장을 살펴 네 왕과 다섯 왕의 싸움을 목격 (창 14:5-12) ──
+  if (chapter === 5) {
+    hud.goalCategory = '제2권 · 약속의 땅';
+    hud.goal = '싯딤 골짜기 왕들의 전쟁을 목격하자';
+    hud.goalProgress = { current: 0, total: 1, label: '0/1' };
+    hud.hint = null;
 
-    const updateEgyptGoal = () => {
-      hud.goalCategory = '제2권 · 애굽 국경';
-      if (!customsInspected) {
-        hud.goal = '애굽 국경 세관 관리와 입국 심문 나누기 (0/1)';
-        hud.goalProgress = { current: 0, total: 3, label: '0/3' };
-        hud.hint = '세관 초소 탁자 앞 관리에게 다가가자';
-      } else if (!chestInspected) {
-        hud.goal = '세관 보석 상자 조사 및 결단하기 (0/1)';
-        hud.goalProgress = { current: 1, total: 3, label: '1/3' };
-        hud.hint = '탁자 옆 보석 상자를 조사하자';
-      } else {
-        hud.goal = '바로의 궁정 옥좌 단상으로 나아가기 (0/1)';
-        hud.goalProgress = { current: 2, total: 3, label: '2/3' };
-        hud.hint = '동북쪽 황금 옥좌 단상으로 나아가자';
-      }
-    };
-
-    updateEgyptGoal();
-
-    // 1단계: 세관 관리 심문
     interactions.add({
-      id: 'border_customs_desk',
-      pos: () => POS_EGYPT_CUSTOMS,
-      height: 1.1,
-      r: 2.2,
-      label: () => (customsInspected ? '세관 관리의 통과 지시 듣기' : '애굽 세관 관리와 입국 심문 나누기'),
-      act: () => {
-        customsInspected = true;
-        audio.playSfx('ui_confirm');
-        hud.choice = {
-          prompt: '애굽 국경 세관원의 입국 심문',
-          options: [
-            { text: '가나안 땅에 기근이 심하여 잠시 우거하러 왔소.' },
-            { text: '우리는 평화로운 유목민이며 통행세를 낼 준비가 되었소.' },
-          ],
-          selectedIndex: 0,
-          onSelect: () => {
-            hud.choice = null;
-            hud.toast('customs-permit', null, '세관원: "짐승과 가솔들은 통과할 수 있으나, 저 큰 궤짝은 반드시 조사해야겠소!"');
-            updateEgyptGoal();
-          },
-        };
-      },
-    });
-
-    // 2단계: 세관 보석 상자 인터랙션
-    interactions.add({
-      id: 'border_chest',
-      pos: () => POS_EGYPT_CHEST,
-      height: 1.0,
-      r: 2.2,
-      label: () => (chestInspected ? '열린 보석 상자 확인하기' : '세관 보석 상자 조사하기'),
-      act: () => {
-        audio.playSfx('wood_chest_open');
-        hud.unlockCodex('sarai_chest');
-        hud.choice = {
-          prompt: '애굽 세관 관헌과의 심문 (보석 상자의 결단)',
-          options: [
-            { text: '정직하게 뚜껑을 열어보시오. 숨긴 재물은 없소.' },
-            { text: '세금을 넉넉히 낼 터이니 상자를 열지 않고 통과하게 해주시오.' },
-          ],
-          selectedIndex: 0,
-          onSelect: (idx: number) => {
-            hud.choice = null;
-            chestInspected = true;
-            if (idx === 0) {
-              particles.emit('glory_sparkles', 1.5, 1.0, -2, 30);
-              hud.toast('chest-reveal', null, '상자가 열리자 사래의 찬란한 빛과 아름다움이 온 국경을 비추었습니다!');
-            } else {
-              audio.playVoiceBlip('narrator');
-              hud.toast('chest-tax', null, '관리들이 더욱 의심하여 결국 상자를 열어보았습니다.');
-            }
-            updateEgyptGoal();
-          },
-        };
-      },
-    });
-
-    // 3단계: 바로 궁정 황금 옥좌로 나아가기
-    interactions.add({
-      id: 'pharaoh_palace_dais',
-      pos: () => POS_EGYPT_PALACE,
-      height: 1.4,
+      id: 'siddim_battle_watch',
+      pos: () => POS_SIDDIM_FIELD,
+      height: 1.2,
       r: 2.8,
-      label: () => (chestInspected ? '바로 궁정 보좌 앞으로 나아가기' : '세관 통과 후 궁정으로 가기'),
+      label: () => (finished ? null : '싯딤 골짜기 전장 살펴보기'),
       act: () => {
-        if (!chestInspected) {
-          hud.toast('chest-first', null, '먼저 세관에서 상자 검문을 마쳐야 합니다.');
-          return;
-        }
-        audio.playVoiceBlip('narrator');
-        cutscene.play(createPharaohPalaceSteps(sceneCtx), () => onBook2Complete());
+        if (finished) return;
+        particles.emit('impact_dust', 0, 0.5, -3, 15);
+        finishAfterScene(createSiddimWarSteps(sceneCtx));
       },
     });
+    return;
   }
 
-  // ── 3. 싯딤 골짜기 전장 및 호바 야간 기습 ──
-  if (stageId === 'siddim_hobah') {
+  // ── 7장 · 롯 구출 전쟁: 호바 야간 기습 (창 14:13-16) ──
+  if (chapter === 6) {
     let litTorch1 = false;
     let litTorch2 = false;
     let rescuedLot = false;
@@ -383,14 +481,10 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
         hud.goal = `적진 야영지 횃불 밝히기 (${litTorches}/2)`;
         hud.goalProgress = { current: litTorches, total: 3, label: `${litTorches}/3` };
         hud.hint = '어두운 적진 곳곳의 횃불을 밝혀 군사들을 지휘하자';
-      } else if (!rescuedLot) {
-        hud.goal = '사로잡힌 조카 롯 구출하기 (0/1)';
-        hud.goalProgress = { current: 2, total: 3, label: '2/3' };
-        hud.hint = '북쪽 적진 야영지 텐트 앞 롯을 만나자';
       } else {
-        hud.goal = '살렘 왕 멜기세덱의 떡과 포도주 축복 받기 (1/1)';
-        hud.goalProgress = { current: 3, total: 3, label: '3/3' };
-        hud.hint = '남쪽 석조 단상 위의 멜기세덱에게 다가가자';
+        hud.goal = '사로잡힌 조카 롯 구출하기 (0/1)';
+        hud.goalProgress = { current: rescuedLot ? 3 : 2, total: 3, label: rescuedLot ? '3/3' : '2/3' };
+        hud.hint = '북쪽 적진 야영지 텐트 앞 롯을 만나자';
       }
     };
 
@@ -402,7 +496,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       pos: () => POS_TORCH_1,
       height: 1.5,
       r: 2.0,
-      label: () => (litTorch1 ? '타오르는 서쪽 횃불' : '서쪽 횃불 피워올리기'),
+      label: () => (litTorch1 ? null : '서쪽 횃불 피워올리기'),
       act: () => {
         if (litTorch1) return;
         litTorch1 = true;
@@ -419,7 +513,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       pos: () => POS_TORCH_2,
       height: 1.5,
       r: 2.0,
-      label: () => (litTorch2 ? '타오르는 동쪽 횃불' : '동쪽 횃불 피워올리기'),
+      label: () => (litTorch2 ? null : '동쪽 횃불 피워올리기'),
       act: () => {
         if (litTorch2) return;
         litTorch2 = true;
@@ -430,13 +524,13 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       },
     });
 
-    // 롯 구출
+    // 롯 구출 → 장 완료
     interactions.add({
       id: 'rescue_lot',
       pos: () => POS_RESCUE_LOT,
       height: 1.2,
       r: 2.8,
-      label: () => (rescuedLot ? '구출된 조카 롯 확인' : '조카 롯 구출하기'),
+      label: () => (rescuedLot ? null : '조카 롯 구출하기'),
       act: () => {
         if (rescuedLot) return;
         const litTorches = (litTorch1 ? 1 : 0) + (litTorch2 ? 1 : 0);
@@ -450,26 +544,32 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
         hud.toast('lot-rescued', null, '조카 롯과 포로들을 무사히 구출했습니다!');
         particles.emit('glory_sparkles', 0, 1.2, -9, 30);
         updateWarGoal();
+        finishAfterToast();
       },
     });
+    return;
+  }
 
-    // 멜기세덱의 떡과 포도주 축복 단상
+  // ── 8장 · 멜기세덱의 축복: 떡과 포도주, 십일조, 소돔 왕의 제안 거절 (창 14:17-24) ──
+  if (chapter === 7) {
+    hud.goalCategory = '제2권 · 약속의 땅';
+    hud.goal = '살렘 왕 멜기세덱의 축복을 받고 십일조를 드리자';
+    hud.goalProgress = { current: 0, total: 1, label: '0/1' };
+    hud.hint = '남쪽 석조 단상 위의 멜기세덱에게 다가가자';
+
     interactions.add({
       id: 'melchizedek_altar',
       pos: () => POS_MELCHIZEDEK,
       height: 1.2,
       r: 2.5,
-      label: () => (rescuedLot ? '멜기세덱의 떡과 포도주 축복 받기' : '승전 후 멜기세덱을 알현하기'),
+      label: () => (finished ? null : '멜기세덱의 떡과 포도주 축복 받기'),
       act: () => {
-        if (!rescuedLot) {
-          hud.toast('rescue-first', null, '먼저 롯을 구출하고 승전하여 돌아와야 합니다.');
-          return;
-        }
+        if (finished) return;
+        finished = true;
         audio.playVoiceBlip('melchizedek');
         cutscene.play(createMelchizedekSteps(sceneCtx), () => {
-          cutscene.play(createShieldRewardSteps(sceneCtx), () => {
-            onBook2Complete();
-          });
+          // 소돔 왕의 제안을 거절하는 일(창 14:21-24)까지가 이 장이다
+          cutscene.play(createShieldRewardSteps(sceneCtx), () => onBook2Complete());
         });
       },
     });
@@ -477,8 +577,9 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
 }
 
 /**
- * 2권 장면별 액션을 건다. 직접 쓴 장면이 없는 장(src/data/staging.json)은 들어올 때 연출 장면을 먼저 재생한다.
- * (장 번호는 wireChapterActions 가 chapterIndex 로 명시해서 넘긴다)
+ * 2권 장면별 액션을 건다. 장(chapterIndex)마다 그 장의 행동만 건다 — 한 장이 같은 무대를 쓰는 뒷장의 사건을 미리 끝내지 않게.
+ * 직접 쓴 장면이 없는 장(src/data/staging.json)은 들어올 때 연출 장면을 먼저 재생한다.
+ * (장 번호는 wireChapterActions 가 chapterIndex 로 명시해서 넘긴다. 없으면 그 무대를 쓰는 첫 장)
  */
 export function setupBook2Actions(ctx: Book2ActionContext): void {
   const chapter = ctx.chapterIndex;

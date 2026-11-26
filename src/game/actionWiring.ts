@@ -27,6 +27,8 @@ export interface WireDeps {
   particles: ParticleManager;
   cutscene: Cutscene;
   sceneCtx: SceneContext;
+  /** 같은 장 안에서 무대를 오가도 남아야 하는 액션 상태 (장이 바뀌면 장 흐름이 비운다). 없으면 무대 전환 때 초기화된다 */
+  chapterMemo?: Map<string, unknown>;
   advanceChapter: () => void;
   loadChapter: (book: number, chapter: number) => void;
   /** 5·6권이 같은 장 안에서 무대를 바꿀 때 (새 무대를 세우고 루프를 다시 건다) */
@@ -92,6 +94,7 @@ export function wireChapterActions(d: WireDeps): void {
       particles: d.particles,
       cutscene: d.cutscene,
       sceneCtx: d.sceneCtx,
+      stageId: d.stage?.id,
       chapterIndex: d.chapter,
       ...picks,
       onBook3Complete: () => {
@@ -158,6 +161,7 @@ export function wireChapterActions(d: WireDeps): void {
         chapterIndex: d.chapter,
         ...picks,
         getTrait: d.getTrait,
+        chapterMemo: d.chapterMemo,
         onBook6Complete: () => {
           d.advanceChapter();
         },

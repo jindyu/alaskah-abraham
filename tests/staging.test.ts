@@ -447,12 +447,12 @@ describe('5권 2장 목표 패널이 앞 장의 목표를 물려받지 않는다
     expect(a.interactions.size).toBeGreaterThan(0);
     expect(enter(undefined).hud.goal).toBe(FEAST); // 장 번호를 모르는 호출은 기존 그대로
   });
-  it.each([1, 2, 3, 7])('같은 무대의 %i번 장은 자기 장 제목을 목표로 두고 잔치 상호작용을 만들지 않는다', (i) => {
+  it.each([1, 2, 3, 7])('같은 무대의 %i번 장은 잔치 루프·목표를 물려받지 않고 자기 장의 행동만 가진다', (i) => {
     const r = enter(i);
-    expect(r.hud.goal).toBe(BOOKS[5].chapters[i].title);
     expect(r.hud.goal).not.toBe(FEAST);
-    expect(r.hud.goalCategory).toBe(BOOKS[5].title);
-    expect(r.hud.goalProgress).toBeNull();
-    expect(r.interactions.size).toBe(0);
+    expect(String(r.hud.goalCategory)).toMatch(/^제5권/);
+    expect(r.interactions.size).toBeGreaterThan(0);
+    expect(r.interactions.get('feast_table')).toBeUndefined();
+    expect(r.interactions.get('hagar_waterskin')).toBeUndefined();
   });
 });
