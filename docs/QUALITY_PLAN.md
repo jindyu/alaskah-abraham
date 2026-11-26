@@ -38,10 +38,15 @@
 | 작업 | 담당 | 편집 범위 | 상태 | 다음 담당에게 필요한 정보 |
 |---|---|---|---|---|
 | 기준 평가 | Gemini 4 Neon(구성·연출, 비주얼), Codex gpt-6-astra(사용성·플레이 깊이), Claude(교차 검증) | 읽기 전용 | 1차 완료 | 리비전 `4223d87` + 미커밋 문서. 아래 「기준 점수」 참고 |
-| R1 저장·진행 | Claude 하위 에이전트 A | `game/saveSession·chapterLog·saveLifecycle·gameState·storyFlags·chapterFlow·actionWiring·chapterPlayback·chapterRouter·progression`, `systems/save·story`, `book6Actions` | 진행 중 | 선택 기록·복원 순서·6권 귀환 초기화·종료 저장·상위 버전 잠금·도감 저장·프롤로그/결산 |
-| R1 입력·HUD | Claude 하위 에이전트 B | `game/createGame·input·menus·panels·panelToggles·playerMotion·guidance`, `ui/hud*·touchControls·dialogueLayout`, `systems/interaction`, `beatLoop`, `book1Actions` | 진행 중 | 컷신 클릭 진행·도감 C 키·선택 키 반복·탭/드래그·선택지 줄바꿈·목표 핀·밤하늘 목표·미니맵·프레임 할당 |
-| R1 무대 비주얼 | Gemini 4 Neon | `world/stages/moriah·nahorWell` | 진행 중 | 모리아 암봉·나홀 성문·남쪽 전경 |
-| R1 공용 연출 | Claude(조율) | `renderer/particles`, `audio/audioManager`, `systems/scenes/book3~6Scenes`(음성 키) | 진행 중 | `fire_ember` 회색 큐브, 환경음 하드컷·BGM 종속, 음량 즉시 반영, 무음 대사 60/143 |
+| R1 저장·진행 (완료 89c423b) | Claude 하위 에이전트 A | `game/saveSession·chapterLog·saveLifecycle·gameState·storyFlags·chapterFlow·actionWiring·chapterPlayback·chapterRouter·progression`, `systems/save·story`, `book6Actions` | 완료 | 선택 기록·복원 순서·6권 귀환 초기화·종료 저장·상위 버전 잠금·도감 저장·프롤로그/결산 |
+| R1 입력·HUD (완료 89c423b) | Claude 하위 에이전트 B | `game/createGame·input·menus·panels·panelToggles·playerMotion·guidance`, `ui/hud*·touchControls·dialogueLayout`, `systems/interaction`, `beatLoop`, `book1Actions` | 완료 | 컷신 클릭 진행·도감 C 키·선택 키 반복·탭/드래그·선택지 줄바꿈·목표 핀·밤하늘 목표·미니맵·프레임 할당 |
+| R1 무대 비주얼 (완료 40e3182) | Gemini 4 Neon | `world/stages/moriah·nahorWell` | 완료 | 모리아 암봉·나홀 성문·남쪽 전경 |
+| R1 공용 연출 (완료 89c423b·2aa92bc) | Claude(조율) | `renderer/particles`, `audio/audioManager`, `systems/scenes/book3~6Scenes`(음성 키) | 완료 | `fire_ember` 회색 큐브, 환경음 하드컷·BGM 종속, 음량 즉시 반영, 무음 대사 60/143 |
+| R2 2~6권 장별 분리 | Claude 하위 에이전트 3 (명세: Gemini 4 Neon) | `book2~6Actions`·장면, `chapterRouter`, `chapterFlow`(장 단위 루프 기록), `staging.json` | 완료 2aa92bc | 장마다 자기 행동만, 연대기 순서, 결과 컷신 선재생 제거 |
+| R3 1권 장별 분리 | Claude 하위 에이전트 | `book1Actions·book1Beats·book1Scenes`, `actionWiring` | 완료 | 13장 모두 자기 행동, 세 선택 플래그가 일반 경로에서 설정, 풀무불 다니엘서 오인용 교정·전승 표지 |
+| R3 컷신 파이프라인 | Claude 하위 에이전트 | `systems/cutscene/*`, `frameLoop`, `chapterPlayback` | 완료 | 레터박스, 0.6초 넘기기 보호, 음성 길이만큼 자막 유지, 카메라 보간, 연출→대본 즉시 연결, 끝날 때 기울기·제목·초점 정리(→ 놀이 중 화면이 원경 배율로 남던 누수 해결) |
+| R3 무대 2차 | Gemini 4 Neon | `moriah·moriahRock`, `siddimHobah·siddimCliffs`, `sodom` | 완료 | 모리아 불규칙 암석, 싯딤 사암 절벽·역청 구덩이, 소돔 멸망 연기·유황불은 멸망 장면에서만 |
+| 다음 | 미배정 | — | 대기 | 실조작 기반 독립 재평가(같은 리비전), 모리아 높이감, 4권 이외 결과 컷신의 인물 동작, 1권 진입 대본 길이 |
 
 ### 기준 점수 (2026-11-26, 리비전 `4223d87`)
 
