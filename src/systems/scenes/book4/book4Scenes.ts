@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Step } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
+import { setSodomDestructionVisible } from '../../../world/stages/sodom';
 
 /** 소돔 무대의 소금 기둥(롯의 아내)을 보이거나 숨긴다 — 멸망 장면 전까지는 숨겨 둔다. 소돔 무대가 아니면 아무 일도 없다 */
 export function setSodomSaltPillarVisible(c: SceneContext, visible: boolean): void {
@@ -96,6 +97,7 @@ export function createSodomEscapeSteps(c: SceneContext): Step[] {
     { wait: 1.0 },
     { caption: '천사들이 롯과 그 아내와 두 딸의 손을 잡아 성 밖으로 이끌며 외쳤다. "도망하여 생명을 보존하라! 결코 뒤를 돌아보지 말라!"', hold: 5.2, voice: { chapter: '03_fall_of_sodom', role: 'narrator', text: '일어나 네 아내와 두 딸을 이끌어 내라. 이 성의 죄악으로 함께 멸망할까 염려되었기 때문이다.' } },
     { caption: '롯: "…이 성이 그래도, 온 가족과 함께 살던 내 집이었는데!"', style: 'voice', speaker: '롯', hold: 4.8, voice: { chapter: '03_fall_of_sodom', role: 'lot', text: '…이 성이 그래도, 내 집이었는데.' } },
+    { do: () => setSodomDestructionVisible(c, true) }, // 유황불이 내리는 순간부터 연기 기둥·불타는 잔해·유황 불빛
     { caption: '해가 돋아 롯이 소알에 들어갔을 때, 여호와께서 하늘로부터 유황과 불을 비같이 소돔에 내리셨다!', style: 'voice', hold: 5.5, voice: { chapter: '03_fall_of_sodom', role: 'narrator', text: '여호와께서 하늘 곧 여호와께로부터 유황과 불을 소돔과 고모라에 비같이 내리사', path: 'audio/voice/ko/abraham_4/03_fall_of_sodom/narrator_7fa04ba08e8e4ff3.ogg' } },
     { do: () => setSodomSaltPillarVisible(c, true) },
     { caption: '그러나 롯의 아내는 뒤를 돌아보았으므로 소금 기둥이 되었더라.', hold: 5.0, voice: { chapter: '03_fall_of_sodom', role: 'narrator', text: '롯의 아내는 뒤를 돌아보았으므로 소금 기둥이 되었더라', path: 'audio/voice/ko/abraham_4/03_fall_of_sodom/narrator_48dbe0b3fe989ef6.ogg' } },
