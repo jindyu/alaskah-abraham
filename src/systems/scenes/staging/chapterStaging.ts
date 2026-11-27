@@ -18,6 +18,8 @@ export interface StagingBeat {
   walk?: Pt;
   npc?: { id: string; to: Pt };
   fx?: string;
+  /** 이 박자가 시작될 때 낼 효과음 (src/data/sfxManifest.json 의 키). 없으면 fx 가 있을 때만 STAGING_FX_SFX 를 낸다 */
+  sfx?: string;
   spawn?: { prop?: string; actor?: string; at: Pt };
   when?: StagingWhen;
   src: 'bible' | 'tradition' | 'story';
@@ -108,6 +110,11 @@ export function buildStagingProp(kind: string): THREE.Group {
   return b.build();
 }
 
+/** 효과음 없이 빛 효과(fx)만 적힌 박자의 기본 효과음 — 장마다 같은 언약 종소리만 울리던 것을 임재의 소리로 */
+export const STAGING_FX_SFX = 'fx_divine_presence';
+/** 소품이 놓일 때의 기본 효과음 */
+export const STAGING_PROP_SFX = 'foley_cloth_rustle';
+
 // ── 단계 만들기 (빌드 시점에만 할당한다 — 프레임마다 도는 frame 콜백은 숫자만 만진다) ──
 const FOCUS_Y = 1.2;
 const MIN_MOVE = 1.0;
@@ -155,6 +162,12 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
   for (const beat of s.beats) {
     if (!whenHolds(beat.when, getPick)) continue;
 
+    // 박자 고유의 효과음 (예: 우상이 깨지는 소리, 군중의 웅성거림) — 박자가 시작될 때 한 번
+    if (beat.sfx) {
+      const key = beat.sfx;
+      steps.push({ do: () => { c.audio.playSfx(key); } });
+    }
+
     if (beat.spawn) {
       const sp = beat.spawn;
       steps.push({ do: () => {
@@ -165,7 +178,7 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
           root?.add(g);
         }
         if (sp.actor) { const a = new Actor(sp.actor); actors.set(sp.actor, a); placeActor(root, a, sp.at); }
-        if (sp.prop) c.audio.playSfx('ui_confirm');
+        if (sp.prop && !beat.sfx) c.audio.playSfx(STAGING_PROP_SFX);
       } });
     }
 
@@ -217,8 +230,9 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
     if (beat.fx) {
       const kind = beat.fx;
       const gx = fx, gz = fz;
+      const withSound = !beat.sfx; // 박자 고유의 효과음이 있으면 기본 소리를 겹치지 않는다
       steps.push({ do: () => {
-        c.audio.playSfx('fx_covenant_chime');
+        if (withSound) c.audio.playSfx(STAGING_FX_SFX);
         if (c.particles) c.particles.emit(kind as 'glory_sparkles', gx, 1.5, gz, 30);
       } });
     }

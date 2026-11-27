@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChapterPlayback, type PlaybackDeps } from '../src/game/chapterPlayback';
 import { cancelTimers } from '../src/game/timers';
+import { stagingIsIntro } from '../src/game/chapterPlayback';
+import { STAGING } from '../src/systems/scenes/staging/chapterStaging';
 
 type Script = { default: { chapters: Array<{ steps: unknown[] }> } };
 const script = (steps: unknown[]): Script => ({ default: { chapters: [{ steps }, { steps }] } });
@@ -41,7 +43,7 @@ describe('chapterPlayback', () => {
     await flush();
     expect(t.played.length).toBe(0);
   });
-  it('연출(staging)이 재생 중이면 끝날 때까지 기다렸다가 원래 대사를 이어서 재생한다 (대사 유실 없음)', async () => {
+  it('(옛 경로) 연출 데이터에 없는 장에서 연출 태그 장면이 재생 중이면 끝난 뒤 원래 대사를 잇는다', async () => {
     const st = { staging: true };
     const t = mk({ stagingRunning: () => st.staging });
     t.state.busy = true;
@@ -124,5 +126,42 @@ describe('chapterPlayback', () => {
     await flush();
     expect(t.played.length).toBe(0);
     expect(t.toasts.length).toBe(0);
+  });
+
+  it('연출이 있는 장은 연출이 도입이다: 연출이 끝난 뒤에도 장 대본 전체를 이어 붙이지 않는다', async () => {
+    const st = { staging: true };
+    let resume: (() => void) | null = null;
+    let loads = 0;
+    const t = mk({
+      stagingRunning: () => st.staging,
+      afterStaging: (cb) => { resume = cb; },
+      loadScript: async () => { loads++; return script(dlg); },
+    });
+    t.state.book = 2; t.state.chapter = 2; // 2권 3장 애굽의 궁정 (staging.json 에 있음)
+    expect(stagingIsIntro(2, 2)).toBe(true);
+    t.state.busy = true;
+    t.pb.play();
+    expect(resume).toBeNull(); // 연출 끝을 기다리지도 않는다
+    t.state.busy = false; st.staging = false;
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+    expect(t.played.length).toBe(0);
+    expect(loads).toBe(0);
+  });
+  it('연출이 있는 장은 무대가 달라 연출이 재생되지 않은 경우(이어하기)에도 대본을 덧붙이지 않는다', async () => {
+    const t = mk();
+    t.state.book = 1; t.state.chapter = 5;
+    t.pb.play();
+    await flush();
+    expect(t.played.length).toBe(0);
+  });
+  it('연출이 있는 장 목록은 staging.json 과 같고, 연출이 없는 장은 대본을 그대로 재생한다', async () => {
+    for (const s of STAGING) expect(stagingIsIntro(s.book, s.chapter), `${s.book}:${s.chapter}`).toBe(true);
+    expect(stagingIsIntro(2, 0)).toBe(false);
+    const t = mk();
+    t.state.book = 2; t.state.chapter = 0;
+    t.pb.play();
+    await flush();
+    expect(t.played.length).toBe(1);
   });
 });
