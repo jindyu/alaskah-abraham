@@ -11,7 +11,7 @@ import { drawPortrait, resolvePortraitKey } from './portraits';
 /** 대사 패널·선택지·자막·시네마틱 제목 그리기 (hud.ts 에서 분리). Hud 의 공개 멤버만 쓴다. */
 
 /** 대사 패널 아래 여백: 안전 영역 + (터치 세로 화면이면) 스틱·단추 무리 위까지 — 조작부가 대사를 덮지 않게 */
-function dockBottom(h: Hud): number {
+export function dockBottom(h: Hud): number {
   const portrait = h.cssH > h.cssW * 1.15;
   return h.edge.bottom + (h.touch && portrait ? Math.ceil((touchClusterTopCss(h.cssH, true) + 8) / h.cssScale) : 0);
 }

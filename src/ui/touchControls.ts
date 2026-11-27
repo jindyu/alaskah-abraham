@@ -55,7 +55,7 @@ export function wantsTouchUi(search: string, coarse: boolean): boolean {
 
 const KEY: Record<string, string> = {
   ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight',
-  KeyE: 'e', Escape: 'Escape', KeyI: 'i', KeyJ: 'j', KeyC: 'c', Tab: 'Tab', F1: 'F1', ShiftLeft: 'Shift',
+  KeyE: 'e', Escape: 'Escape', KeyI: 'i', KeyJ: 'j', KeyC: 'c', KeyL: 'l', Tab: 'Tab', F1: 'F1', ShiftLeft: 'Shift',
 };
 
 // 작은 단추 넷은 2×2 로 행동 단추 위에 모음 (오른쪽 위 시계·안내 패널을 가리지 않게)
@@ -71,6 +71,7 @@ const CSS = `
 .abraham-act{right:var(--sr);bottom:var(--sb);width:var(--act);height:var(--act);font-size:18px}
 .abraham-sm{width:var(--sm);height:var(--sm);font-size:13px}
 .abraham-help{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 92px);width:auto;max-width:116px;min-width:64px;height:36px;border-radius:18px;padding:0 14px;font-size:13px}
+.abraham-log{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 136px);width:auto;max-width:116px;min-width:64px;height:36px;border-radius:18px;padding:0 14px;font-size:13px}
 .abraham-touch.abraham-cut .abraham-stick,.abraham-touch.abraham-cut .abraham-g0{display:none}
 
 .abraham-g0{right:calc(var(--sr) + var(--sm) + var(--gap));bottom:calc(var(--sb) + var(--act) + var(--gap) + var(--sm) + var(--gap))}
@@ -202,7 +203,8 @@ export function mountTouchControls(win: Window = window, onVisibleChange?: (visi
   const menu = mk('abraham-sm abraham-g3', '메뉴', () => tap('Escape'));
   // 왼쪽 위 도움말 (hud 의 TOUCH_GUIDE_BTN_CSS 만큼 알림 자리를 비워 둔 곳)
   const help = mk('abraham-help', '도움말', () => tap('F1'));
-  root.append(stick, act, run, chapter, journal, menu, help);
+  const log = mk('abraham-log', '기록', () => tap('KeyL'));
+  root.append(stick, act, run, chapter, journal, menu, help, log);
 
   const refreshLabels = () => { for (const [el, ko] of labels) el.textContent = tr(ko); };
   const offLang = onLangChange(refreshLabels);

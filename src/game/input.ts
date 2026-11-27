@@ -3,6 +3,7 @@ import type { Hud } from '../ui/hud';
 import type { Interactable } from '../systems/interaction';
 import type { PanelStack } from './panels';
 import { toUiCoords, type PointerEv } from './pointer';
+import { toggleBacklog } from './panelToggles';
 
 export interface InputContext {
   hud: Hud;
@@ -24,6 +25,8 @@ export interface InputContext {
   openHelp?(): void;
   /** C: 도감 열기 (닫기는 열린 도감 창이 C 를 받아 처리 — 여기서는 열기만) */
   openCodex?(): void;
+  /** L: 대사 기록 열기 (없으면 panelToggles.toggleBacklog 로 직접) */
+  openBacklog?(): void;
   /** 월드 클릭 연결 (createGame.ts). 없으면 월드 클릭은 하지 않음 */
   click?: ClickApi;
 }
@@ -66,7 +69,7 @@ export function bindInput(target: Window, c: InputContext) {
   target.addEventListener('keydown', (e) => {
     // 브라우저 단축키(새로고침·전체화면·개발자 도구, Ctrl/⌘ 조합)는 열린 창이 삼키지 않게 그대로 통과
     if (isBrowserShortcut(e)) return;
-    if (e.repeat && (e.code === 'Tab' || e.code === 'Escape' || e.code === 'F1' || e.code === 'KeyH' || e.code === 'KeyC')) { e.preventDefault(); return; }
+    if (e.repeat && (e.code === 'Tab' || e.code === 'Escape' || e.code === 'F1' || e.code === 'KeyH' || e.code === 'KeyC' || e.code === 'KeyL')) { e.preventDefault(); return; }
     // 열린 창에 keyRank 순으로 키를 줌. 처리되면 여기서 끝
     if (c.panels.routeKey(e)) return;
     if (c.transitioning()) return; // 장면 전환 중에는 창을 열지 않음
@@ -74,6 +77,9 @@ export function bindInput(target: Window, c: InputContext) {
     if (e.code === 'F1' || e.code === 'KeyH') { e.preventDefault(); c.openHelp?.(); return; }
     if (e.code === 'Escape') { c.openPause(); return; }
     if (e.code === 'KeyC') { c.openCodex?.(); return; }
+    if (e.code === 'KeyL') { if (c.openBacklog) c.openBacklog(); else toggleBacklog(hud); return; }
+    // E·Space: 화자 있는 대사가 떠 있으면 먼저 그것을 넘긴다 (행동은 그 다음 누름부터)
+    if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && hud.advanceDialogue?.()) { e.preventDefault(); return; }
     keys.add(e.code);
     // 상호작용 (누른 순간만)
     const a = (e.code === 'KeyE' || e.code === 'Space') && !e.repeat ? c.aim() : null;
@@ -124,6 +130,11 @@ export function bindInput(target: Window, c: InputContext) {
     if (c.panels.routePointer(ev)) { // 열린 창(컷신 포함)이 소비하거나 삼킴
       drag.id = e.pointerId; drag.y = e.clientY; drag.acc = 0; drag.travel = 0; drag.touch = e.pointerType === 'touch'; drag.moved = false;
       return;
+    }
+    // 화자 대사 패널을 누르면 넘김 (패널 밖 클릭은 그대로 월드로)
+    if (ev.button === 0 && hud.activeDialogue?.speaker && hud.dialogueRect.h > 0) {
+      const r = hud.dialogueRect;
+      if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h && hud.advanceDialogue()) return;
     }
     if (c.panelOpen() || ev.button !== 0) return; // 우클릭·가운데 클릭은 월드에서 아무 것도 하지 않음
     const click = c.click;

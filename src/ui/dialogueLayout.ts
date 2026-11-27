@@ -38,3 +38,13 @@ export function narrationLife(requested: number, chars: number): number {
 export function clearsOnChapterChange(banner: { compact?: boolean } | null): boolean {
   return !!banner && banner.compact === true;
 }
+
+/** 읽기 시간 상한 (초) */
+export const READING_MAX = 12;
+/**
+ * 대사·안내 한 줄이 화면에 머무는 시간(초): max(음성 길이+0.8, 2.5+0.07×글자 수), 상한 12초.
+ * voiceSec 이 없으면 0 (글자 수만 본다). docs/BOOK1_PLAN.md F5.
+ */
+export function readingSeconds(chars: number, voiceSec = 0): number {
+  return Math.min(READING_MAX, Math.max(voiceSec + 0.8, 2.5 + 0.07 * chars));
+}

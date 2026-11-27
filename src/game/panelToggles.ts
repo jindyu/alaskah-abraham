@@ -7,6 +7,8 @@ export interface PanelHud {
   pauseMenu: { open: boolean };
   help: { open: boolean };
   codex: { open: boolean };
+  /** 대사 기록 [L] (없는 테스트용 흉내 객체는 생략 가능) */
+  backlog?: { open: boolean };
   choice: unknown;
   /** 장 선택을 열 때 지금 하던 장 (이어하기 표시) */
   resumeAt?: { book: number; chapter: number } | null;
@@ -14,19 +16,20 @@ export interface PanelHud {
 
 /** 전체 화면 메뉴나 선택지가 열려 있나 (선택지 포함) */
 export function anyModalOpen(h: PanelHud): boolean {
-  return h.chapterSelect.open || h.pauseMenu.open || h.codex.open || h.help.open || !!h.choice;
+  return h.chapterSelect.open || h.pauseMenu.open || h.codex.open || h.help.open || !!h.backlog?.open || !!h.choice;
 }
 
 /** 전체 화면 메뉴만(선택지 제외) */
 export function anyMenuOpen(h: PanelHud): boolean {
-  return h.chapterSelect.open || h.pauseMenu.open || h.help.open || h.codex.open;
+  return h.chapterSelect.open || h.pauseMenu.open || h.help.open || h.codex.open || !!h.backlog?.open;
 }
 
-function closeOthers(h: PanelHud, keep: 'chapter' | 'pause' | 'help' | 'codex'): void {
+function closeOthers(h: PanelHud, keep: 'chapter' | 'pause' | 'help' | 'codex' | 'backlog'): void {
   if (keep !== 'chapter') h.chapterSelect.open = false;
   if (keep !== 'pause') h.pauseMenu.open = false;
   if (keep !== 'help') h.help.open = false;
   if (keep !== 'codex') h.codex.open = false;
+  if (keep !== 'backlog' && h.backlog) h.backlog.open = false;
 }
 
 export function toggleChapterSelect(h: PanelHud, book: number, chapter: number): void {
@@ -50,7 +53,19 @@ export function toggleHelp(h: PanelHud, blocked: boolean): void {
 
 /** 도감: 컷신 중이거나 다른 메뉴·선택지가 열려 있으면 무시. 열렸으면 true */
 export function toggleCodex(h: PanelHud, blocked: boolean): boolean {
-  if (blocked || h.chapterSelect.open || h.pauseMenu.open || h.help.open || h.choice) return false;
+  if (blocked || h.chapterSelect.open || h.pauseMenu.open || h.help.open || h.backlog?.open || h.choice) return false;
   h.codex.open = !h.codex.open;
   return h.codex.open;
+}
+
+/** 대사 기록: 컷신 중에도 열 수 있다(읽던 줄을 놓쳤을 때). 선택지·다른 메뉴가 열려 있으면 무시. 열렸으면 true, 닫으면 false */
+export function toggleBacklog(h: PanelHud): boolean {
+  const b = h.backlog;
+  if (!b) return false;
+  if (b.open) { b.open = false; return false; }
+  if (h.chapterSelect.open || h.pauseMenu.open || h.help.open || h.codex.open || h.choice) return false;
+  b.open = true;
+  const s = b as { open: boolean; scroll?: number };
+  if (s.scroll !== undefined) s.scroll = 0;
+  return true;
 }

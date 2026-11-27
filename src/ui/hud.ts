@@ -10,7 +10,9 @@ import { createCodexEntries } from './hudCodex';
 import { layoutCaption, type CaptionLayout } from './hudLayout';
 import { NO_INSETS, safeAreaCss, toUiInsets, type Insets } from './safeArea';
 import { touchSideClearCss } from './touchControls';
-import { narrationLife, clearsOnChapterChange } from './dialogueLayout';
+import { readingSeconds, clearsOnChapterChange } from './dialogueLayout';
+import { backlogHeader, backlogPush, createBacklog, type CiteFields } from './hudBacklog';
+import type { MinigameState } from '../systems/actions/kit/types';
 import { touchWording } from './touchWording';
 import { newOnboard, onboardSeen, type OnboardState } from './onboarding';
 import type { ActiveDialogue, CodexEntry, DialogueChoice, DialogueOption, GoalProgress, Heart, Prompt, Speech, Toast } from './hudTypes';
@@ -81,14 +83,28 @@ export class Hud {
   /** 컷신 자막 (cutscene.caption) */
   caption: CaptionState | null = null;
   /** 대화 패널 */
-  dialogue: { speaker: string; text: string; portrait: string | null } | null = null;
+  dialogue: ({ speaker: string; text: string; portrait: string | null } & CiteFields) | null = null;
   /** 지금 대사가 끝난 뒤 차례로 띄울 대사 (toast(..., queue=true)) — 앞 대사를 덮어쓰지 않게 */
-  readonly dialogueQueue: { speaker: string | null; text: string; life: number }[] = [];
+  readonly dialogueQueue: ({ speaker: string | null; text: string; life: number; voiceSec?: number } & CiteFields)[] = [];
   /** 인터랙티브 대화 2지선다 선택지 패널 */
   choice: DialogueChoice | null = null;
   choiceOptionRects: { x: number; y: number; w: number; h: number }[] = [];
   /** 캐릭터 아래 활성 대사창 (크고 또렷하게 표시) */
-  activeDialogue: ActiveDialogue | null = null;
+  activeDialogue: (ActiveDialogue & CiteFields) | null = null;
+  /** 대사 기록 [L] — 본 대사·자막·안내의 고리 버퍼(최근 60줄)와 창 상태 */
+  readonly backlog = createBacklog();
+  /** 마지막으로 기록한 자막·초상 대사 객체 (한 번만 쌓으려고 객체 동일성으로 비교) */
+  lastLoggedCaption: object | null = null;
+  lastLoggedDialogue: object | null = null;
+  /** 손맛 kit 위젯 상태 (null = 없음) */
+  minigame: MinigameState | null = null;
+  /** 시간층이 바뀔 때 잠깐 보이는 왼쪽 위 글 (showFrameBadge 로 띄우면 저절로 사라짐) */
+  frameBadge: string | null = null;
+  frameBadgeAge = 0;
+  /** 액자 배지를 띄운다 (페이드인 0.3초 · 유지 2.5초 · 페이드아웃 0.4초) */
+  showFrameBadge(text: string): void { this.frameBadge = text; this.frameBadgeAge = 0; }
+  /** 기록 화면에 장 머리글을 한 줄 넣는다 (장이 시작될 때 장 흐름이 부름) */
+  backlogHeader(title: string): void { backlogHeader(this.backlog, title); }
   /** 마지막으로 그린 대사창 사각형(UI 좌표, 높이 0 = 안 그림) — QA 가 세로 화면 높이 상한을 확인한다 */
   readonly dialogueRect = { x: 0, y: 0, w: 0, h: 0 };
   /** 시네마틱 챕터 타이틀 */
@@ -312,22 +328,38 @@ export class Hud {
   }
 
   /** 주인공 캐릭터 아래 대사 표시 */
-  showDialogue(speaker: string | null, text: string, life = 4.5): void {
+  showDialogue(speaker: string | null, text: string, life = 0, opts?: CiteFields & { voiceSec?: number }): void {
     if (speaker && this.onBlip) {
       this.onBlip(speaker);
     }
+    // 머무는 시간 = 읽기 시간 공식 (음성 길이가 있으면 그것도 반영). 부른 쪽이 더 길게 달라고 하면 그만큼 (상한 12초)
+    const need = readingSeconds(text.length, opts?.voiceSec ?? 0);
     this.activeDialogue = {
       speaker,
       text,
       age: 0,
-      life,
+      life: Math.min(12, Math.max(life, need)),
+      src: opts?.src,
+      cite: opts?.cite,
     };
+    backlogPush(this.backlog, speaker, text, opts?.src, opts?.cite);
+  }
+
+  /**
+   * 화자 있는 대사를 E·클릭으로 넘긴다 (막 뜬 0.3초는 무시 — 행동 키로 뜬 대사가 바로 넘어가지 않게).
+   * 넘겼으면 true. 이야기꾼 안내(화자 없음)는 저절로 사라질 때까지 둔다
+   */
+  advanceDialogue(): boolean {
+    const d = this.activeDialogue;
+    if (!d || !d.speaker || d.age < 0.3) return false;
+    d.age = Math.max(d.age, d.life - 0.35); // 곧 사라지며 다음 줄로
+    return true;
   }
 
   /** 지금 대사가 끝났을 때 (hudDialogue) — 기다리던 다음 대사가 있으면 띄움 */
   nextQueuedDialogue(): void {
     const n = this.dialogueQueue.shift();
-    if (n) this.showDialogue(n.speaker, n.text, n.life);
+    if (n) this.showDialogue(n.speaker, n.text, n.life, n);
   }
 
   clearDialogue(): void {
@@ -344,7 +376,7 @@ export class Hud {
    * 획득 알림. 같은 key가 떠 있으면 개수를 합침.
    * queue: 스토리 대사일 때, 지금 떠 있는 대사를 덮지 않고 그것이 끝난 뒤에 띄움
    */
-  toast(key: string, iconId: string | null, name: string, count = 0, life?: number, queue = false) {
+  toast(key: string, iconId: string | null, name: string, count = 0, life?: number, queue = false, opts?: CiteFields & { voiceSec?: number }) {
     // 시스템 알림(오디오 볼륨, 저장, 시스템 에러, 카운트 획득 등)을 제외한 스토리 대사 및 안내는
     // 좌하단이 아닌 주인공 캐릭터 아래쪽의 크고 또렷한 대사 패널로 노출
     const isSystemToast = key === 'audio' || key.startsWith('save-') || key.startsWith('act-') || count > 0 || iconId !== null;
@@ -371,9 +403,9 @@ export class Hud {
         };
         if (knownSpeakers[key]) speaker = knownSpeakers[key];
       }
-      const dlife = speaker ? (life ?? 4.5) : narrationLife(life ?? 3.8, text.length);
-      if (queue && (this.activeDialogue || this.dialogueQueue.length > 0)) this.dialogueQueue.push({ speaker, text, life: dlife });
-      else this.showDialogue(speaker, text, dlife);
+      const dlife = Math.min(12, Math.max(life ?? 0, readingSeconds(text.length, opts?.voiceSec ?? 0)));
+      if (queue && (this.activeDialogue || this.dialogueQueue.length > 0)) this.dialogueQueue.push({ speaker, text, life: dlife, voiceSec: opts?.voiceSec, src: opts?.src, cite: opts?.cite });
+      else this.showDialogue(speaker, text, dlife, opts);
       return;
     }
 

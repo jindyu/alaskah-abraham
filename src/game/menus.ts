@@ -13,6 +13,8 @@ import { sessionSet } from './safeStorage';
 import { lang, setLang, nextLang, LANG_LABEL } from '../i18n/lang';
 import { tr } from '../i18n/tr';
 import { BOOKS } from '../data/books';
+import { handleBacklogClick, backlogScroll } from '../ui/hudBacklog';
+import { toggleBacklog } from './panelToggles';
 
 /** 클릭·탭으로 Cutscene(스크립트 컷신)을 넘길 때 쓰는 고정 키 이벤트 (Cutscene.key 는 code·repeat 만 본다) */
 const SKIP_KEY = { code: 'Space', repeat: false } as KeyboardEvent;
@@ -186,6 +188,28 @@ export function installMenus(d: MenuDeps): void {
     },
   }, 10);
 
+  // 1-2b. 대사 기록 [L] — 위·아래 키·휠·끌기로 넘겨 읽고 L/Esc/✕/바깥 탭으로 닫는다
+  panels.addKey({
+    get open() { return !!hud.backlog?.open; },
+    key(e) {
+      const b = hud.backlog;
+      if (e.code === 'KeyL' || e.code === 'Escape') { if (!e.repeat) b.open = false; return true; }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') backlogScroll(b, -1);
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS') backlogScroll(b, 1);
+      else if (e.code === 'PageUp') for (let i = 0; i < 5; i++) backlogScroll(b, -1);
+      else if (e.code === 'PageDown') for (let i = 0; i < 5; i++) backlogScroll(b, 1);
+      else if (e.code === 'Home') b.scroll = Math.max(0, b.count - 1);
+      else if (e.code === 'End') b.scroll = 0;
+      return true;
+    },
+    pointer(ev) {
+      if (!hud.backlog?.open) return false;
+      if (ev.kind === 'wheel') { backlogScroll(hud.backlog, ev.dy > 0 ? 1 : ev.dy < 0 ? -1 : 0); return true; }
+      if (ev.kind === 'down') return handleBacklogClick(hud, ev.x, ev.y);
+      return true;
+    },
+  }, 10);
+
   // 1-3. 조작 안내 및 온보딩 도움말 [F1 / H]
   panels.addKey({
     get open() { return hud.help.open; },
@@ -312,6 +336,8 @@ export function installMenus(d: MenuDeps): void {
     key(e) {
       // 장 선택은 컷신 중에도 열 수 있다. Esc 는 연출 컷신에서는 구간 건너뛰기, 대본 대사 중에는 일시정지
       // 넘길 구간이 없는 연출에서도 Esc 는 일시정지로 (터치의 메뉴 단추도 Esc 를 보낸다)
+      // 대사 기록은 컷신 중에도 연다 (놓친 줄 다시 읽기)
+      if (e.code === 'KeyL') { if (!e.repeat) toggleBacklog(hud); return true; }
       if (e.code === 'Tab' || (e.code === 'Escape' && !(cutscene.running && cutscene.canSkipRegion()))) return false;
       if (cutscene.running) {
         cutscene.key(e);

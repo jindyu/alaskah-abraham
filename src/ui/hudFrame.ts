@@ -6,6 +6,9 @@ import { textPolicyFor, textStep } from './textSize';
 import { advanceOnboard, markOnboardSeen } from './onboarding';
 import { drawOnboarding, goalPanel, toastsTop, drawBanner, prompt as drawPrompt, drawMinimap } from './hudPanels';
 import { drawHeartsAndSpeech } from './hudWorld';
+import { backlogPush, drawBacklog, type CiteFields } from './hudBacklog';
+import { drawMinigame } from './hudMinigame';
+import type { CaptionState } from '../systems/cutscene/cutscene';
 import type { Hud } from './hud';
 import type { Prompt } from './hudTypes';
 
@@ -13,6 +16,27 @@ import type { Prompt } from './hudTypes';
 const TOUCH_GUIDE_BTN_CSS = 124;
 /** 상호작용 프롬프트 키캡 옆에 'Space' 도 같은 행동임을 덧붙이는 처음 몇 번 (그 뒤엔 E 만 보임) */
 const SPACE_HINT_PROMPTS = 5;
+/** 액자 배지: 페이드인·유지·페이드아웃(초) */
+const BADGE_IN = 0.3, BADGE_HOLD = 2.5, BADGE_OUT = 0.4;
+
+/** 시간층이 바뀔 때 잠깐 보이는 작은 글 (미니맵 아래). 대사·선택지·메뉴·레터박스 동안은 숨기고 시간도 멈춘다 */
+function drawFrameBadge(hud: Hud, dt: number, hidden: boolean): void {
+  const text = hud.frameBadge;
+  if (!text) return;
+  if (hidden) return;
+  hud.frameBadgeAge += dt;
+  const a = hud.frameBadgeAge, total = BADGE_IN + BADGE_HOLD + BADGE_OUT;
+  if (a >= total) { hud.frameBadge = null; return; }
+  const alpha = a < BADGE_IN ? a / BADGE_IN : a > BADGE_IN + BADGE_HOLD ? (total - a) / BADGE_OUT : 1;
+  const e = hud.edge, g = hud.ctx;
+  const x = 8 + e.left + (hud.touch ? Math.ceil(TOUCH_GUIDE_BTN_CSS / hud.cssScale) : 0), y = 8 + e.top + (hud.minimap.visible ? 78 + 6 : 0);
+  const maxW = Math.min(hud.w * 0.6, hud.w - x - 8 - e.right);
+  const t = hud.fitTxt(text, 11, '#f0e2c0', maxW, '#1f1308');
+  const w = Math.ceil(hud.tw(t)) + 12;
+  g.globalAlpha = alpha * 0.55; g.fillStyle = '#0a0806'; g.fillRect(x, y, w, 20 + hud.grow(11));
+  g.globalAlpha = alpha; hud.put(t, x + 6, y + 4);
+  g.globalAlpha = 1;
+}
 
 /** 화면 가장자리를 은은하게 어둡게. 그라디언트는 크기가 바뀔 때만 다시 만든다 (hud.vignette* 가 캐시) */
 function drawVignette(hud: Hud): void {
@@ -60,11 +84,17 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
 
       // ── 할 일 (오른쪽 위) ──
       // 전체 화면 메뉴(장 선택·일시정지·도움말·도감)가 열려 있는 동안은 그 아래에 비치지 않게 숨김
-      const modalOpen = hud.chapterSelect.open || hud.pauseMenu.open || hud.help.open || hud.codex.open;
+      const modalOpen = hud.chapterSelect.open || hud.pauseMenu.open || hud.help.open || hud.codex.open || hud.backlog.open;
       // 컷신(자막·제목 띠) 동안은 이전 장의 목표가 장면과 어긋나므로 숨긴다 (자막 사이 빈틈엔 잠깐 더 유지)
       if (hud.caption || hud.cinematicTitle || hud.letterbox > 0) hud.goalHideLeft = 0.8;
       else if (hud.goalHideLeft > 0) hud.goalHideLeft = Math.max(0, hud.goalHideLeft - dt);
       if (!hud.hideClock && hud.goal && !modalOpen && hud.goalHideLeft <= 0) goalPanel(hud, hud.goal, 8 + e.top);
+
+      // ── 액자 배지 (시간층이 바뀔 때만 잠깐) ──
+      drawFrameBadge(hud, dt, hud.letterbox > 0 || modalOpen || !!hud.dialogue || !!hud.activeDialogue || !!hud.choice || !!hud.caption);
+
+      // ── 손맛 kit 위젯 ──
+      if (hud.minigame && !hud.letterbox && !modalOpen) drawMinigame(hud, hud.minigame);
 
       // ── 알림 토스트 (왼쪽 아래, 새 것이 아래) ──
       { // 지난 알림 빼기 (새 배열을 만들지 않고 제자리에서)
@@ -116,7 +146,7 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
       }
 
       // ── 목표 가이드 마커 (월드 HUD 공중 마커) ──
-      if (hud.targetMarker && !talking && !hud.letterbox && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open) {
+      if (hud.targetMarker && !talking && !hud.letterbox && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open && !hud.backlog.open) {
         const tm = hud.targetMarker;
         const mp = hud.project(tm.x, tm.y + 0.5, tm.z);
         const bob = Math.sin(hud.time * 6) * 3;
@@ -171,6 +201,17 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
         g.globalAlpha = 1;
       }
     }
+    // 본 자막·초상 대사는 객체가 바뀔 때 한 번만 기록에 쌓는다 (제목 띠는 제외)
+    if (hud.caption !== hud.lastLoggedCaption) {
+      hud.lastLoggedCaption = hud.caption;
+      const c = hud.caption as (CaptionState & CiteFields) | null;
+      if (c && c.style !== 'title') backlogPush(hud.backlog, c.speaker ?? null, c.text, c.src, c.cite);
+    }
+    if (hud.dialogue !== hud.lastLoggedDialogue) {
+      hud.lastLoggedDialogue = hud.dialogue;
+      const d = hud.dialogue;
+      if (d) backlogPush(hud.backlog, d.speaker || null, d.text, d.src, d.cite);
+    }
     if (hud.caption) drawCaption(hud, hud.caption);
     if (hud.cinematicTitle) drawCinematicTitle(hud, hud.cinematicTitle);
     drawDialogue(hud, dt);
@@ -180,4 +221,5 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
     if (hud.chapterSelect.open) drawChapterSelect(hud);
     if (hud.pauseMenu.open) drawPauseMenu(hud);
     if (hud.help.open) drawHelp(hud);
+    if (hud.backlog.open) drawBacklog(hud);
 }
