@@ -358,7 +358,7 @@ export class AudioManager {
 
     const next = new Audio(targetUrl);
     next.loop = true;
-    const targetVol = this.muted ? 0 : this.masterVol * this.bgmVol;
+    const targetVol = this.bgmTarget();
     next.volume = 0;
     this.bgmAudio = next;
 
@@ -379,7 +379,30 @@ export class AudioManager {
 
   /** 환경음 목표 음량. 배경음(BGM)을 꺼도 바람·물소리 같은 환경음은 효과음 쪽 음량을 따라 남는다 */
   private ambTarget(): number {
-    return this.muted ? 0 : this.masterVol * this.sfxVol * AudioManager.AMB_SCALE;
+    return this.muted ? 0 : this.masterVol * this.sfxVol * AudioManager.AMB_SCALE * (this.voiceHolds.size > 0 ? AudioManager.DUCK_AMB : 1);
+  }
+  /** 배경음 목표 음량 (음성이 나오는 동안은 줄어든다) */
+  private bgmTarget(): number {
+    return this.muted ? 0 : this.masterVol * this.bgmVol * (this.voiceHolds.size > 0 ? AudioManager.DUCK_BGM : 1);
+  }
+  static readonly DUCK_BGM = 0.4;
+  static readonly DUCK_AMB = 0.7;
+  static readonly DUCK_IN_SEC = 0.25;
+  static readonly DUCK_OUT_SEC = 0.6;
+  /** 지금 울리는 음성들. 하나라도 있으면 배경음을 줄인 채로 둔다 */
+  private voiceHolds = new Set<HTMLAudioElement>();
+  private retargetBed(seconds: number): void {
+    if (this.bgmAudio && this.currentBgmKey) this.fadeAudio(this.bgmAudio, this.bgmTarget(), seconds);
+    if (this.ambAudio && this.currentAmbKey) this.fadeAudio(this.ambAudio, this.ambTarget(), seconds);
+  }
+  private holdVoice(a: HTMLAudioElement): void {
+    const was = this.voiceHolds.size;
+    this.voiceHolds.add(a);
+    if (was === 0) this.retargetBed(AudioManager.DUCK_IN_SEC);
+  }
+  private releaseVoice(a: HTMLAudioElement, restore = true): void {
+    if (!this.voiceHolds.delete(a)) return;
+    if (restore && this.voiceHolds.size === 0) this.retargetBed(AudioManager.DUCK_OUT_SEC);
   }
   private static readonly AMB_SCALE = 0.55;
 
@@ -403,8 +426,7 @@ export class AudioManager {
   /** 음량 설정을 바꾼 뒤 부른다: 지금 울리는 배경음·환경음·음성에 바로 반영하고 설정을 저장한다 */
   applyVolumes(): void {
     if (this.bgmAudio && this.currentBgmKey) {
-      const v = this.muted ? 0 : this.masterVol * this.bgmVol;
-      this.fadeAudio(this.bgmAudio, v, 0.25);
+      this.fadeAudio(this.bgmAudio, this.bgmTarget(), 0.25);
     }
     if (this.ambAudio && this.currentAmbKey) this.fadeAudio(this.ambAudio, this.ambTarget(), 0.25);
     if (this.currentVoiceAudio) this.currentVoiceAudio.volume = this.muted ? 0 : Math.min(1, this.masterVol * this.voiceVol);
@@ -448,7 +470,7 @@ export class AudioManager {
     onEnded?: () => void,
     directPath?: string,
   ): HTMLAudioElement | null {
-    this.stopVoice();
+    this.stopVoice(false);
     // 보이스 클립은 한국어뿐이다: 영어 자막에 한국어 음성이 겹치지 않게 한국어 모드에서만 재생한다
     if (this.muted || !isKo()) {
       if (onEnded) after(onEnded, 1500);
@@ -464,19 +486,22 @@ export class AudioManager {
     const audio = new Audio(relPath);
     audio.volume = Math.min(1, Math.max(0, this.masterVol * this.voiceVol));
     this.currentVoiceAudio = audio;
+    this.holdVoice(audio);
 
-    if (onEnded) {
-      audio.onended = () => {
-        if (this.currentVoiceAudio === audio) this.currentVoiceAudio = null;
-        onEnded();
-      };
-      audio.onerror = () => {
-        if (this.currentVoiceAudio === audio) this.currentVoiceAudio = null;
-        onEnded();
-      };
-    }
+    audio.onended = () => {
+      if (this.currentVoiceAudio === audio) this.currentVoiceAudio = null;
+      this.releaseVoice(audio);
+      if (onEnded) onEnded();
+    };
+    audio.onerror = () => {
+      if (this.currentVoiceAudio === audio) this.currentVoiceAudio = null;
+      this.releaseVoice(audio);
+      if (onEnded) onEnded();
+    };
 
     audio.play().catch(() => {
+      if (this.currentVoiceAudio === audio) this.currentVoiceAudio = null;
+      this.releaseVoice(audio);
       if (onEnded) onEnded();
     });
     return audio;
@@ -529,8 +554,11 @@ export class AudioManager {
     } catch (e) { noteError('audio:blipStart', e); }
   }
 
-  stopVoice(): void {
+  /** restore=false: 곧바로 다른 음성이 이어질 때 배경음을 되돌리지 않는다 */
+  stopVoice(restore = true): void {
     if (this.currentVoiceAudio) {
+      const cur = this.currentVoiceAudio;
+      this.releaseVoice(cur, restore);
       try {
         this.currentVoiceAudio.pause();
         this.currentVoiceAudio.currentTime = 0;
@@ -539,4 +567,18 @@ export class AudioManager {
       this.currentVoiceAudio = null;
     }
   }
+}
+
+/** 음성 적중률 계산 (테스트·도구용). 각 줄이 녹음 파일로 이어지는지 센다 */
+export interface VoiceLine { text: string; role?: string; chapter?: string; path?: string }
+export interface VoiceCoverage { total: number; hit: number; miss: number; rate: number; missing: VoiceLine[] }
+export function voiceCoverage(lines: readonly VoiceLine[]): VoiceCoverage {
+  const missing: VoiceLine[] = [];
+  let hit = 0;
+  for (const l of lines) {
+    if (resolveVoicePath(l.text, l.role ?? 'narrator', l.chapter ?? '', l.path)) hit++;
+    else missing.push(l);
+  }
+  const total = lines.length;
+  return { total, hit, miss: total - hit, rate: total ? hit / total : 1, missing };
 }
