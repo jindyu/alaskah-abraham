@@ -47,6 +47,7 @@ export class Dressing {
   dryingRack(x: number, z: number, len = 2.6, hang = 0xd8c8a0): void {
     const vb = this.vb;
     this.mark(x, z);
+    const sx = Math.round(x * 7), sz = Math.round(z * 7);
     vb.box(x - len / 2, 0, z, 0.12, 1.5, 0.12, PAL.wood[1], { tex: 'wood' });
     vb.box(x + len / 2, 0, z, 0.12, 1.5, 0.12, PAL.wood[1], { tex: 'wood' });
     vb.box(x, 1.4, z, len + 0.2, 0.1, 0.1, PAL.wood[2], { tex: 'wood' });
@@ -55,11 +56,22 @@ export class Dressing {
     for (let k = 0; k < n; k++) {
       const hx = x - len / 2 + 0.35 + k * ((len - 0.7) / (n - 1));
       const c = k % 3 === 0 ? hang : k % 3 === 1 ? 0x9a5a38 : 0xb8a888;
-      const h = 0.45 + hash2(k, 4, this.seed) * 0.35;
-      vb.box(hx, 1.38 - h, z, 0.34, h, 0.05, tintColor(c, 0.9 + hash2(k, 5, this.seed) * 0.25), { tex: 'wool' });
+      const h = 0.45 + hash2(k, 4, this.seed + sx) * 0.35;
+      vb.box(hx, 1.38 - h, z, 0.34, h, 0.05, tintColor(c, 0.9 + hash2(k, 5, this.seed + sz) * 0.25), { tex: 'wool' });
     }
     for (let k = 0; k < 3; k++) vb.box(x - len * 0.3 + k * len * 0.3, 0.55, z, 0.16, 0.25, 0.05, 0x7a3a2a);
-    vb.box(x, 0, z, len + 0.6, 0.02, 0.9, 0x6a5238, { jitter: 0.03 });
+    // 기둥 밑동 고정 돌과 불규칙 잔자갈 (네모 바닥판 없음)
+    for (const side of [-1, 1]) {
+      const bx = x + side * len / 2;
+      vb.box(bx + side * 0.1, 0, z + 0.08, 0.22, 0.09, 0.18, tintColor(PAL.stone[2], 0.9 + hash2(side + 2, 31, this.seed + sx) * 0.2), { tex: 'stone', jitter: 0.04 });
+      vb.box(bx - side * 0.08, 0, z - 0.1, 0.16, 0.06, 0.16, tintColor(PAL.stone[1], 0.95 + hash2(side + 5, 32, this.seed + sz) * 0.2), { tex: 'stone', jitter: 0.04 });
+    }
+    for (let k = 0; k < 4; k++) {
+      const px = x + (hash2(k, 33, this.seed + sx) - 0.5) * (len + 0.3);
+      const pz = z + (hash2(k, 34, this.seed + sz) - 0.5) * 0.7;
+      const ps = 0.12 + hash2(k, 35, this.seed + sx) * 0.12;
+      vb.box(px, 0, pz, ps, 0.04 + hash2(k, 36, this.seed) * 0.04, ps * 0.85, tintColor(k % 2 ? PAL.stone[2] : PAL.dirt[2], 0.85 + hash2(k, 37, this.seed) * 0.25), { tex: 'stone', jitter: 0.04 });
+    }
   }
 
   /** 작은 가축 우리: 울타리 + 건초 + 구유 */
@@ -79,16 +91,28 @@ export class Dressing {
   supplyPile(x: number, z: number, n = 5): void {
     const vb = this.vb;
     this.mark(x, z);
+    const sx = Math.round(x * 7), sz = Math.round(z * 7);
     for (let k = 0; k < n; k++) {
-      const px = x + (hash2(k, 6, this.seed + Math.round(x * 7)) - 0.5) * 2.2;
-      const pz = z + (hash2(k, 7, this.seed + Math.round(z * 7)) - 0.5) * 1.6;
+      const px = x + (hash2(k, 6, this.seed + sx) - 0.5) * 2.2;
+      const pz = z + (hash2(k, 7, this.seed + sz) - 0.5) * 1.6;
       const t = k % 4;
       if (t === 0) P.sack(vb, px, pz, k * 0.7);
       else if (t === 1) P.crate(vb, px, 0, pz, k * 0.4, 0.5);
       else if (t === 2) P.pot(vb, px, pz, 0.9 + hash2(k, 8, this.seed) * 0.4, k % 2 ? PAL.clay[2] : PAL.clay[1]);
       else P.basket(vb, px, 0, pz, 0xc8a050);
     }
-    vb.box(x, 0, z, 2.6, 0.03, 2.0, 0x6a5238, { jitter: 0.03 });
+    // 흩어진 잔자갈과 지푸라기 (네모 바닥판 없음)
+    for (let k = 0; k < 5; k++) {
+      const gx = x + (hash2(k, 41, this.seed + sx) - 0.5) * 2.2;
+      const gz = z + (hash2(k, 42, this.seed + sz) - 0.5) * 1.6;
+      if (k < 3) {
+        const ps = 0.14 + hash2(k, 43, this.seed + sx) * 0.12;
+        vb.box(gx, 0, gz, ps, 0.05 + hash2(k, 44, this.seed) * 0.04, ps * 0.9, tintColor(PAL.stone[2], 0.85 + hash2(k, 45, this.seed) * 0.25), { tex: 'stone', jitter: 0.04 });
+      } else {
+        const horiz = (k & 1) === 0;
+        vb.box(gx, 0, gz, horiz ? 0.34 : 0.07, 0.03, horiz ? 0.07 : 0.34, tintColor(PAL.straw[1], 0.85 + hash2(k, 46, this.seed) * 0.3));
+      }
+    }
   }
 
   /** 바위 군락: 큰 돌 + 작은 돌 + 풀 */
@@ -125,10 +149,30 @@ export class Dressing {
   workSpot(x: number, z: number): void {
     const vb = this.vb;
     this.mark(x, z);
-    vb.box(x, 0.0, z, 0.6, 0.35, 0.6, PAL.wood[2], { tex: 'wood' });
-    vb.box(x, 0.35, z, 0.18, 0.5, 0.06, 0x6a6a70, { tex: 'metal' });
-    for (let k = 0; k < 6; k++) vb.box(x + (hash2(k, 18, this.seed) - 0.5) * 1.8, 0, z + (hash2(k, 19, this.seed) - 0.5) * 1.8, 0.5, 0.06, 0.07, tintColor(0x9a7a48, 0.8 + hash2(k, 20, this.seed) * 0.4));
-    vb.box(x, 0, z, 2.2, 0.02, 2.2, 0x6a5238, { jitter: 0.03 });
+    const sx = Math.round(x * 7), sz = Math.round(z * 7);
+    const sw = 0.52 + hash2(1, 51, this.seed + sx) * 0.14;
+    const sd = 0.50 + hash2(2, 52, this.seed + sz) * 0.14;
+    vb.box(x, 0.0, z, sw, 0.35, sd, PAL.wood[2], { tex: 'wood' });
+    const axOff = (hash2(3, 53, this.seed + sx) - 0.5) * 0.16;
+    const axeAlongZ = hash2(4, 54, this.seed + sx + sz) > 0.5;
+    vb.box(x + axOff, 0.35, z, axeAlongZ ? 0.06 : 0.18, 0.48, axeAlongZ ? 0.18 : 0.06, 0x6a6a70, { tex: 'metal' });
+    for (let k = 0; k < 6; k++) {
+      const tx = x + (hash2(k, 18, this.seed + sx) - 0.5) * 1.8;
+      const tz = z + (hash2(k, 19, this.seed + sz) - 0.5) * 1.8;
+      const rotZ = hash2(k, 55, this.seed + sx) > 0.5;
+      vb.box(tx, 0, tz, rotZ ? 0.07 : 0.46, 0.06, rotZ ? 0.46 : 0.07, tintColor(0x9a7a48, 0.8 + hash2(k, 20, this.seed + sz) * 0.4));
+    }
+    // 흩어진 나무 조각과 잔자갈 (네모 바닥판 없음)
+    for (let k = 0; k < 5; k++) {
+      const cx = x + (hash2(k, 56, this.seed + sx) - 0.5) * 1.9;
+      const cz = z + (hash2(k, 57, this.seed + sz) - 0.5) * 1.9;
+      if (k < 3) {
+        vb.box(cx, 0, cz, 0.16 + hash2(k, 58, this.seed) * 0.08, 0.03, 0.1 + hash2(k, 59, this.seed) * 0.06, tintColor(PAL.wood[3], 0.85 + hash2(k, 60, this.seed) * 0.25));
+      } else {
+        const ps = 0.14 + hash2(k, 61, this.seed + sz) * 0.1;
+        vb.box(cx, 0, cz, ps, 0.05, ps * 0.85, tintColor(PAL.stone[2], 0.85 + hash2(k, 62, this.seed) * 0.25), { tex: 'stone', jitter: 0.04 });
+      }
+    }
   }
 
   /**

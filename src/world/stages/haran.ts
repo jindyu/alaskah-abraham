@@ -9,6 +9,7 @@ import { buildFarField, buildHorizonPlane, scatterGroundCover, tintColor } from 
 import { buildStageGroundPlane } from './scenery12';
 import { buildPerimeterRidges, buildMudbrickBuilding } from './scenery36';
 import { fbm, hash2, valueNoise } from '../../core/rng';
+import { ditherPick } from '../textures';
 import { Dressing, distToPolyline } from './dressing';
 
 export interface HaranStage {
@@ -29,6 +30,16 @@ const HARAN_PATHS: number[][] = [
   [4.8, 8.5, 6, 12.5],
 ];
 
+/** 오아시스 중심(6.5, -5)으로부터의 불규칙 유기적 거리 (지면 풀밭과 3D 연못 윤곽을 함께 맞춘다) */
+function oasisDist(x: number, z: number): number {
+  const dx = (x - 6.5) / 1.28;
+  const dz = z + 5.0;
+  const ang = Math.atan2(dz, dx);
+  const lobe = Math.sin(ang * 2 + 0.65) * 0.28 + Math.cos(ang * 3 - 0.5) * 0.22;
+  const n = (fbm(x * 0.42 + 7, z * 0.42 - 3, 1213, 2) - 0.5) * 0.9;
+  return Math.hypot(dx, dz) + lobe + n;
+}
+
 /** 하란 오아시스 지면: 마른 모래 + 다져진 장막 마당 + 물가 풀밭/젖은 흙 + 성문으로 이어지는 길 */
 function buildHaranGround(): THREE.Mesh {
   const reg = PAL_REGION.MESOPOTAMIA;
@@ -41,12 +52,22 @@ function buildHaranGround(): THREE.Mesh {
       if (hash2(i, j, 1205) < 0.02) c = 0x7a5a38;
       // 바람결 모래 물결
       if (Math.sin((x * 0.9 + z * 1.4) * 1.6 + fbm(x / 4, z / 4, 1207, 2) * 5) > 0.93) c = 0xd6b078;
-      // 오아시스 물가: 풀밭 → 젖은 흙
-      const dPond = Math.hypot((x - 6.5) / 1.25, z + 5);
-      if (dPond < 6.2) {
-        const g = valueNoise(i / 7, j / 7, 1211);
-        if (dPond < 3.4) c = g > 0.5 ? 0x5a4630 : 0x4a3a28;
-        else if (g > dPond / 8.2 - 0.1) c = g > 0.65 ? 0x6a9a48 : 0x547c3a;
+      // 오아시스 물가: 유기적 풀밭 → 젖은 흙 → 연못 바닥 (네모 경계 없음)
+      const dPond = oasisDist(x, z);
+      if (dPond < 6.0) {
+        const g = fbm(x * 0.6 + 2, z * 0.6 - 1, 1211, 2) * 0.65 + valueNoise(i / 8, j / 8, 1215) * 0.35;
+        if (dPond < 2.35) {
+          c = ditherPick([0x3b3022, 0x483928, 0x564530], g, i, j, 0.4);
+        } else if (dPond < 3.05) {
+          c = g > 0.62 ? 0x4d6b34 : ditherPick([0x5a4630, 0x4d3f2c, 0x6a5538], g, i, j, 0.4);
+        } else {
+          const edgeFade = (dPond - 3.05) / 2.95;
+          if (g > edgeFade * 0.78 + 0.14) {
+            c = ditherPick([PAL.grass[1], PAL.grass[2], PAL.grass[3], PAL.dryGrass[0]], g, i, j, 0.45);
+          } else if (g > edgeFade * 0.65 + 0.04 && hash2(i, j, 1217) < 0.55) {
+            c = ditherPick([PAL.dryGrass[0], PAL.dryGrass[1], 0x8e7c4c], g, i, j, 0.35);
+          }
+        }
       }
       // 장막 마당 다져진 흙 (모닥불 둘레 + 두 장막 사이)
       const dCamp = Math.hypot(x - 0, z - 0);
@@ -91,23 +112,72 @@ export function buildHaranStage(): HaranStage {
   root.add(buildHaranGround());
   buildPerimeterRidges(vb, col, HARAN_HALF, [0xc49a62, 0xb58e58, 0xd2aa70, 0xa07a48], { seed: 1301, minH: 2.4, maxH: 4.6, tex: 'dune', openNorth: true });
 
-  // 오아시스: 풀밭 가장자리 + 물 (계단식 불규칙 윤곽) + 갈대
-  vb.box(6.5, 0.02, -5, 7.5, 0.05, 6, PAL.grass[2], { tex: 'grassTop' });
-  vb.box(6.5, 0.03, -5, 4.2, 0.06, 3.4, PAL.water[1], { tex: 'water' });
-  vb.box(7.6, 0.03, -5.6, 3.0, 0.06, 3.0, PAL.water[1], { tex: 'water' });
-  vb.box(5.4, 0.03, -4.3, 2.4, 0.06, 2.0, PAL.water[2], { tex: 'water' });
-  for (let k = 0; k < 18; k++) {
-    const a = k * 0.37 + 0.4, rx = 3.6 + hash2(k, 1, 1301) * 0.8, rz = 3.0 + hash2(k, 2, 1301) * 0.6;
-    const rxp = 6.5 + Math.cos(a * 3.4) * rx, rzp = -5 + Math.sin(a * 3.4) * rz;
-    const rh = 0.7 + hash2(k, 3, 1301) * 0.7;
-    vb.box(rxp, 0, rzp, 0.07, rh, 0.07, tintColor(0x5c7a3c, 0.8 + hash2(k, 4, 1301) * 0.4), { tex: 'reed' });
-    vb.box(rxp + 0.1, 0, rzp, 0.06, rh * 0.8, 0.06, tintColor(0x6a8a44, 0.8 + hash2(k, 5, 1301) * 0.4), { tex: 'reed' });
-    if (k % 3 === 0) vb.box(rxp, rh, rzp, 0.12, 0.26, 0.12, 0x6a4a2a);
+  // 오아시스: 불규칙 계단형 복셀 연못 + 물가 돌·갈대 군락·유기적 풀 포기 (직사각 녹색 판 제거)
+  const pondPalmKeepout: ReadonlyArray<[number, number]> = [[7.5, -3.0], [5.0, -7.0], [3.6, -5.0]];
+  const cell = 0.45;
+  for (let gx = 2.6; gx <= 10.6; gx += cell) {
+    for (let gz = -8.2; gz <= -1.8; gz += cell) {
+      const d = oasisDist(gx, gz);
+      if (d >= 2.2) continue;
+      let nearPalm = false;
+      for (let p = 0; p < pondPalmKeepout.length; p++) {
+        if (Math.hypot(gx - pondPalmKeepout[p][0], gz - pondPalmKeepout[p][1]) < 0.78) { nearPalm = true; break; }
+      }
+      if (nearPalm) continue;
+      const h = hash2(Math.round(gx * 10), Math.round(gz * 10), 1309);
+      const wc = d < 1.25 ? (h < 0.45 ? PAL.water[0] : PAL.water[1])
+        : d < 1.85 ? (h < 0.7 ? PAL.water[1] : PAL.water[2])
+        : (h < 0.18 ? PAL.water[3] : PAL.water[2]);
+      vb.box(gx, 0.01, gz, cell + 0.03, 0.04, cell + 0.03, wc, { tex: 'water', ao: false, jitter: 0.02 });
+    }
   }
-  // 물가 돌
-  for (let k = 0; k < 9; k++) {
-    const a = k * 0.7;
-    vb.box(6.5 + Math.cos(a) * 3.9, 0, -5 + Math.sin(a) * 2.9, 0.3 + hash2(k, 7, 1303) * 0.3, 0.2, 0.3, tintColor(PAL.stone[2], 0.85 + hash2(k, 8, 1303) * 0.3), { tex: 'stone' });
+  // 불규칙 연못 윤곽을 따라 뭉쳐 자란 갈대·부들 군락과 물가 돌
+  for (let k = 0; k < 22; k++) {
+    const clump = (k % 5) * 1.22 + 0.25;
+    const a = clump + (hash2(k, 1, 1301) - 0.5) * 0.48;
+    let rad = 2.25;
+    for (let step = 0; step < 6; step++) {
+      const tx = 6.5 + Math.cos(a) * rad * 1.28;
+      const tz = -5.0 + Math.sin(a) * rad;
+      const d = oasisDist(tx, tz);
+      if (d > 2.22 && d < 2.65) break;
+      rad += (2.4 - d) * 0.55;
+    }
+    const rxp = 6.5 + Math.cos(a) * rad * 1.28;
+    const rzp = -5.0 + Math.sin(a) * rad;
+    const rh = 0.65 + hash2(k, 3, 1301) * 0.75;
+    vb.box(rxp, 0, rzp, 0.07, rh, 0.07, tintColor(0x5c7a3c, 0.8 + hash2(k, 4, 1301) * 0.4), { tex: 'reed' });
+    vb.box(rxp + 0.1, 0, rzp + 0.06, 0.06, rh * 0.78, 0.06, tintColor(0x6a8a44, 0.8 + hash2(k, 5, 1301) * 0.4), { tex: 'reed' });
+    if (k % 3 === 0) vb.box(rxp, rh, rzp, 0.12, 0.24, 0.12, 0x6a4a2a);
+  }
+  // 물가 잔돌·이끼돌 (불규칙 윤곽 밀착)
+  for (let k = 0; k < 12; k++) {
+    const a = k * 0.54 + hash2(k, 6, 1303) * 0.28;
+    let rad = 2.25;
+    for (let step = 0; step < 6; step++) {
+      const d = oasisDist(6.5 + Math.cos(a) * rad * 1.28, -5.0 + Math.sin(a) * rad);
+      if (d > 2.15 && d < 2.55) break;
+      rad += (2.35 - d) * 0.55;
+    }
+    const sx = 6.5 + Math.cos(a) * rad * 1.28;
+    const sz = -5.0 + Math.sin(a) * rad;
+    const sw = 0.24 + hash2(k, 7, 1303) * 0.34;
+    const sh = 0.12 + hash2(k, 9, 1303) * 0.14;
+    vb.box(sx, 0, sz, sw, sh, sw * 0.85, tintColor(k % 3 === 0 ? PAL.stone[1] : PAL.stone[2], 0.85 + hash2(k, 8, 1303) * 0.3), { tex: 'stone' });
+  }
+  // 오아시스 주변 입체 풀 포기 (지면 유기적 풀밭과 어우러지게)
+  for (let k = 0; k < 26; k++) {
+    const gx = 1.8 + hash2(k, 11, 1307) * 9.6;
+    const gz = -9.6 + hash2(k, 12, 1307) * 8.6;
+    const d = oasisDist(gx, gz);
+    if (d < 2.6 || d > 5.0) continue;
+    const baseC = k % 3 === 0 ? PAL.grass[2] : k % 3 === 1 ? PAL.grass[3] : PAL.dryGrass[1];
+    for (let b2 = 0; b2 < 3; b2++) {
+      const ox = (hash2(k * 3 + b2, 13, 1307) - 0.5) * 0.28;
+      const oz = (hash2(k * 3 + b2, 14, 1307) - 0.5) * 0.28;
+      const bh = 0.16 + hash2(k * 3 + b2, 15, 1307) * 0.22;
+      vb.box(gx + ox, 0, gz + oz, 0.06, bh, 0.06, tintColor(baseC, 0.85 + hash2(k, b2 + 16, 1307) * 0.3));
+    }
   }
 
   // 오아시스 종려나무 숲 (그늘진 물가)

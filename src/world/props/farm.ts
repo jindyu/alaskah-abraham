@@ -82,8 +82,8 @@ export function vineRow(b: VoxelBuilder, col: Collision, x0: number, x1: number,
   for (let t = 0.4; t < len - 0.2; t += 0.8) {
     const px = x0 + t + r.range(-0.1, 0.1);
     // 굵고 뒤틀린 포도 줄기
-    b.box(px, 0, z, 0.12, 0.45, 0.12, WHITE, { tex: 'bark' });
-    b.box(px + 0.05, 0.45, z, 0.1, 0.35, 0.1, WHITE, { tex: 'bark', ao: false });
+    b.box(px, 0, z, 0.12, 0.45, 0.12, PAL.bark[3], { tex: 'bark' });
+    b.box(px + 0.05, 0.45, z, 0.1, 0.35, 0.1, PAL.bark[3], { tex: 'bark', ao: false });
     // 잎 뭉치
     b.box(px, 0.62, z, r.range(0.7, 0.9), r.range(0.5, 0.65), 0.5, WHITE, { tex: 'leafVine', jitter: 0.07, ao: false });
     b.box(px + r.range(-0.2, 0.2), 1.1, z, 0.5, 0.2, 0.4, WHITE, { tex: 'leafVine', jitter: 0.07, ao: false });

@@ -18,7 +18,7 @@ export function campfire(b: VoxelBuilder, col: Collision, x: number, z: number) 
   // 엇갈려 쌓은 장작 (끝이 탄 색)
   for (let i = 0; i < 4; i++) {
     b.at(x, 0.03, z, (i / 4) * Math.PI + 0.3, () => {
-      b.box(0, 0.02 + (i % 2) * 0.08, 0, 0.7, 0.1, 0.1, WHITE, { tex: 'bark', ao: false });
+      b.box(0, 0.02 + (i % 2) * 0.08, 0, 0.7, 0.1, 0.1, PAL.bark[3], { tex: 'bark', ao: false });
       b.box(0, 0.03 + (i % 2) * 0.08, 0, 0.2, 0.1, 0.11, 0x2a1a14, { ao: false, jitter: 0 });
     });
   }
@@ -27,7 +27,7 @@ export function campfire(b: VoxelBuilder, col: Collision, x: number, z: number) 
   for (const [a, len] of [[0.3, 1.2], [2.3, 1.0], [4.2, 1.1]] as const) {
     const lx = x + Math.cos(a) * 1.5, lz = z + Math.sin(a) * 1.5;
     b.at(lx, 0, lz, -a + Math.PI / 2, () => {
-      b.box(0, 0, 0, len, 0.3, 0.3, WHITE, { tex: 'bark' });
+      b.box(0, 0, 0, len, 0.3, 0.3, PAL.bark[3], { tex: 'bark' });
       b.box(len / 2, 0.02, 0, T, 0.26, 0.26, PAL.wood[4], { ao: false });
       b.box(-len / 2, 0.02, 0, T, 0.26, 0.26, PAL.wood[4], { ao: false });
     });

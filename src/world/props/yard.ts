@@ -10,7 +10,7 @@ export function woodpile(b: VoxelBuilder, col: Collision, x: number, z: number, 
   b.at(x, 0, z, ry, () => {
     for (let row = 0; row < 3; row++)
       for (let i = 0; i < 4 - row; i++)
-        b.box(-0.38 + i * 0.25 + row * 0.125, row * 0.2, 0, 0.22, 0.2, 1.0, WHITE, { tex: 'bark', jitter: 0.1 });
+        b.box(-0.38 + i * 0.25 + row * 0.125, row * 0.2, 0, 0.22, 0.2, 1.0, PAL.bark[3], { tex: 'bark', jitter: 0.1 });
     // 통나무 단면(밝은 나무) 앞쪽 캡
     for (let row = 0; row < 3; row++)
       for (let i = 0; i < 4 - row; i++)

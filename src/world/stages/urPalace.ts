@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Collision } from '../collision';
-import { PAL_REGION } from '../palette';
+import { PAL, PAL_REGION } from '../palette';
 import { VoxelBuilder } from '../voxel';
 import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
-import { buildFarField, buildHorizonPlane } from './common';
+import { buildFarField, buildHorizonPlane, tintColor } from './common';
 
 export interface UrPalaceStage {
   root: THREE.Group;
@@ -40,11 +40,16 @@ function buildPalaceGround(): THREE.Mesh {
         c = 0x8a7250; // 금장 줄눈
       }
 
-      // 2. 중앙 어도(왕실 카펫 보도: |x| <= 2.2, z: -10 ~ 12)
+      // 2. 중앙 어도(왕실 카펫 보도: |x| <= 2.2, z: -10 ~ 12) + 바빌론 금실 마름모 무늬
       if (Math.abs(x) <= 2.2 && z >= -10.0 && z <= 12.0) {
-        const carpetBorder = Math.abs(Math.abs(x) - 2.1) < 0.15;
+        const carpetBorder = Math.abs(Math.abs(x) - 2.05) < 0.14;
+        const innerLine = Math.abs(Math.abs(x) - 1.72) < 0.06;
+        const mz = ((z % 3.2) + 3.2) % 3.2 - 1.6;
+        const diamond = Math.abs(Math.abs(x) * 0.9 + Math.abs(mz) - 0.95) < 0.08 && Math.abs(x) < 1.3;
         if (carpetBorder) {
           c = 0xf3c13a; // 카펫 황금 테두리
+        } else if (innerLine || diamond) {
+          c = 0xc8962c; // 금실 문양
         } else {
           // 심홍색 벨벳 카펫
           const nCarpet = hash2(i, j, 915);
@@ -52,21 +57,28 @@ function buildPalaceGround(): THREE.Mesh {
         }
       }
 
-      // 3. 기둥 기단 열주 주변 청유리 타일 (x = ±5.5, z: -8 ~ 8)
+      // 3. 기둥 기단 열주 주변 청유리 타일 (x = ±5.5, z: -8 ~ 8) + 미세 마모 편차
       if ((Math.abs(x - 5.5) <= 1.5 || Math.abs(x - (-5.5)) <= 1.5) && z >= -9.0 && z <= 9.0) {
         const tileI = Math.floor(i / (TD / 2));
         const tileJ = Math.floor(j / (TD / 2));
+        const wear = hash2(tileI, tileJ, 927);
         if ((tileI + tileJ) % 2 === 0) {
-          c = reg.ishtarBlue; // 이슈타르 코발트 블루
+          c = wear > 0.86 ? 0x2d5ea0 : reg.ishtarBlue; // 이슈타르 코발트 블루
         } else {
-          c = 0x143460;
+          c = wear < 0.12 ? 0x1c4276 : 0x143460;
         }
       }
 
-      // 4. 북쪽 옥좌 단상 바닥 (|x| <= 5.0, z: -12.5 ~ -8.5)
-      if (Math.abs(x) <= 5.0 && z >= -12.5 && z <= -8.5) {
-        c = 0xe0b840; // 옥좌 단상 황금빛
-        if (li % 8 === 0 || lj % 8 === 0) c = 0xa87c20;
+      // 4. 북쪽 옥좌 단상 및 전면 의전 문턱 바닥 (|x| <= 5.2, z: -12.5 ~ -5.5)
+      if (Math.abs(x) <= 5.2 && z >= -12.5 && z <= -5.5) {
+        if (z > -6.0) {
+          // 단상 앞 청금석·황금 상감 경계 띠
+          const band = (Math.floor(x * 2) + Math.floor(z * 2)) % 2 === 0;
+          c = band ? 0xe0b840 : reg.ishtarBlue;
+        } else {
+          c = 0xe0b840; // 옥좌 단상 황금빛
+          if (li % 8 === 0 || lj % 8 === 0) c = 0xa87c20;
+        }
       }
 
       px.set(i, j, c);
@@ -118,34 +130,65 @@ export function buildUrPalaceStage(): UrPalaceStage {
   col.addBox(0, -14.0, 24.0, 1.6);
 
   // ─────────────────────────────────────────────────────────────
-  // 2. 8쌍의 웅장한 이슈타르 청유리 대리석 기둥 (x = ±5.5, z: -8 ~ 8)
+  // 2. 5쌍의 웅장한 이슈타르 청유리 대리석 기둥 (x = ±5.5, z: -8 ~ 8)
+  //    좌우 기계적 복제를 피하기 위해 현수막·장식 띠·기단 소품을 엇갈려 배치
   // ─────────────────────────────────────────────────────────────
   const pillarZ = [-8.0, -4.0, 0.0, 4.0, 8.0];
-  for (const pz of pillarZ) {
+  for (let zi = 0; zi < pillarZ.length; zi++) {
+    const pz = pillarZ[zi];
     for (const px of [-5.5, 5.5]) {
+      const isWest = px < 0;
       // 기단
       b.box(px, 0, pz, 1.4, 0.8, 1.4, 0xf3c13a, { tex: 'stone' });
       // 기둥 몸체 (청유리 타일)
       b.box(px, 0.8, pz, 0.9, 6.0, 0.9, reg.ishtarBlue, { tex: 'stone' });
       // 주두 (황금 조각)
       b.box(px, 6.8, pz, 1.3, 0.6, 1.3, 0xf3c13a);
+      // 엇갈린 왕실 현수막 (서쪽 z=-8, 0 / 동쪽 z=-4, 4)
+      const hasBanner = (isWest && (zi === 0 || zi === 2)) || (!isWest && (zi === 1 || zi === 3));
+      if (hasBanner) {
+        const inward = isWest ? 0.52 : -0.52;
+        const bLen = isWest ? 2.5 : 2.15;
+        const bColor = zi % 2 === 0 ? 0x8a1e24 : 0x1d4078;
+        b.box(px + inward, 6.45, pz, 0.12, 0.14, 0.88, 0xd4a024, { tex: 'metal' });
+        b.box(px + inward, 6.45 - bLen, pz, 0.07, bLen, 0.68, bColor, { tex: 'wool' });
+        b.box(px + inward, 6.45 - bLen - 0.12, pz, 0.08, 0.14, 0.68, 0xf3c13a, { tex: 'metal' });
+      } else {
+        // 현수막이 없는 기둥에는 중간 청동 장식 띠
+        b.box(px, 3.6 + (isWest ? 0.25 : -0.2), pz, 1.02, 0.22, 1.02, 0xd4a024, { tex: 'metal' });
+      }
       // 충돌
       col.addBox(px, pz, 1.2, 1.2);
     }
   }
 
   // ─────────────────────────────────────────────────────────────
-  // 3. 3단 계단식 황금 옥좌 단상 (North Throne Dais)
+  // 3. 3단 계단식 황금 옥좌 단상 (North Throne Dais) + 전면 의전 계단
   // ─────────────────────────────────────────────────────────────
-  // 1단
-  b.box(0, 0, -9.5, 7.0, 0.5, 5.0, 0x3d2817, { tex: 'stone' });
+  // 1단 (남쪽으로 살짝 확장해 스폰 시야 상단에 단상 앞면과 계단이 들어오게)
+  b.box(0, 0, -9.2, 7.2, 0.5, 5.6, 0x3d2817, { tex: 'stone' });
   // 2단
   b.box(0, 0.5, -9.8, 5.4, 0.4, 4.0, reg.ishtarBlue, { tex: 'brick' });
   // 3단
   b.box(0, 0.9, -10.2, 4.0, 0.4, 3.0, 0xf3c13a);
-  // 계단 경사로
-  b.box(0, 0, -6.8, 2.0, 0.3, 1.0, 0x881a22);
-  b.box(0, 0.3, -7.5, 2.0, 0.3, 0.8, 0x881a22);
+  // 계단 경사로 (심홍 카펫 + 황금 테두리)
+  b.box(0, 0, -5.85, 2.5, 0.18, 1.05, 0x881a22, { tex: 'wool' });
+  b.box(-1.28, 0, -5.85, 0.14, 0.2, 1.08, 0xf3c13a, { tex: 'metal' });
+  b.box(1.28, 0, -5.85, 0.14, 0.2, 1.08, 0xf3c13a, { tex: 'metal' });
+  b.box(0, 0.18, -6.55, 2.2, 0.26, 0.9, 0x881a22, { tex: 'wool' });
+  b.box(0, 0.44, -7.25, 2.0, 0.26, 0.8, 0x881a22, { tex: 'wool' });
+
+  // 단상 앞 좌우 비대칭 의전 장식 (서쪽: 웅크린 황금 사자상 / 동쪽: 왕실 군기와 향로대)
+  // 서쪽 단상 모서리 (-3.0, -6.8) 황금 사자 수호상
+  b.box(-3.0, 0.5, -6.9, 0.9, 0.45, 1.1, 0x5a3c26, { tex: 'stone' });
+  b.box(-3.0, 0.95, -6.9, 0.68, 0.55, 0.95, 0xd4a024, { tex: 'metal' });
+  b.box(-3.0, 1.45, -6.55, 0.58, 0.55, 0.55, 0xf3c13a, { tex: 'metal' });
+  // 동쪽 단상 모서리 (3.0, -6.8) 왕실 군기 깃대 + 청동 향로
+  b.box(3.0, 0.5, -7.0, 0.55, 0.35, 0.55, 0x5a3c26, { tex: 'stone' });
+  b.box(3.0, 0.85, -7.0, 0.12, 3.6, 0.12, 0x4a2e1e, { tex: 'wood' });
+  b.box(3.0, 4.45, -7.0, 0.26, 0.35, 0.26, 0xf3c13a, { tex: 'metal' });
+  b.box(2.55, 2.7, -7.0, 0.82, 1.45, 0.07, 0x9a1e24, { tex: 'wool' });
+  b.box(2.55, 3.25, -6.96, 0.42, 0.42, 0.04, 0xf3c13a, { tex: 'metal' });
 
   // 니므롯의 거대 황금 옥좌
   const tz = -10.8;
@@ -160,32 +203,114 @@ export function buildUrPalaceStage(): UrPalaceStage {
   col.addBox(0, tz, 3.2, 2.4);
 
   // ─────────────────────────────────────────────────────────────
-  // 4. 청동 화로 및 실내 광원 시스템
+  // 4. 청동 화로 및 실내 광원 시스템 (중간 화로는 좌우 엇갈림 배치)
   // ─────────────────────────────────────────────────────────────
   const braziers: THREE.PointLight[] = [];
   const brazierSpots = [
-    { x: -3.6, z: -6.5 },
-    { x: 3.6, z: -6.5 },
-    { x: -3.6, z: 2.0 },
-    { x: 3.6, z: 2.0 },
-    { x: -3.6, z: 8.5 },
-    { x: 3.6, z: 8.5 },
+    { x: -3.8, z: -6.4, tall: true },
+    { x: 3.8, z: -6.4, tall: true },
+    { x: -3.6, z: 0.6, tall: false },
+    { x: 3.6, z: -2.5, tall: false },
+    { x: -3.6, z: 7.8, tall: false },
+    { x: 3.6, z: 3.6, tall: false },
   ];
 
   for (const s of brazierSpots) {
+    const legH = s.tall ? 0.95 : 0.78;
     // 화로 다리 및 그릇
-    b.box(s.x, 0, s.z, 0.7, 0.8, 0.7, 0x4a3222, { tex: 'stone' });
-    b.box(s.x, 0.8, s.z, 0.9, 0.25, 0.9, 0x22160e);
+    b.box(s.x, 0, s.z, 0.7, legH, 0.7, s.tall ? 0x5a3a24 : 0x4a3222, { tex: 'stone' });
+    b.box(s.x, legH, s.z, 0.92, 0.25, 0.92, 0x22160e, { tex: 'metal' });
     // 타오르는 숯불 복셀
-    b.box(s.x, 1.05, s.z, 0.6, 0.2, 0.6, 0xff4810);
-    b.box(s.x, 1.25, s.z, 0.3, 0.15, 0.3, 0xffaa20);
+    b.box(s.x, legH + 0.25, s.z, 0.6, 0.2, 0.6, 0xff4810, { tex: 'flame' });
+    b.box(s.x, legH + 0.45, s.z, 0.3, 0.16, 0.3, 0xffaa20, { tex: 'flame' });
     col.addBox(s.x, s.z, 0.8, 0.8);
 
     const light = new THREE.PointLight(0xff7722, 1.8, 10.0);
-    light.position.set(s.x, 1.4, s.z);
+    light.position.set(s.x, legH + 0.6, s.z);
     root.add(light);
     braziers.push(light);
   }
+
+  // ─────────────────────────────────────────────────────────────
+  // 5. 좌우 회랑 비대칭 궁정 가구 및 의전 소품 (스폰 화면 좌우를 채우며 대칭 완화)
+  //    중앙 회랑(|x| <= 5.0) 동선 및 모든 상호작용·연출 좌표와 무관한 외측 회랑(|x| >= 7.4) 중심
+  // ─────────────────────────────────────────────────────────────
+  // 5-1. 서쪽 회랑: 서기관 두루마리 탁자, 공물 항아리 군락, 신하 석조 좌석, 벽면 부조
+  // 서기관·공물 탁자 (-8.4, 0.8) + 바닥 양탄자
+  b.box(-8.4, 0.01, 0.8, 2.3, 0.03, 3.2, PAL.fabric.redDark, { tex: 'wool', ao: false });
+  b.box(-8.4, 0.04, 0.8, 1.8, 0.02, 2.7, 0xd4a024, { tex: 'wool', ao: false });
+  b.box(-8.4, 0, -0.1, 1.3, 0.72, 0.25, PAL.wood[1], { tex: 'wood' });
+  b.box(-8.4, 0, 1.7, 1.3, 0.72, 0.25, PAL.wood[1], { tex: 'wood' });
+  b.box(-8.4, 0.72, 0.8, 1.5, 0.12, 2.2, PAL.wood[2], { tex: 'wood' });
+  // 탁자 위 점토판·두루마리·황금 잔
+  b.box(-8.5, 0.84, 0.3, 0.42, 0.08, 0.52, PAL.plaster[2], { tex: 'stone' });
+  b.box(-8.2, 0.84, 1.1, 0.16, 0.14, 0.62, PAL.fabric.cream, { tex: 'wool' });
+  b.box(-8.7, 0.84, 1.45, 0.22, 0.32, 0.22, 0xf3c13a, { tex: 'metal' });
+  col.addBox(-8.4, 0.8, 1.6, 2.3);
+
+  // 서쪽 유약 항아리 묶음 (-7.8, -2.8) & (-9.2, 4.4)
+  for (const jPos of [[-7.8, -2.8, 1.0], [-8.4, -3.4, 0.78], [-7.6, -3.6, 0.65], [-9.2, 4.4, 1.05], [-8.5, 4.9, 0.75]]) {
+    const [jx, jz, js] = jPos;
+    b.box(jx, 0, jz, 0.55 * js, 0.75 * js, 0.55 * js, tintColor(PAL.clay[2], 0.92 + (js - 0.8) * 0.25), { tex: 'stone' });
+    b.box(jx, 0.75 * js, jz, 0.32 * js, 0.22 * js, 0.32 * js, 0xd4a024, { tex: 'metal' });
+  }
+  col.addBox(-8.0, -3.2, 1.4, 1.4);
+
+  // 서쪽 외벽 석조 좌석 & 방석 (-10.3, -5.6 / 3.4)
+  for (const bz of [-5.6, 3.4]) {
+    b.box(-10.3, 0, bz, 1.1, 0.52, 2.6, PAL.stone[2], { tex: 'stone' });
+    b.box(-10.3, 0.52, bz, 0.9, 0.12, 2.3, PAL.fabric.ochre, { tex: 'wool' });
+    col.addBox(-10.3, bz, 1.2, 2.6);
+  }
+  // 서쪽 벽면 황금 장미문양 부조 (z = -6.0, 2.0)
+  for (const rz of [-6.0, 2.0]) {
+    b.box(-11.12, 2.2, rz, 0.14, 2.0, 2.2, 0x163868, { tex: 'brick' });
+    b.box(-11.04, 2.6, rz, 0.12, 1.1, 1.3, 0xf3c13a, { tex: 'metal' });
+  }
+
+  // 5-2. 동쪽 회랑: 전략 지도 탁자, 청동 무구 거치대, 전고(북)와 군기, 공물 궤짝
+  // 전략 지도 탁자 (8.2, 1.4)
+  b.box(8.2, 0.01, 1.4, 2.2, 0.03, 2.8, 0x183a6c, { tex: 'wool', ao: false });
+  b.box(8.2, 0, 0.55, 1.25, 0.75, 0.24, PAL.wood[0], { tex: 'wood' });
+  b.box(8.2, 0, 2.25, 1.25, 0.75, 0.24, PAL.wood[0], { tex: 'wood' });
+  b.box(8.2, 0.75, 1.4, 1.5, 0.12, 2.1, PAL.wood[1], { tex: 'wood' });
+  // 양피지 지도와 청동 말(병력 표식)
+  b.box(8.2, 0.87, 1.4, 1.15, 0.04, 1.6, PAL.fabric.cream, { tex: 'wool' });
+  b.box(7.95, 0.91, 1.1, 0.14, 0.18, 0.14, 0xb02820, { tex: 'metal' });
+  b.box(8.42, 0.91, 1.65, 0.14, 0.18, 0.14, 0xf3c13a, { tex: 'metal' });
+  col.addBox(8.2, 1.4, 1.6, 2.2);
+
+  // 동쪽 전고(의전 북)와 깃대 (8.0, -3.2)
+  b.box(8.0, 0, -3.2, 0.9, 0.65, 0.9, PAL.wood[0], { tex: 'wood' });
+  b.box(8.0, 0.65, -3.2, 0.82, 0.08, 0.82, PAL.fabric.cream, { tex: 'wool' });
+  b.box(8.8, 0, -3.8, 0.12, 3.8, 0.12, PAL.wood[1], { tex: 'wood' });
+  b.box(8.8, 2.4, -3.35, 0.07, 1.3, 0.85, 0x8a1e24, { tex: 'wool' });
+  col.addBox(8.2, -3.3, 1.4, 1.4);
+
+  // 동쪽 외벽 청동 방패·창 거치대 (10.3, -1.2 / 4.4)
+  for (const wz of [-1.2, 4.4]) {
+    b.box(10.3, 0, wz, 0.7, 1.5, 2.2, PAL.wood[0], { tex: 'wood' });
+    b.box(9.92, 0.6, wz - 0.5, 0.14, 0.75, 0.65, 0xd4a024, { tex: 'metal' });
+    b.box(9.92, 0.6, wz + 0.5, 0.14, 0.75, 0.65, 0xb88628, { tex: 'metal' });
+    for (let sp = -1; sp <= 1; sp++) b.box(10.15, 0.1, wz + sp * 0.7, 0.08, 2.4, 0.08, PAL.wood[2], { tex: 'wood' });
+    col.addBox(10.3, wz, 1.0, 2.3);
+  }
+  // 동쪽 공물 궤짝과 말린 양탄자 (8.4, 6.2)
+  b.box(8.4, 0, 6.2, 1.2, 0.7, 0.8, PAL.wood[1], { tex: 'wood' });
+  b.box(8.4, 0.7, 6.2, 1.24, 0.12, 0.84, 0xd4a024, { tex: 'metal' });
+  b.box(7.7, 0, 5.2, 0.35, 0.35, 1.5, PAL.fabric.redDark, { tex: 'wool' });
+  col.addBox(8.4, 6.2, 1.3, 0.9);
+
+  // 동쪽 벽면 부조 (서쪽과 어긋난 z = -2.0, 5.6)
+  for (const rz of [-2.0, 5.6]) {
+    b.box(11.12, 2.2, rz, 0.14, 2.0, 2.2, 0x163868, { tex: 'brick' });
+    b.box(11.04, 2.6, rz, 0.12, 1.1, 1.3, 0xf3c13a, { tex: 'metal' });
+  }
+
+  // 내측 기둥 발치 비대칭 소품 (동선 밖 기둥 옆)
+  b.box(-4.65, 0, -3.75, 0.42, 0.62, 0.42, PAL.plaster[3], { tex: 'stone' }); // 서쪽 기둥 옆 설화석고 항아리
+  b.box(4.65, 0, 0.25, 0.46, 0.5, 0.46, 0x8a623c, { tex: 'metal' }); // 동쪽 기둥 옆 청동 향로 받침
+  b.box(4.65, 0.5, 0.25, 0.32, 0.14, 0.32, 0xff7a18, { tex: 'flame' });
 
   // 옥좌 집중 조명 (왕의 위엄을 비추는 천장 황금 앰비언트)
   const throneLight = new THREE.PointLight(0xfff0c0, 2.4, 12.0);
@@ -197,7 +322,7 @@ export function buildUrPalaceStage(): UrPalaceStage {
   return {
     root,
     col,
-    spawn: { x: 0, z: 7.5 },
+    spawn: { x: 0, z: 1.5 },
     bounds: { minX: -PALACE_HALF + 4, maxX: PALACE_HALF - 4, minZ: -PALACE_HALF + 4, maxZ: PALACE_HALF - 4 },
     thronePos: new THREE.Vector3(0, 1.9, tz),
     braziers,

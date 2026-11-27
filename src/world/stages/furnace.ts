@@ -163,12 +163,19 @@ export function buildUrFurnaceStage(): FurnaceStage {
   const furnaceGroup = new THREE.Group();
   const fb = new VoxelBuilder(9, false);
 
-  // 북쪽 후벽 (가마 뒷벽 & 거대 굴뚝)
-  fb.box(0, 0, -6.4, 9.6, 3.6, 1.6, reg.brick, { tex: 'brick' });
-  fb.box(0, 3.6, -6.4, 6.4, 1.8, 1.6, 0x784a28, { tex: 'brick' });
-  // 후방 배기 굴뚝 타워
-  fb.box(0, 5.4, -6.4, 3.6, 2.2, 1.6, 0x4a2612, { tex: 'brick' });
-  fb.box(0, 7.6, -6.4, 2.4, 0.4, 1.2, 0x111111);
+  // 북쪽 후벽: 중앙은 테라스 바닥(y=3.6) 아래로 낮춰 니므롯(0, 4.4, -11.4) 시야를 완전 개방하고, 좌우 쌍굴뚝(x=±4.2)으로 배치
+  fb.box(0, 0, -6.4, 9.6, 3.2, 1.6, reg.brick, { tex: 'brick' });
+  fb.box(0, 3.2, -6.4, 6.4, 0.26, 1.7, 0x5c361e, { tex: 'brick' });
+  fb.box(0, 3.46, -6.4, 6.2, 0.08, 1.3, 0xb88628, { tex: 'metal' });
+  // 좌우 쌍 배기 굴뚝 타워 (x = ±4.2, z = -6.4 — 중앙 [-3.2, +3.2] 시야 확보)
+  for (const sx of [-1, 1]) {
+    const cx = sx * 4.2;
+    fb.box(cx, 3.2, -6.4, 2.0, 1.6, 1.6, 0x784a28, { tex: 'brick' });
+    fb.box(cx, 4.8, -6.4, 2.15, 0.16, 1.75, 0xb88628, { tex: 'metal' });
+    fb.box(cx, 4.96, -6.4, 1.5, 1.84, 1.4, 0x4a2612, { tex: 'brick' });
+    fb.box(cx, 6.8, -6.4, 1.7, 0.3, 1.5, 0x2a1a12, { tex: 'brick' });
+    fb.box(cx, 7.1, -6.4, 1.1, 0.18, 1.0, 0x111111);
+  }
 
   // 서쪽 측벽
   fb.box(-4.4, 0, -3.5, 1.6, 3.0, 4.8, reg.brick, { tex: 'brick' });
@@ -446,7 +453,7 @@ export function buildUrFurnaceStage(): FurnaceStage {
       flameLight,
       backLight,
       innerFireMesh,
-      chimneyPos: new THREE.Vector3(0, 7.4, -6.4),
+      chimneyPos: new THREE.Vector3(-4.2, 7.2, -6.4),
       pitPos: new THREE.Vector3(0, 0.6, -3.5),
       rampPos: new THREE.Vector3(3.4, 2.4, -3.5),
     },

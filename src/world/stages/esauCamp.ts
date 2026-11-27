@@ -142,18 +142,20 @@ export function buildEsauCampStage(): EsauCampStage {
   }
 
   // 타오르는 장작과 붉은 숯불
-  b.box(PX, 0, PZ, 0.8, 0.2, 0.8, 0x422618, { tex: 'wood' });
-  b.box(PX, 0.1, PZ, 0.5, 0.15, 0.5, 0xff5511);
+  b.box(PX, 0, PZ, 0.85, 0.2, 0.85, 0x422618, { tex: 'wood' });
+  b.box(PX, 0.12, PZ, 0.55, 0.18, 0.55, 0xff5511, { tex: 'flame' });
+  b.box(PX - 0.12, 0.22, PZ + 0.1, 0.26, 0.2, 0.26, 0xffa828, { tex: 'flame' });
 
-  // 청동 삼각대 3다리
+  // 청동 삼각대 3다리 (솥 중심 PX, PZ 둘레에서 상단 고리로 모이는 계단형 다리)
   for (let a = 0; a < 3; a++) {
-    const legAng = a * (Math.PI * 2 / 3);
-    const lx = PX + Math.cos(legAng) * 0.7;
-    const lz = PZ + Math.sin(legAng) * 0.7;
-    b.box(lx * 0.5, 0, lz * 0.5, 0.1, 1.6, 0.1, 0x3d3024);
+    const legAng = a * (Math.PI * 2 / 3) + 0.35;
+    const dx = Math.cos(legAng), dz = Math.sin(legAng);
+    b.box(PX + dx * 0.68, 0, PZ + dz * 0.68, 0.11, 0.65, 0.11, 0x3d3024, { tex: 'metal' });
+    b.box(PX + dx * 0.42, 0.62, PZ + dz * 0.42, 0.1, 0.55, 0.1, 0x3d3024, { tex: 'metal' });
+    b.box(PX + dx * 0.18, 1.14, PZ + dz * 0.18, 0.09, 0.48, 0.09, 0x3d3024, { tex: 'metal' });
   }
   // 삼각대 상단 고리
-  b.box(PX, 1.6, PZ, 0.2, 0.15, 0.2, 0x221a14);
+  b.box(PX, 1.6, PZ, 0.24, 0.16, 0.24, 0x221a14, { tex: 'metal' });
 
   // 걸려있는 묵직한 쇠솥 (Cauldron Body)
   b.box(PX, 0.65, PZ, 0.9, 0.55, 0.9, 0x1c1a18, { tex: 'stone' });
@@ -205,25 +207,29 @@ export function buildEsauCampStage(): EsauCampStage {
 
   // 세트 드레싱: 사냥꾼 야영·건조대·가축 우리·보급품·바위/관목 군락, 남는 6x6 칸은 자동으로 채운다
   const dr = new Dressing(b, col, 1500);
-  const pts: number[][] = [[0, 0.5], [-5.5, -3.5], [5, -2.5], [-1.4, 0.5], [2.2, 1.2], [2, 2.2], [-8, 6], [9, 7.5]];
+  const pts: number[][] = [
+    [0, 0.5], [-5.5, -3.5], [5, -2.5], [-1.4, 0.5], [2.2, 1.2], [2, 2.2], [-8, 6], [9, 7.5],
+    [0, 4.8], [3, 5], [-3, 5], [-3, 8], [0, 8],
+  ];
   for (const p of pts) dr.mark(p[0], p[1]);
   dr.fireRing(10.5, 0.5, 3, false);
   dr.fireRing(-12.5, 3.5, 3);
   dr.dryingRack(-9.5, -1.5, 2.8, 0x9a5a38);
   dr.dryingRack(8.5, -6.5, 2.4, 0xc89a68);
-  dr.dryingRack(2.5, 4.5, 2.4);
+  dr.dryingRack(6.2, 4.2, 2.4);
   dr.pen(-16, 9, 6, 4.5);
   dr.pen(12, 11, 5.5, 4);
-  dr.supplyPile(-3.0, 4.0, 5);
-  dr.supplyPile(8.0, 3.2, 5);
+  dr.supplyPile(-5.0, 2.2, 5);
+  dr.supplyPile(8.0, 1.8, 5);
   dr.supplyPile(-8.5, -7.0, 5);
   dr.supplyPile(14.0, -3.0, 4);
-  dr.workSpot(-3.5, 8.5);
+  dr.workSpot(-5.2, 8.2);
   dr.workSpot(6.0, -9.5);
   dr.rocks(-4.0, -10.0, 5, 0x9a8a78);
   dr.rocks(14.5, 4.5, 4, 0x9a8a78);
   dr.rocks(-14.0, -6.0, 5, 0x9a8a78);
   dr.rocks(3.0, 12.5, 4, 0x9a8a78);
+  dr.shrubs(4.6, 8.8, 3, [0x6a7a3c, 0x56683a, 0x7a8a48]);
   dr.shrubs(-11.5, 0.5, 5, [0x6a7a3c, 0x56683a, 0x7a8a48]);
   dr.shrubs(12.5, -10.5, 5, [0x6a7a3c, 0x56683a, 0x7a8a48]);
   dr.shrubs(-6.0, 12.5, 4, [0x6a7a3c, 0x56683a, 0x7a8a48]);
@@ -238,7 +244,7 @@ export function buildEsauCampStage(): EsauCampStage {
   return {
     root,
     col,
-    spawn: { x: 0, z: 10.0 }, // 남쪽 들판에서 걸어 들어오는 위치
+    spawn: { x: 0, z: 4.8 }, // 솥·삼각대·모닥불이 화면 중앙 위 초점이 되는 남쪽 마당 위치
     bounds: { minX: -CAMP_HALF + 4, maxX: CAMP_HALF - 4, minZ: -CAMP_HALF + 4, maxZ: CAMP_HALF - 4 },
     potPos: new THREE.Vector3(PX, 0.85, PZ),
     jacobSpot: new THREE.Vector3(-1.4, 0, 0.5),

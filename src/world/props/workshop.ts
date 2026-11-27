@@ -8,7 +8,7 @@ import { sack } from './small';
 
 /** 대장간 앞마당: 야외 모루와 숯 자루 */
 export function anvilYard(b: VoxelBuilder, col: Collision, x: number, z: number) {
-  b.box(x, 0, z, 0.55, 0.5, 0.55, WHITE, { tex: 'bark' });
+  b.box(x, 0, z, 0.55, 0.5, 0.55, PAL.bark[3], { tex: 'bark' });
   b.box(x, 0.5, z, 0.85, 0.15, 0.34, PAL.stone[0], { tex: 'metal', ao: false });
   b.box(x, 0.65, z, 0.48, 0.09, 0.28, PAL.stone[1], { tex: 'metal', ao: false });
   b.box(x + 0.5, 0.57, z, 0.26, 0.07, 0.15, PAL.stone[0], { tex: 'metal', ao: false });
@@ -25,7 +25,7 @@ export function sawmill(b: VoxelBuilder, col: Collision, x: number, z: number) {
     for (const dz of [-0.28, 0.28]) b.box(x + dx, 0, z + dz, 0.12, 0.72, 0.12, PAL.wood[2], { tex: 'wood' });
     b.box(x + dx, 0.66, z, 0.18, 0.1, 0.8, PAL.wood[3], { tex: 'wood' });
   }
-  b.box(x, 0.76, z, 1.9, 0.34, 0.34, WHITE, { tex: 'bark' });
+  b.box(x, 0.76, z, 1.9, 0.34, 0.34, PAL.bark[3], { tex: 'bark' });
   b.box(x + 0.95, 0.76, z, 0.02, 0.34, 0.3, PAL.wood[4], { ao: false });
   // 톱 (반쯤 박힌 긴 톱날 + 손잡이)
   b.box(x - 0.2, 1.08, z + 0.18, 1.2, 0.09, 0.02, PAL.stone[3], { tex: 'metal', ao: false, jitter: 0 });
@@ -38,7 +38,7 @@ export function sawmill(b: VoxelBuilder, col: Collision, x: number, z: number) {
     b.box(x + r.range(-1.1, 0.9), 0, z + r.range(0.2, 0.9), 0.1, r.range(0.02, 0.07), 0.1,
       r.pick([PAL.straw[2], PAL.straw[3], PAL.wood[4]]), { ao: false, jitter: 0.08 });
   // 뒤쪽: 켤 통나무 더미와 높은 나무틀 (위에서 내려다봐도 작업대임을 알아보게, 캐릭터에 가려지지 않는 높이)
-  for (const [dy, dz] of [[0, -0.55], [0, -0.95], [0.3, -0.75]] as const) b.box(x - 0.2, dy, z + dz, 2.2, 0.32, 0.32, WHITE, { tex: 'bark' });
+  for (const [dy, dz] of [[0, -0.55], [0, -0.95], [0.3, -0.75]] as const) b.box(x - 0.2, dy, z + dz, 2.2, 0.32, 0.32, PAL.bark[3], { tex: 'bark' });
   for (const dx of [-1.25, 1.05]) b.box(x + dx, 0, z - 0.75, 0.16, 1.7, 0.16, PAL.wood[2], { tex: 'wood' });
   b.box(x - 0.1, 1.7, z - 0.75, 2.6, 0.16, 0.2, PAL.wood[3], { tex: 'wood' });
   // 틀에 걸어 둔 큰 톱
