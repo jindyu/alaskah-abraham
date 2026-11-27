@@ -11,11 +11,35 @@ import { buildPerimeterRidges, buildMudbrickBuilding } from './scenery36';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { ditherPick } from '../textures';
 import { Dressing, distToPolyline } from './dressing';
+import { moundVox, cairnSlotMark, pt, type Pt } from '../props/book1Props';
+import { buildTamarisk } from '../props/biblicalProps';
 
 export interface HaranStage {
   root: THREE.Group;
   col: Collision;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  spawn: { x: number; z: number };
+  anchors: HaranAnchors;
+}
+
+/** 하란 앵커 (9장: 물 긷기·말뚝 박기·돌무지 장례) */
+export interface HaranAnchors {
+  /** 북쪽 성문 앞 마을 입구 */
+  entrance: Pt;
+  terahTent: Pt;
+  /** 데라의 장막 앞 (beat haran_terah 와 같은 자리) */
+  terahFront: Pt;
+  well: Pt;
+  wellFront: Pt;
+  /** 장막 말뚝 박는 자리 3곳 */
+  tentStakes: [Pt, Pt, Pt];
+  /** 언덕 무덤 터 중심 / 무덤 */
+  burialHill: Pt;
+  grave: Pt;
+  /** 돌무지(돌 7개) 놓는 자리 */
+  cairnSlots: Pt[];
+  /** 옮길 돌 더미 */
+  stonePile: Pt;
 }
 
 const HARAN_HALF = 18;
@@ -26,7 +50,9 @@ const HARAN_PATHS: number[][] = [
   [0, 0, -5, 3, -9, 6.5],
   [0, 0, 2, 5, 4.8, 8.5, 8, 8],
   [0, 0, 5, 1.5, 11.5, 3.5],
-  [-2, 9.5, -3, 13],
+  [-3.2, 7.8, -3, 13],
+  [0, 0, -3, 5, -3.2, 6.4],
+  [5.5, -3.2, 8.5, -1.8, 11.4, -0.4],
   [4.8, 8.5, 6, 12.5],
 ];
 
@@ -232,6 +258,46 @@ export function buildHaranStage(): HaranStage {
   buildMudbrickBuilding(vb, col, 8.5, -17.5, 5.0, 5.2, 4.6, { brickColor: 0xb48c5c, roofColor: 0x8e5e38, seed: 1332 });
   buildMudbrickBuilding(vb, col, -1.5, -19.5, 4.6, 6.0, 4.2, { brickColor: 0xcaa474, roofColor: 0xa07048, seed: 1333 });
 
+  // 데라의 장막 (signature 1): 큰 장막 앞에 차양 기둥·깔개·물항아리, 앞마당이 beat 지점(-3,5)으로 이어진다
+  vb.box(-5.3, 0, 6.2, 0.1, 2.0, 0.1, PAL.wood[0], { tex: 'wood' });
+  vb.box(-1.1, 0, 6.2, 0.1, 2.0, 0.1, PAL.wood[0], { tex: 'wood' });
+  vb.box(-3.2, 1.95, 6.2, 4.3, 0.08, 0.08, PAL.wood[2], { tex: 'wood' });
+  vb.box(-3.2, 1.6, 6.3, 4.1, 0.4, 0.06, 0xb89a6a, { tex: 'wool' });
+  vb.box(-3.2, 0.01, 5.5, 2.4, 0.04, 1.2, 0x8a2a1c, { tex: 'wool' });
+  vb.box(-3.2, 0.05, 5.5, 1.8, 0.02, 0.7, 0xe0c070, { tex: 'wool' });
+  P.pot(vb, -5.6, 5.4, 1.2, PAL.clay[2]);
+  // 장막 말뚝 박는 자리 표식 (말뚝 + 망치돌)
+  for (const [sx, sz] of [[-5.9, 6.9], [-0.5, 6.9], [-3.2, 9.8]] as const) {
+    vb.box(sx, 0, sz, 0.08, 0.35, 0.08, PAL.wood[1], { tex: 'wood' });
+    vb.box(sx + 0.25, 0, sz + 0.1, 0.22, 0.14, 0.18, PAL.stone[2], { tex: 'stone' });
+  }
+
+  // 우물 가는 길의 징검돌과 두레박 (우물까지 시선을 이끎)
+  for (let k = 0; k < 6; k++) vb.box(-4.5 - k * 0.95, 0, -2.2 - k * 0.38, 0.5, 0.06, 0.4, tintColor(PAL.stone[1], 0.9 + (k % 3) * 0.08), { tex: 'stone' });
+  vb.box(-8.0, 0, -4.9, 0.4, 0.35, 0.4, PAL.wood[1], { tex: 'wood' });
+
+  // 언덕 무덤 터 (signature 2): 낮은 구릉 + 데라의 무덤 + 돌무지 자리 7곳 + 옮길 돌 더미 + 홀로 선 위성류
+  const HX = 12.0, HZ = 0.5, GX = 13.0, GZ = -0.2;
+  moundVox(vb, HX, HZ, 4.2, 3.3, 0.45, [0xb89a6a, 0xa88a5c, 0xc4a674], 0.5, 'dune');
+  vb.box(GX, 0.3, GZ, 1.9, 0.18, 0.9, 0x8a7a68, { tex: 'stone', jitter: 0.05 });
+  vb.box(GX, 0.48, GZ, 1.5, 0.14, 0.7, 0x9a8a76, { tex: 'stone', jitter: 0.05 });
+  vb.box(GX + 1.25, 0.3, GZ, 0.2, 0.9, 0.5, 0xb8a888, { tex: 'stone' }); // 머리돌
+  const cairnSlots: Pt[] = [];
+  for (let k = 0; k < 7; k++) {
+    const th = Math.PI + (k * Math.PI) / 6;
+    const sx = GX + Math.cos(th) * 2.0, sz = GZ + 0.2 + Math.sin(th) * 1.8;
+    cairnSlots.push(pt(sx, sz));
+    cairnSlotMark(vb, sx, sz);
+  }
+  const STONES = pt(8.6, 1.6);
+  for (let k = 0; k < 9; k++) {
+    vb.box(STONES.x + (k % 3) * 0.45 - 0.45, Math.floor(k / 6) * 0.22, STONES.z + Math.floor((k % 6) / 3) * 0.4, 0.4, 0.22, 0.34, tintColor(PAL.stone[1 + (k % 2)], 0.9 + (k % 4) * 0.05), { tex: 'stone', jitter: 0.05 });
+  }
+  col.addBox(STONES.x, STONES.z, 1.5, 1.0);
+  const tam = buildTamarisk();
+  tam.position.set(GX + 1.9, 0, GZ - 1.9);
+  root.add(tam);
+
   // 마당 가장자리 우물 (낙타·양이 물 마시는 곳)
   const well = buildWell();
   well.position.set(-10.0, 0, -4.5);
@@ -254,7 +320,7 @@ export function buildHaranStage(): HaranStage {
   const extra = [
     { x: -10.5, z: -9.0, c: 0x6a3a2c, r: 0.4 },
     { x: 11.5, z: 7.5, c: 0x3a3028, r: -0.5 },
-    { x: -2.0, z: 9.5, c: 0xb89a6a, r: 0.1 },
+    { x: -3.2, z: 7.8, c: 0xb89a6a, r: 0.0 },
     { x: 10.5, z: -12.0, c: 0x7a5a3a, r: 2.9 },
   ];
   for (const e of extra) {
@@ -267,7 +333,7 @@ export function buildHaranStage(): HaranStage {
   P.cart(vb, col, 4.8, 8.0, 0.6);
   P.sack(vb, -7.2, 7.4, 0.4); P.sack(vb, -6.6, 7.9, 1.0); P.sack(vb, 3.0, -1.4, 0.2);
   P.crate(vb, 7.8, 0, 7.2, 0.3, 0.6); P.crate(vb, 8.5, 0, 7.8, 0.1, 0.5); P.crate(vb, 8.1, 0.6, 7.5, 0.5, 0.4);
-  P.woodpile(vb, col, -3.8, 8.6, 0.5);
+  P.woodpile(vb, col, -7.0, 10.0, 0.5);
   P.laundry(vb, col, 1.0, 11.6, 0);
   P.hay(vb, col, 8.8, 4.5, 0.6);
   P.basket(vb, -5.4, 0, -1.0, 0xc8a050);
@@ -280,7 +346,7 @@ export function buildHaranStage(): HaranStage {
 
   // 세트 드레싱: 활동 구역(화덕·건조대·보급품·우리)을 군락으로, 남는 6x6 칸은 바위·관목·작업 자리로
   const dr = new Dressing(vb, col, 1400);
-  const pts: number[][] = [[0, 0], [6.5, -5], [-10, -4.5], [-4.5, -3.5], [4, 2.5], [-10.5, -9], [11.5, 7.5], [-2, 9.5], [10.5, -12], [-11.5, 7], [4.8, 8], [-7, 7.5], [8, 7.5], [1, 11.6], [8.8, 4.5], [6.5, 4.5], [-4.5, -8.6], [3.2, -9.6], [-9, -12], [9, -9]];
+  const pts: number[][] = [[0, 0], [6.5, -5], [-10, -4.5], [-4.5, -3.5], [4, 2.5], [-10.5, -9], [11.5, 7.5], [-3.2, 7.8], [10.5, -12], [-11.5, 7], [4.8, 8], [-7, 7.5], [8, 7.5], [1, 11.6], [8.8, 4.5], [6.5, 4.5], [-4.5, -8.6], [3.2, -9.6], [-9, -12], [9, -9]];
   for (const p of pts) dr.mark(p[0], p[1]);
   dr.fireRing(-7.5, 0.8, 3);
   dr.fireRing(9.5, 11.5, 3);
@@ -288,7 +354,6 @@ export function buildHaranStage(): HaranStage {
   dr.dryingRack(12.0, -5.0, 2.2, 0xe0d0b0);
   dr.dryingRack(-6.5, -6.5, 2.0, 0xc89a68);
   dr.pen(5.0, 12.2, 5.4, 3.3);
-  dr.supplyPile(13.0, 1.0, 6);
   dr.supplyPile(-5.0, 13.0, 5);
   dr.supplyPile(-8.5, -1.8, 4);
   dr.workSpot(5.5, 4.5);
@@ -296,7 +361,6 @@ export function buildHaranStage(): HaranStage {
   dr.rocks(-13.5, -1.5, 4, 0xa89070);
   dr.rocks(14, -8, 4, 0xa89070);
   dr.rocks(2, -4.5, 3, 0xa89070);
-  dr.shrubs(11.5, -1.5, 4, [0x7a8a48, 0x6a7a3c, 0x8a8a50]);
   dr.shrubs(-13, 11.5, 4, [0x7a8a48, 0x6a7a3c, 0x8a8a50]);
   dr.shrubs(-2, -10, 3, [0x7a8a48, 0x6a7a3c]);
   dr.fillGaps(-15, 15, -11, 15, [0x7a8a48, 0x6a7a3c, 0x8a8a50, 0x9a8a52], 0xa89070, (x, z) => Math.hypot((x - 6.5) / 1.3, z + 5) < 6.5);
@@ -314,5 +378,17 @@ export function buildHaranStage(): HaranStage {
   const flock = [[-12.4, 6.8], [-11.2, 7.4], [-13.0, 8.4], [-11.6, 5.6]];
   for (let i = 0; i < flock.length; i++) root.add(new Sheep(flock[i][0], flock[i][1]).root);
 
-  return { root, col, bounds: col.bounds };
+  const anchors: HaranAnchors = {
+    entrance: pt(0, -10.2),
+    terahTent: pt(-3.2, 7.8),
+    terahFront: pt(-3, 5),
+    well: pt(-10, -4.5),
+    wellFront: pt(-7.6, -3.8),
+    tentStakes: [pt(-5.9, 6.9), pt(-0.5, 6.9), pt(-3.2, 9.8)],
+    burialHill: pt(HX, HZ),
+    grave: pt(GX, GZ),
+    cairnSlots,
+    stonePile: pt(STONES.x, STONES.z),
+  };
+  return { root, col, bounds: col.bounds, spawn: { x: 0, z: 3 }, anchors };
 }

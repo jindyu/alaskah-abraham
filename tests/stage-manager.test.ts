@@ -5,7 +5,7 @@ import { TravelMap, ANCIENT_WAYPOINTS } from '../src/world/travelMap';
 import { Sheep, Camel, Donkey, RamInThicket, KiteBird } from '../src/entities/animals';
 
 describe('Stage 3: StageManager, 지역 팔레트, 성경 소품 및 동물 (Stage & Environment)', () => {
-  it('StageManager 가 14개 주요 성경 무대(esau_camp 포함)를 메모리 누수 없이 빌드하고 전환한다', () => {
+  it('StageManager 가 16개 주요 성경 무대(abraham_tent·esau_field 포함)를 메모리 누수 없이 빌드하고 전환한다', () => {
     const scene = new THREE.Scene();
     const sm = new StageManager(scene);
 
@@ -24,6 +24,8 @@ describe('Stage 3: StageManager, 지역 팔레트, 성경 소품 및 동물 (Sta
       'hebron_machpelah',
       'nahor_well',
       'esau_camp',
+      'abraham_tent',
+      'esau_field',
     ];
 
     for (const id of stages) {
@@ -36,10 +38,10 @@ describe('Stage 3: StageManager, 지역 팔레트, 성경 소품 및 동물 (Sta
     }
 
     // 마지막 무대도 scene에 정상 유지
-    expect(sm.stage?.id).toBe('esau_camp');
-  }, 30000); // 14개 무대를 모두 짓는 테스트 — 원경 지형이 늘어 기본 5초를 부하 시 넘긴다
+    expect(sm.stage?.id).toBe('esau_field');
+  }, 30000); // 16개 무대를 모두 짓는 테스트 — 원경 지형이 늘어 기본 5초를 부하 시 넘긴다
 
-  it('모든 StageId(14개 무대, esau_camp 포함)가 빌드되고 지오메트리·머티리얼·텍스처 dispose 가 정상 호출된다', () => {
+  it('모든 StageId(16개 무대, abraham_tent·esau_field 포함)가 빌드되고 지오메트리·머티리얼·텍스처 dispose 가 정상 호출된다', () => {
     const scene = new THREE.Scene();
     const sm = new StageManager(scene);
 
@@ -58,6 +60,8 @@ describe('Stage 3: StageManager, 지역 팔레트, 성경 소품 및 동물 (Sta
       'hebron_machpelah',
       'nahor_well',
       'esau_camp',
+      'abraham_tent',
+      'esau_field',
     ];
 
     const geomSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');

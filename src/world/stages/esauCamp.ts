@@ -8,6 +8,7 @@ import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { Dressing, distToPolyline } from './dressing';
 import * as P from '../props';
+import { Emitter, hillSilhouette, pt, type Pt } from '../props/book1Props';
 
 export interface EsauCampStage {
   root: THREE.Group;
@@ -18,7 +19,22 @@ export interface EsauCampStage {
   jacobSpot: THREE.Vector3;
   esauSpot: THREE.Vector3;
   stewMesh: THREE.Group;
+  /** 팥죽 솥 붉은 김 */
+  steam: Emitter;
+  anchors: EsauCampAnchors;
   updateAnimations(dt: number, time: number): void;
+}
+
+/** 에서 진영 앵커 (야곱의 장막·솥·언덕 위 불 꺼진 아브라함 장막 원경) */
+export interface EsauCampAnchors {
+  pot: Pt;
+  jacobTent: Pt;
+  jacobSeat: Pt;
+  esauSeat: Pt;
+  /** 언덕 위 불 꺼진 아브라함의 장막(원경) */
+  distantTent: Pt;
+  /** 언덕 꼭대기 높이 */
+  distantTentY: number;
 }
 
 const CAMP_HALF = 24; // 48x48m
@@ -105,8 +121,8 @@ export function buildEsauCampStage(): EsauCampStage {
   col.bounds = { minX: -CAMP_HALF + 4, maxX: CAMP_HALF - 4, minZ: -CAMP_HALF + 4, maxZ: CAMP_HALF - 4 };
 
   // 원경: 헤브론 구릉 (지평선 평면 + 계단식 능선 + 지면에서 이어지는 가장자리)
-  root.add(buildHorizonPlane(0xc8b68a, 360, -0.05, 1.2));
-  buildFarField(root, CAMP_HALF, { seed: 17, pal: [0x6a7440, 0x84804c, 0xa08c5c, 0xb89c68], tex: 'soil', accents: [0x8a7a58, 0x56683a, 0x6a7a3c], depth: 44, haze: 0xc8b68a, ground: 0xb88856, rim: { min: 2.0, max: 3.8, south: 0.75 }, maxH: 3.5 });
+  root.add(buildHorizonPlane(0xd8a878, 360, -0.05, 1.2));
+  buildFarField(root, CAMP_HALF, { seed: 17, pal: [0x7a5a44, 0x946a48, 0xb08050, 0xc89a62], tex: 'soil', accents: [0x8a6a50, 0x6a5a38, 0x7a6a3c], depth: 44, haze: 0xd8a878, ground: 0xb88856, rim: { min: 2.0, max: 3.8, south: 0.75 }, maxH: 3.5 });
   // 지면 추가
   root.add(buildCampGround());
 
@@ -177,6 +193,26 @@ export function buildEsauCampStage(): EsauCampStage {
 
   col.addBox(PX, PZ, 1.4, 1.4);
 
+  // 솥의 붉은 김 (signature)
+  const steam = new Emitter(20, PX, 0.95, PZ, 0.45, 0.8, 2.6, 0xd04a30, 3, 0.55, false);
+  root.add(steam.points);
+  // 야곱의 천막 앞 맷돌 자리·돗자리 (에서가 앉는 쪽)
+  b.box(1.1, 0.01, 0.6, 1.4, 0.04, 1.0, 0x8a2a1c, { tex: 'wool', ao: false });
+  b.box(1.1, 0.05, 0.6, 1.0, 0.02, 0.6, 0xd8b058, { tex: 'wool', ao: false });
+  b.box(-2.6, 0, 0.0, 0.5, 0.35, 0.5, 0x7a4a2a, { tex: 'wood' }); // 야곱 쪽 걸상
+  b.box(-0.3, 0, 2.1, 0.32, 0.22, 0.32, 0x9a7248, { tex: 'soil' }); // 팥 그릇
+  b.box(0.2, 0, 2.2, 0.32, 0.22, 0.32, 0x9a7248, { tex: 'soil' });
+
+  // 언덕 위 불 꺼진 아브라함의 장막 (원경 실루엣, 광원 없음)
+  const HILL = pt(12.0, -21.0);
+  const hillTop = hillSilhouette(b, HILL.x, HILL.z, 8.5, 5.2, 4.0, 0x6a4a38, 1);
+  col.addCircle(HILL.x, HILL.z, 3.2);
+  const distantTent = buildNomadTent(0x1c1612);
+  distantTent.position.set(HILL.x, hillTop, HILL.z);
+  distantTent.scale.setScalar(1.15);
+  root.add(distantTent);
+  b.box(HILL.x + 2.6, hillTop - 0.1, HILL.z + 0.8, 0.5, 0.08, 0.5, 0x1a1410);
+
   // 모닥불 광원
   const fireLight = new THREE.PointLight(0xff6622, 2.2, 8.0);
   fireLight.position.set(PX, 0.8, PZ);
@@ -234,7 +270,7 @@ export function buildEsauCampStage(): EsauCampStage {
   dr.shrubs(12.5, -10.5, 5, [0x6a7a3c, 0x56683a, 0x7a8a48]);
   dr.shrubs(-6.0, 12.5, 4, [0x6a7a3c, 0x56683a, 0x7a8a48]);
   dr.shrubs(16.0, 5.0, 4, [0x6a7a3c, 0x56683a]);
-  dr.fillGaps(-18, 18, -18, 18, [0x6a7a3c, 0x56683a, 0x7a8a48, 0x8a8a50], 0x9a8a78);
+  dr.fillGaps(-20, 20, -14, 20, [0x6a7a3c, 0x56683a, 0x7a8a48, 0x8a8a50], 0x9a8a78);
   P.bush(b, col, -14.5, 14.5, 1.0, PAL.shrub);
   P.bush(b, col, 15.5, 14.0, 1.0, PAL.shrub);
 
@@ -250,7 +286,13 @@ export function buildEsauCampStage(): EsauCampStage {
     jacobSpot: new THREE.Vector3(-1.4, 0, 0.5),
     esauSpot: new THREE.Vector3(1.0, 0, 0.5),
     stewMesh,
-    updateAnimations(_dt: number, time: number) {
+    steam,
+    anchors: {
+      pot: pt(PX, PZ), jacobTent: pt(-5.5, -3.5), jacobSeat: pt(-1.4, 0.5), esauSeat: pt(1.0, 0.5),
+      distantTent: pt(HILL.x, HILL.z), distantTentY: hillTop,
+    },
+    updateAnimations(dt: number, time: number) {
+      steam.update(dt, time);
       // 팥죽 표면 보글보글 애니메이션
       stewMesh.position.y = Math.sin(time * 6.0) * 0.02;
       fireLight.intensity = 2.0 + Math.sin(time * 9.0) * 0.4 + Math.cos(time * 14.0) * 0.2;

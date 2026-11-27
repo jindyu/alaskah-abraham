@@ -27,7 +27,9 @@ import { buildMoriahStage, type MoriahStage } from './stages/moriah';
 import { buildHebronMachpelahStage, type HebronMachpelahStage } from './stages/hebronMachpelah';
 import { buildNahorWellStage, type NahorWellStage } from './stages/nahorWell';
 import { buildHorizonPlane } from './stages/common';
-import { buildHaranStage } from './stages/haran';
+import { buildHaranStage, type HaranStage } from './stages/haran';
+import { buildAbrahamTentStage, type AbrahamTentStage } from './stages/abrahamTent';
+import { buildEsauFieldStage, type EsauFieldStage } from './stages/esauField';
 import { Collision } from './collision';
 import { StaticMerger } from './staticMerge';
 import * as P from './props';
@@ -47,7 +49,9 @@ export type StageId =
   | 'moriah'
   | 'hebron_machpelah'
   | 'nahor_well'
-  | 'esau_camp';
+  | 'esau_camp'
+  | 'abraham_tent'
+  | 'esau_field';
 
 export interface StageInfo {
   id: StageId;
@@ -63,6 +67,9 @@ export interface StageInfo {
   furnaceDetails?: FurnaceStage;
   palaceDetails?: UrPalaceStage;
   esauCampDetails?: EsauCampStage;
+  haranDetails?: HaranStage;
+  tentDetails?: AbrahamTentStage;
+  esauFieldDetails?: EsauFieldStage;
   shechemDetails?: ShechemBethelStage;
   egyptDetails?: EgyptStage;
   siddimDetails?: SiddimHobahStage;
@@ -79,6 +86,8 @@ export class StageManager {
   /** 정적 메시 병합기 (staticMerge.ts) — 무대가 안정되면 같은 재질 메시를 합쳐 드로우콜을 줄인다. 끄려면 mergeStatic=false */
   mergeStatic = true;
   private merger: StaticMerger | null = null;
+  /** 밤하늘 별 (하늘이 어두울 때만 보임) */
+  private nightPoints: THREE.Points[] = [];
   readonly scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
@@ -100,6 +109,8 @@ export class StageManager {
     this.currentStage = stage;
     this.scene.add(stage.root);
     this.merger = this.mergeStatic ? new StaticMerger(stage.root) : null;
+    this.nightPoints.length = 0;
+    stage.root.traverse((o) => { if (o instanceof THREE.Points && o.userData.night) this.nightPoints.push(o); });
     return stage;
   }
 
@@ -109,8 +120,12 @@ export class StageManager {
     this.merger?.dispose();
     this.merger = null;
     const disposedMats = new Set<THREE.Material>();
+    this.nightPoints.length = 0;
     this.currentStage.root.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
+      if (obj instanceof THREE.Points) {
+        obj.geometry?.dispose();
+        (obj.material as THREE.Material).dispose();
+      } else if (obj instanceof THREE.Mesh) {
         obj.geometry?.dispose();
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
@@ -143,6 +158,19 @@ export class StageManager {
 
   update(dt: number, time: number): void {
     this.merger?.update();
+    if (this.nightPoints.length > 0) {
+      // 하늘 밝기가 낮을 때만 별을 켠다 (낮 하늘 위 점이 보이지 않게). 할당 없음
+      const bg = this.scene.background;
+      const lum = bg instanceof THREE.Color ? bg.r * 0.3 + bg.g * 0.59 + bg.b * 0.11 : 1;
+      const o = Math.min(1, Math.max(0, (0.34 - lum) / 0.18)) * 0.95;
+      for (let i = 0; i < this.nightPoints.length; i++) {
+        const pt = this.nightPoints[i];
+        pt.visible = o > 0.01;
+        (pt.material as THREE.PointsMaterial).opacity = o;
+      }
+    }
+    if (this.currentStage?.tentDetails) this.currentStage.tentDetails.update(dt, time);
+    if (this.currentStage?.esauFieldDetails) this.currentStage.esauFieldDetails.update(dt, time);
     if (this.currentStage?.palaceDetails) {
       this.currentStage.palaceDetails.updateAnimations(dt, time);
     }
@@ -194,6 +222,8 @@ export class StageManager {
       case 'hebron_machpelah': return this.buildHebronMachpelah();
       case 'nahor_well': return this.buildNahorWell();
       case 'esau_camp': return this.buildEsauCamp();
+      case 'abraham_tent': return this.buildAbrahamTent();
+      case 'esau_field': return this.buildEsauField();
       default: return this.buildUrWorkshop();
     }
   }
@@ -268,16 +298,18 @@ export class StageManager {
 
   // ── 4. 하란 정착 캠프 ──
   private buildHaran(): StageInfo {
-    const { root, col } = buildHaranStage();
+    const h = buildHaranStage();
+    const { root, col } = h;
 
     return {
       id: 'haran',
       name: '하란 오아시스 캠프',
       region: 'MESOPOTAMIA',
-      spawn: { x: 0, z: 3 },
+      spawn: h.spawn,
       bounds: col.bounds,
       root,
       col,
+      haranDetails: h,
       bgm: 'bgm_lament',
       ambience: 'amb_field_night',
     };
@@ -433,6 +465,40 @@ export class StageManager {
       bgm: 'bgm_nomad_journey',
       ambience: 'amb_well',
       nahorWellDetails: details,
+    };
+  }
+
+  // ── 14. 브엘세바 아브라함의 장막 (밤, 1권 액자 '현재'층) ──
+  private buildAbrahamTent(): StageInfo {
+    const t = buildAbrahamTentStage();
+    return {
+      id: 'abraham_tent',
+      name: '브엘세바 아브라함의 장막',
+      region: 'SODOM_NEGEV',
+      spawn: t.spawn,
+      bounds: t.bounds,
+      root: t.root,
+      col: t.col,
+      tentDetails: t,
+      bgm: 'bgm_ancient_memory',
+      ambience: 'amb_field_night',
+    };
+  }
+
+  // ── 15. 에서의 들판 (해 질 녘 → 밤) ──
+  private buildEsauField(): StageInfo {
+    const f = buildEsauFieldStage();
+    return {
+      id: 'esau_field',
+      name: '에서의 사냥터 들판',
+      region: 'CANAAN',
+      spawn: f.spawn,
+      bounds: f.bounds,
+      root: f.root,
+      col: f.col,
+      esauFieldDetails: f,
+      bgm: 'bgm_tension',
+      ambience: 'amb_field_night',
     };
   }
 }

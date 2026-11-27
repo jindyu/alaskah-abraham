@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ridgeMound } from './scenery36';
-import { buildFarField, scatterGroundCover, groundVariation } from './common';
+import { buildFarField, scatterGroundCover, groundVariation, tintColor } from './common';
 import { Collision } from '../collision';
 import { PAL, PAL_REGION } from '../palette';
 import { VoxelBuilder } from '../voxel';
@@ -12,6 +12,7 @@ import { Actor } from '../../entities/actor';
 import { Pigeon, KidGoat, Camel } from '../../entities/animals';
 import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
+import { buildStars, pathOf, pt, type Path, type Pt } from '../props/book1Props';
 
 export interface UrAnimal {
   root: THREE.Group;
@@ -33,6 +34,22 @@ export interface UrStage {
   rooftopSpot: { x: number; y: number; z: number };
   actors: Actor[];
   animals: UrAnimal[];
+  anchors: UrAnchors;
+}
+
+/** 우르 밤거리 (8장 탈출): 동문까지의 길, 두 순찰 경로(왕복 폴리라인), 그늘 숨는 자리 */
+export interface UrAnchors {
+  /** 탈출 시작점 (공방 앞) */
+  streetStart: Pt;
+  /** 동문 (성벽 틈) 통과 지점 */
+  eastGate: Pt;
+  /** 시작 → 동문으로 이어지는 골목길 중심선 */
+  streetRoute: Path;
+  /** 순찰 경로 A(큰길 왕복)·B(남쪽 골목 순환) — 병사가 이 점들을 오감 */
+  patrolA: Path;
+  patrolB: Path;
+  /** 그림자 숨는 자리 (r 안쪽은 시야에서 가려짐) */
+  hideSpots: { x: number; z: number; r: number }[];
 }
 
 const UR_HALF = 40; // 80x80 메인 시가지 고해상도 지면 (TD=16 기준 1280x1280 노아 정통 고해상도 픽셀 지면!)
@@ -153,6 +170,14 @@ function buildUrGround(): THREE.Mesh {
   return mesh;
 }
 
+/** 밤하늘 별 (카메라를 눕힌 장면용, 낮에는 StageManager 가 숨김) */
+function buildSky(root: THREE.Group): void { root.add(buildStars(180, 110, 21)); }
+
+function buildGateTrim(b: VoxelBuilder): void {
+  // 문턱 포석 (문 안쪽 길이 성벽 너머로 이어지게)
+  for (let k = 0; k < 8; k++) b.box(28.5 + k * 0.95, 0, 3.0, 0.9, 0.04, 2.6 - (k % 2) * 0.3, k % 2 ? 0xb08a5c : 0xa07c52, { tex: 'stone', ao: false });
+}
+
 export function buildUrStage(): UrStage {
   const root = new THREE.Group();
   const col = new Collision();
@@ -186,9 +211,17 @@ export function buildUrStage(): UrStage {
   buildFarField(root, 24, { seed: 11, pal: [reg.ground, 0xb89258, 0xc8a66a, 0xa88450], tex: 'dune', accents: [0x8a7650], depth: 40, haze: 0xd0b890 });
 
   // 동쪽 고대 도시 성벽 라인 (x: 28 ~ 38)
+  // 동문: z -0.5 ~ 6.5 (중심 3.0) 는 성벽을 비워 문을 낸다 (문 앞뒤 기둥과 횃불, 가로보 없음 — 카메라 시야 유지)
   for (let z = -24; z <= 24; z += 3.6) {
+    if (z > 0.5 && z < 6) continue;
     b.box(32, 0, z, 5.0, 5.0, 3.8, reg.brick, { tex: 'brick', jitter: 0.03 });
   }
+  for (const gz of [-0.9, 7.0]) {
+    b.box(32, 0, gz, 5.0, 6.2, 1.4, tintColor(reg.brick, 1.1), { tex: 'brick' });
+    b.box(30.0, 6.2, gz, 1.2, 0.3, 1.8, 0xd8b050, { tex: 'metal' });
+    P.torchPost(b, col, 29.0, gz + (gz < 1 ? 1.4 : -1.4));
+  }
+  buildGateTrim(b);
 
   // ─────────────────────────────────────────────────────────────
   // 3. 데라의 우상 공방 본채 (북쪽 중앙: x: 0, z: -7)
@@ -422,11 +455,30 @@ export function buildUrStage(): UrStage {
   col.addCircle(9.8, -4.8, 0.45);
 
   scatterGroundCover(b, col, { seed: 777, half: 40, count: 520, flowers: [0xe8d070, 0xd8d0c0], tufts: [0x7a8a48, 0x8a9250, 0x6a7a3c], pebbles: [0xb09068, 0xc8a878, 0x8a6a48] });
+  // ── 밤거리 은신처 (동문으로 가는 길 옆의 그늘): 수레·장작 더미·가림막·항아리 군 ──
+  P.cart(b, col, 8.5, 6.2, 0.2);
+  P.woodpile(b, col, 16.5, -2.4, 0);
+  b.box(18.6, 0, 7.4, 0.15, 2.2, 0.15, PAL.wood[1], { tex: 'wood' });
+  b.box(21.2, 0, 7.4, 0.15, 2.2, 0.15, PAL.wood[1], { tex: 'wood' });
+  b.box(19.9, 2.0, 7.4, 2.9, 0.1, 1.3, 0x5a3a2c, { tex: 'wool' }); // 가림막
+  col.addCircle(18.6, 7.4, 0.2); col.addCircle(21.2, 7.4, 0.2);
+  P.pot(b, 26.2, 6.6, 1.2, PAL.clay[2]); P.pot(b, 26.9, 7.0, 1.0, PAL.clay[1]); P.pot(b, 26.4, 7.5, 0.9, PAL.clay[2]);
+  P.sack(b, 27.4, 6.9, 0.4);
+  buildSky(root);
+
   root.add(b.build());
 
   return {
     root,
     col,
+    anchors: {
+      streetStart: pt(0, -2.2),
+      eastGate: pt(31.5, 3.0),
+      streetRoute: pathOf(0, -2.2, 4, 1.5, 12, 3.4, 20, 4, 23.5, 4, 27, 3.6, 31.5, 3.0),
+      patrolA: pathOf(6, 2.4, 14, 3.6, 21, 4.2, 26, 3.8),
+      patrolB: pathOf(11, 0.3, 17, 0.3, 20.5, 1.6, 20.5, 6.4, 14, 6.4),
+      hideSpots: [{ x: 8.5, z: 5.0, r: 1.2 }, { x: 16.5, z: -0.9, r: 1.2 }, { x: 19.9, z: 6.4, r: 1.3 }, { x: 26.4, z: 5.8, r: 1.3 }],
+    },
     spawn: { x: WX, z: 3.2 },
     bounds: col.bounds,
     idols,

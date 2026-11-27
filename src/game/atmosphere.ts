@@ -19,6 +19,8 @@ export const MINIMAP_LABELS: Record<StageId, string> = {
   hebron_machpelah: '막벨라',
   nahor_well: '나홀',
   esau_camp: '에서 진영',
+  abraham_tent: '아브라함의 장막',
+  esau_field: '들판',
 };
 
 export type Region = 'MESOPOTAMIA' | 'CANAAN' | 'EGYPT' | 'SODOM_NEGEV';
@@ -90,6 +92,23 @@ export function createAtmosphere(deps: AtmosphereDeps): (region: Region, stageId
           hemi.intensity = 1.3;
         }
         break;
+    }
+
+    // 1권 새 무대: 장막은 깊은 밤(화로 키라이트), 들판은 해 질 녘 보랏빛
+    if (stageId === 'abraham_tent') {
+      scene.background = new THREE.Color(0x0e1230);
+      sun.color.setHex(0x6a78b8);
+      sun.intensity = 0.5;
+      hemi.color.setHex(0x6a78b8);
+      hemi.groundColor.setHex(0x2a2238);
+      hemi.intensity = 1.0;
+    } else if (stageId === 'esau_field') {
+      scene.background = new THREE.Color(0x5a4678);
+      sun.color.setHex(0xff9a60);
+      sun.intensity = 1.2;
+      hemi.color.setHex(0x9a88c0);
+      hemi.groundColor.setHex(0x4a3a40);
+      hemi.intensity = 1.1;
     }
 
     // 책·무대별 시간대 보정: 같은 무대도 책마다 하늘·조명·그림자 방향이 달라진다

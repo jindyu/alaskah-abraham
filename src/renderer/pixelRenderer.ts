@@ -133,10 +133,30 @@ const FULLSCREEN_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position =
 /** 화면 색조 프리셋 */
 export type TintPreset = 'none' | 'night' | 'fire' | 'sulfur' | 'dusk' | 'water';
 
+/** 시간층 색 보정 프리셋 (1권 액자 구조): 현재 · 전설 · 기억. 'none' 이면 낮밤/날씨 보정만 */
+export type GradePreset = 'none' | 'present' | 'legend' | 'memory';
+
+interface PresetDef { tint: [number, number, number]; lift: [number, number, number]; sat: number; contrast: number; vignette: number; tintMix: number }
+const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
+  // 자연색 + 화로 주황 키라이트, 비네트 0.35
+  present: { tint: [1.0, 0.92, 0.8], lift: [0.015, 0.006, 0], sat: 1.0, contrast: 1.03, vignette: 0.35, tintMix: 0.55 },
+  // 세피아: 색조 1.0/0.85/0.65, 채도 0.45
+  legend: { tint: [1.0, 0.85, 0.65], lift: [0.02, 0.01, 0], sat: 0.45, contrast: 1.04, vignette: 0.4, tintMix: 1.0 },
+  // 따뜻한 회상: 채도 0.85, 따뜻한 리프트, 가장자리가 부드럽게 바램
+  memory: { tint: [1.0, 0.94, 0.84], lift: [0.05, 0.028, 0.006], sat: 0.85, contrast: 1.0, vignette: 0.55, tintMix: 0.6 },
+};
+
 export class PixelRenderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.OrthographicCamera;
+  /** 프리셋을 덧입힌 뒤 셰이더에 올라가는 색 (grade 는 낮밤 시스템이 매 프레임 채우는 원본) */
+  private readonly effTint = new THREE.Color(1, 1, 1);
+  private readonly effLift = new THREE.Color(0, 0, 0);
+  private readonly gpCur = { tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), sat: 1, contrast: 1, vig: 0.25, tintMix: 0, amt: 0 };
+  private readonly gpTgt = { tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), sat: 1, contrast: 1, vig: 0.25, tintMix: 0, amt: 0 };
+  private gpFade = 0;
+  private gpClock = 0;
   readonly grade: Grade = {
     tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0),
     saturation: 1, contrast: 1, brightness: 0, vignette: 0.25,
@@ -201,7 +221,7 @@ export class PixelRenderer {
       this.postMat = new THREE.ShaderMaterial({
         uniforms: {
           tScene: { value: this.rt.texture },
-          uTint: { value: this.grade.tint }, uLift: { value: this.grade.lift },
+          uTint: { value: this.effTint }, uLift: { value: this.effLift },
           uSat: { value: 1 }, uContrast: { value: 1 }, uBright: { value: 0 }, uVignette: { value: 0.25 },
           uRes: { value: new THREE.Vector2(1, 1) },
           tBloom: { value: null }, uBloom: { value: 0 }, uTilt: { value: 0 }, uFocus: { value: 0.5 },
@@ -403,6 +423,60 @@ export class PixelRenderer {
     }
   }
 
+  /**
+   * 시간층 프리셋을 고른다 (할당 없음). fadeSec 동안 부드럽게 넘어간다 (0 = 즉시).
+   * 낮밤/날씨 보정(grade) 위에 덧입혀지므로 'none' 으로 돌리면 원래대로 돌아온다.
+   */
+  setGradePreset(name: GradePreset, fadeSec = 0): void {
+    const t = this.gpTgt;
+    if (name === 'none') {
+      t.amt = 0;
+    } else {
+      const d = PRESETS[name];
+      t.tint.setRGB(d.tint[0], d.tint[1], d.tint[2]);
+      t.lift.setRGB(d.lift[0], d.lift[1], d.lift[2]);
+      t.sat = d.sat; t.contrast = d.contrast; t.vig = d.vignette; t.tintMix = d.tintMix; t.amt = 1;
+    }
+    this.gpFade = Math.max(0, fadeSec);
+    if (this.gpFade === 0) {
+      const c = this.gpCur;
+      if (name !== 'none') { c.tint.copy(t.tint); c.lift.copy(t.lift); c.sat = t.sat; c.contrast = t.contrast; c.vig = t.vig; c.tintMix = t.tintMix; }
+      c.amt = t.amt;
+    } else if (name !== 'none' && this.gpCur.amt === 0) {
+      // 꺼진 상태에서 켜질 때는 목표 파라미터에서 시작해 amt 만 올린다
+      const c = this.gpCur;
+      c.tint.copy(t.tint); c.lift.copy(t.lift); c.sat = t.sat; c.contrast = t.contrast; c.vig = t.vig; c.tintMix = t.tintMix;
+    }
+  }
+  get gradePresetAmount(): number { return this.gpCur.amt; }
+
+  /** 프리셋 보간 한 걸음 + 셰이더 색 계산 (할당 없음) */
+  private applyPreset(now: number): void {
+    const c = this.gpCur, t = this.gpTgt, g = this.grade;
+    const dt = this.gpClock === 0 ? 0 : Math.min(0.25, (now - this.gpClock) / 1000);
+    this.gpClock = now;
+    const k = this.gpFade <= 0 ? 1 : 1 - Math.exp(-dt / (this.gpFade * 0.4));
+    if (c.amt !== t.amt || c.sat !== t.sat || c.vig !== t.vig || c.contrast !== t.contrast || c.tintMix !== t.tintMix) {
+      c.amt += (t.amt - c.amt) * k; if (Math.abs(t.amt - c.amt) < 0.002) c.amt = t.amt;
+      if (t.amt > 0) {
+        c.sat += (t.sat - c.sat) * k; c.contrast += (t.contrast - c.contrast) * k; c.vig += (t.vig - c.vig) * k; c.tintMix += (t.tintMix - c.tintMix) * k;
+        c.tint.lerp(t.tint, k); c.lift.lerp(t.lift, k);
+      }
+    }
+    const a = c.amt;
+    this.effTint.copy(g.tint);
+    this.effLift.copy(g.lift);
+    if (a <= 0) return;
+    this.effTint.lerp(c.tint, c.tintMix * a);
+    this.effLift.lerp(c.lift, a * 0.8);
+    this.presetSat = g.saturation + (c.sat - g.saturation) * a;
+    this.presetContrast = g.contrast + (c.contrast - g.contrast) * a;
+    this.presetVig = g.vignette + (Math.max(c.vig, g.vignette * 0.9) - g.vignette) * a;
+  }
+  private presetSat = 1;
+  private presetContrast = 1;
+  private presetVig = 0.25;
+
   toVista() {
     this.setTilt(18);
     this.setFraming(2.0);
@@ -457,10 +531,12 @@ export class PixelRenderer {
     }
     const u = this.postMat.uniforms, g = this.grade;
     this.renderer.info.reset();
-    u.uSat.value = g.saturation;
-    u.uContrast.value = g.contrast;
+    this.applyPreset(performance.now());
+    const pa = this.gpCur.amt > 0;
+    u.uSat.value = pa ? this.presetSat : g.saturation;
+    u.uContrast.value = pa ? this.presetContrast : g.contrast;
     u.uBright.value = g.brightness;
-    u.uVignette.value = g.vignette;
+    u.uVignette.value = pa ? this.presetVig : g.vignette;
     // 카메라를 눕힌 컷신(하늘이 보임)에서는 흐림을 줄임
     u.uTilt.value = this.fxTilt * Math.min(1, Math.max(0, (this.tilt - 30) / (BASE_TILT - 30)))
       * (this.interiorPresentation ? .22 : 1) / Math.sqrt(this.framing);

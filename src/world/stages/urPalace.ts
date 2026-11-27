@@ -5,6 +5,7 @@ import { VoxelBuilder } from '../voxel';
 import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildFarField, buildHorizonPlane, tintColor } from './common';
+import { pathOf, pt, type Path, type Pt } from '../props/book1Props';
 
 export interface UrPalaceStage {
   root: THREE.Group;
@@ -12,8 +13,23 @@ export interface UrPalaceStage {
   spawn: { x: number; z: number };
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   thronePos: THREE.Vector3;
+  /** 2·6장 앵커: 행렬 길(남쪽 광장 → 왕좌), 신상 상자 행렬 목표, 왕좌 앞 변론 자리 */
+  anchors: UrPalaceAnchors;
   braziers: THREE.PointLight[];
   updateAnimations(dt: number, time: number): void;
+}
+
+export interface UrPalaceAnchors {
+  /** 행렬이 시작되는 남쪽 광장 중심 */
+  plazaCenter: Pt;
+  /** 행렬 경로 (광장 → 중앙 회랑 → 왕좌 앞), 선두가 순서대로 지남 */
+  processionRoute: Path;
+  /** 신상 상자를 내려놓는 왕좌 앞 */
+  offeringSpot: Pt;
+  /** 왕좌 앞 변론 자리 (아브람이 서는 곳) */
+  debateSpot: Pt;
+  /** 왕이 내려다보는 변론 상대 자리 (니므롯 옥좌) */
+  throne: Pt;
 }
 
 const PALACE_HALF = 20; // 40x40m
@@ -317,11 +333,48 @@ export function buildUrPalaceStage(): UrPalaceStage {
   throneLight.position.set(0, 4.0, tz);
   root.add(throneLight);
 
+  // ─────────────────────────────────────────────────────────────
+  // 6. 행렬 광장(남쪽)과 중앙 행렬 길, 왕좌 앞 변론 자리 (충돌 없음 — 바닥 장식)
+  // ─────────────────────────────────────────────────────────────
+  // 중앙 심홍 카펫 길 (광장에서 왕좌 계단까지) + 황금 가장자리
+  b.box(0, 0.015, 3.5, 2.2, 0.03, 18.0, 0x7a1a20, { tex: 'wool', ao: false });
+  b.box(-1.18, 0.02, 3.5, 0.1, 0.03, 18.0, 0xd4a024, { tex: 'metal', ao: false });
+  b.box(1.18, 0.02, 3.5, 0.1, 0.03, 18.0, 0xd4a024, { tex: 'metal', ao: false });
+  for (let k = 0; k < 6; k++) b.box(0, 0.035, 11.5 - k * 3.2, 1.2, 0.02, 0.5, 0xe0b848, { tex: 'wool', ao: false }); // 걸음 표식
+  // 남쪽 광장 원형 문장 (행렬 집결지 — 중앙 z=10.5)
+  for (let k = 0; k < 24; k++) {
+    const a = k * Math.PI * 2 / 24;
+    b.at(Math.cos(a) * 3.2, 0.02, 10.5 + Math.sin(a) * 3.2, -a, () => b.box(0, 0, 0, 0.7, 0.03, 0.22, k % 2 ? 0xd4a024 : reg.ishtarBlue, { tex: 'metal', ao: false }));
+  }
+  b.box(0, 0.02, 10.5, 1.6, 0.03, 1.6, 0xd4a024, { tex: 'metal', ao: false });
+  b.box(0, 0.04, 10.5, 1.0, 0.03, 1.0, 0x8a1e24, { tex: 'wool', ao: false });
+  // 광장 양옆 행렬 신하 서는 자리 표지 (낮은 기둥 받침 4쌍)
+  for (const pz2 of [7.5, 9.5, 11.5, 13.0]) {
+    for (const sx of [-1, 1]) b.box(sx * 2.6, 0, pz2, 0.4, 0.5, 0.4, 0xb89a6a, { tex: 'stone' });
+  }
+  // 변론 자리: 왕좌 단상 앞 황금 팔각 원판과 양옆 낮은 향로 (z=-4.2)
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI * 2 / 16;
+    b.at(Math.cos(a) * 1.35, 0.03, -4.2 + Math.sin(a) * 1.35, -a, () => b.box(0, 0, 0, 0.55, 0.03, 0.2, 0xf3c13a, { tex: 'metal', ao: false }));
+  }
+  b.box(0, 0.025, -4.2, 1.5, 0.03, 1.5, 0x163868, { tex: 'brick', ao: false });
+  b.box(-2.3, 0, -4.2, 0.3, 0.45, 0.3, 0x8a623c, { tex: 'metal' });
+  b.box(2.3, 0, -4.2, 0.3, 0.45, 0.3, 0x8a623c, { tex: 'metal' });
+  b.box(-2.3, 0.45, -4.2, 0.2, 0.12, 0.2, 0xff7a18, { tex: 'flame', jitter: 0, ao: false });
+  b.box(2.3, 0.45, -4.2, 0.2, 0.12, 0.2, 0xff7a18, { tex: 'flame', jitter: 0, ao: false });
+
   root.add(b.build());
 
   return {
     root,
     col,
+    anchors: {
+      plazaCenter: pt(0, 10.5),
+      processionRoute: pathOf(0, 13, 0, 10.5, 0, 7, 0, 3, 0, -1, 0, -4.2),
+      offeringSpot: pt(0, -4.2),
+      debateSpot: pt(0, -3.6),
+      throne: pt(0, tz),
+    },
     spawn: { x: 0, z: 1.5 },
     bounds: { minX: -PALACE_HALF + 4, maxX: PALACE_HALF - 4, minZ: -PALACE_HALF + 4, maxZ: PALACE_HALF - 4 },
     thronePos: new THREE.Vector3(0, 1.9, tz),
