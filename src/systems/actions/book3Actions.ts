@@ -120,6 +120,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.4,
       r: 2.5,
       label: () => (starsCounted ? null : '하늘의 뭇별을 우러러 세어보기'),
+      goal: () => !starsCounted,
       act: () => {
         if (starsCounted) return;
         starsCounted = true;
@@ -136,6 +137,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.2,
       r: 2.5,
       label: () => (finished ? null : '쪼갠 제물과 타는 횃불 조사하기'),
+      goal: () => starsCounted && !finished,
       act: () => {
         if (finished) return;
         if (!starsCounted) {
@@ -162,6 +164,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.2,
       r: 2.8,
       label: () => (finished ? null : '브엘라해로이 샘물 살펴보기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         audio.playSfx('water_draw');
@@ -181,6 +184,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.4,
       r: 2.2,
       label: () => (finished ? null : '이스마엘의 활 과녁 조사하기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return; // 한 번만 고른다
         hud.showChoice('활을 겨누는 이스마엘에게 아브라함은 무엇을 건넬까?', [
@@ -208,6 +212,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.2,
       r: 2.5,
       label: () => (finished ? null : '상수리나무 아래서 새 이름 언약 받기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         audio.playSfx('fx_name_proclamation');
@@ -229,6 +234,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
       height: 1.5,
       r: 3.0,
       label: () => (finished ? null : '장막에서 언약의 말씀 나누기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         audio.playVoiceBlip('sarah');
@@ -270,6 +276,7 @@ function setupBook3ActionsCore(ctx: Book3ActionContext, stageId: string): void {
     height: 1.3,
     r: 2.8,
     label: () => (finished ? null : '장막 문 앞에서 나그네 기다리기'),
+    goal: () => !finished,
     act: () => {
       if (finished) return;
       audio.playVoiceBlip('abraham');

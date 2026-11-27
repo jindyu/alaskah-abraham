@@ -6,6 +6,8 @@ export const INK = '#3a2416';
 export const INK_SOFT = '#6a4a32';
 export const OUTLINE = '#2a1a12';
 export const ACCENT = '#e8a020';
+/** 밝은 종이 위 강조 글자(선택 줄·키 이름)용 짙은 잉크 강조색 — ACCENT 는 종이 위에서 대비가 낮다 */
+export const ACCENT_INK = '#8e3d18';
 export const PAPER = '#fffaf0';
 export const RULE = '#c8a878';
 export const PAPER_LIGHT = '#fff4d8';

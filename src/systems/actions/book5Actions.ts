@@ -113,6 +113,7 @@ function addSingleBeat(ctx: Book5ActionContext, ch: number, id: string, pos: { x
     height: 1.3,
     r: 2.8,
     label: () => (done ? null : label),
+    goal: () => !done,
     act: () => {
       if (done) return;
       done = true;
@@ -159,6 +160,7 @@ function setupIsaacBirth(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.8,
     label: () => (feastCelebrated ? null : '이삭 출생과 젖 뗀 날 큰 잔치 기념하기'),
+    goal: () => !feastCelebrated,
     act: () => {
       if (feastCelebrated) return;
       feastCelebrated = true;
@@ -176,6 +178,7 @@ function setupIsaacBirth(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.4,
     label: () => (waterGiven ? null : '하갈에게 물가죽부대와 떡 챙겨주기'),
+    goal: () => feastCelebrated && !waterGiven,
     act: () => {
       if (!feastCelebrated) {
         hud.toast('feast-first', null, '먼저 이삭의 큰 잔치를 기념하십시오.');
@@ -202,6 +205,7 @@ function setupIsaacBirth(ctx: Book5ActionContext): void {
       height: 1.1,
       r: 2.4,
       label: () => (waterGiven && !bowGiven ? '이스마엘에게 가르쳐 준 활 건네기' : null),
+      goal: () => waterGiven && !bowGiven,
       act: () => {
         if (!waterGiven || bowGiven) return;
         bowGiven = true;
@@ -260,6 +264,7 @@ function setupBeershebaWell(ctx: Book5ActionContext): void {
     height: 1.0,
     r: 2.6,
     label: () => (lambsSet ? null : '암양 새끼 일곱 마리를 따로 세우기'),
+    goal: () => !lambsSet,
     act: () => {
       if (lambsSet) return;
       lambsSet = true;
@@ -276,6 +281,7 @@ function setupBeershebaWell(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.6,
     label: () => (covenantDone ? null : '암양 일곱으로 아비멜렉과 화친 언약 맺기'),
+    goal: () => lambsSet && !covenantDone,
     act: () => {
       if (!lambsSet) {
         hud.toast('need-lambs', null, '아비멜렉과의 언약을 위해 암양 7마리를 먼저 구별해야 합니다 (0/7)');
@@ -298,6 +304,7 @@ function setupBeershebaWell(ctx: Book5ActionContext): void {
     height: 1.5,
     r: 2.8,
     label: () => (treePlanted ? null : '브엘세바에 에셀나무 심기'),
+    goal: () => covenantDone && !treePlanted,
     act: () => {
       if (!covenantDone) {
         hud.toast('covenant-first', null, '먼저 우물가에서 아비멜렉과 화친 언약을 맺으십시오.');
@@ -332,6 +339,7 @@ function setupSatansAccusation(ctx: Book5ActionContext): void {
     height: 1.3,
     r: 2.6,
     label: () => (heardElder ? null : '길가의 노인에게 귀 기울이기'),
+    goal: () => !heardElder,
     act: () => {
       if (heardElder) return;
       hud.toast('satan-elder', null, '노인: “늙어서 얻은 아들을 정말 바치려 하오? 하나님이 그리 말씀하셨다는 증거가 어디 있소?”');
@@ -359,6 +367,7 @@ function setupSatansAccusation(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.8,
     label: () => (crossedRiver ? null : heardElder ? '불어난 강물을 믿음으로 건너기' : null),
+    goal: () => heardElder && !crossedRiver,
     act: () => {
       if (crossedRiver) return;
       crossedRiver = true;
@@ -375,6 +384,7 @@ function setupSatansAccusation(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.6,
     label: () => (comfortedIsaac ? null : crossedRiver ? '이삭의 손을 잡아 주기' : null),
+    goal: () => crossedRiver && !comfortedIsaac,
     act: () => {
       if (comfortedIsaac) return;
       comfortedIsaac = true;
@@ -391,6 +401,7 @@ function setupSatansAccusation(ctx: Book5ActionContext): void {
     height: 1.4,
     r: 3.0,
     label: () => (!walked && heardElder && crossedRiver && comfortedIsaac ? '모리아 산 쪽으로 계속 걷기' : null),
+    goal: () => comfortedIsaac && !walked,
     act: () => {
       if (walked) return;
       walked = true;
@@ -431,6 +442,7 @@ function setupRoadToMoriah(ctx: Book5ActionContext): void {
     height: 1.2,
     r: 2.8,
     label: () => (campSettled ? null : '종들과 나귀에게 기다리라 명하기'),
+    goal: () => !campSettled,
     act: () => {
       if (campSettled) return;
       campSettled = true;
@@ -447,6 +459,7 @@ function setupRoadToMoriah(ctx: Book5ActionContext): void {
     height: 1.1,
     r: 2.4,
     label: () => (woodCarried ? null : '번제 나무를 이삭에게 지우기'),
+    goal: () => campSettled && !woodCarried,
     act: () => {
       if (!campSettled) {
         hud.toast('camp-first', null, '먼저 종들과 나귀에게 산기슭에서 기다리라 명하십시오.');
@@ -467,6 +480,7 @@ function setupRoadToMoriah(ctx: Book5ActionContext): void {
     height: 1.3,
     r: 2.6,
     label: () => (trailClimbed ? null : '이삭과 함께 모리아 산비탈 오르기'),
+    goal: () => woodCarried && !trailClimbed,
     act: () => {
       if (!woodCarried) {
         hud.toast('wood-first', null, '먼저 번제 나무 장작을 챙겨야 합니다.');
@@ -510,6 +524,7 @@ function setupAkedah(ctx: Book5ActionContext): void {
     height: 1.5,
     r: 2.8,
     label: () => (boundIsaac ? null : '나무를 벌이고 이삭을 번제단에 결박하기'),
+    goal: () => !boundIsaac,
     act: () => {
       if (boundIsaac) return;
       hud.choice = {
@@ -539,6 +554,7 @@ function setupAkedah(ctx: Book5ActionContext): void {
     height: 1.4,
     r: 2.8,
     label: () => (ramOffered ? null : boundIsaac ? '수풀의 숫양을 대신 번제로 드리기 (여호와 이레)' : '순종의 결단을 마친 후 숫양 확인하기'),
+    goal: () => boundIsaac && !ramOffered,
     act: () => {
       if (!boundIsaac) {
         hud.toast('altar-first', null, '먼저 제단에서 온전한 순종의 결박을 마쳐야 합니다.');

@@ -1,7 +1,7 @@
 import type { Hud } from './hud';
 import { dev, frame, snapRect } from './uiScale';
 import { centerY, densityOf, drawDigits } from './pixelText';
-import { ACCENT, ACCENT_LIGHT, CREAM, INK, INK_SOFT, INK_WARM, OUTLINE, PAPER, PAPER_LIGHT, PAPER_SHADOW, RULE, WOOD, WOOD_LIGHT } from './theme';
+import { ACCENT, ACCENT_INK, ACCENT_LIGHT, CREAM, INK, INK_SOFT, INK_WARM, OUTLINE, PAPER, PAPER_LIGHT, PAPER_SHADOW, RULE, WOOD, WOOD_LIGHT } from './theme';
 import { tr } from '../i18n/tr';
 import { lang, LANG_LABEL } from '../i18n/lang';
 import { CATALOG } from '../systems/story';
@@ -92,6 +92,15 @@ export function drawChapterSelect(h: Hud): void {
   // 한 탭이라도 긴 이름이 안 들어가면 모든 탭을 짧은 이름으로 통일한다 (어떤 탭은 길고 어떤 탭은 짧으면 어수선하다)
   let useShort = false;
   for (let idx = 0; idx < bookNames.length; idx++) if (h.tw(h.txt(tr(bookNames[idx]), 10, INK_SOFT, PAPER_SHADOW)) > tabW - 4 - 6) { useShort = true; break; }
+  // 좁은 세로 화면(360~390px): 짧은 이름('아우트로')조차 칸을 넘으면 글자를 한두 단계 줄여 탭·패널 가장자리 안에 둔다
+  let tabFs = 10;
+  if (useShort) {
+    for (; tabFs > 8; tabFs--) {
+      let fits = true;
+      for (let idx = 0; idx < BOOK_TAB_SHORT.length; idx++) if (h.tw(h.txt(tr(BOOK_TAB_SHORT[idx]), tabFs, INK_SOFT, PAPER_SHADOW)) > tabW - 4 - 4) { fits = false; break; }
+      if (fits) break;
+    }
+  }
 
   for (let idx = 0; idx < bookNames.length; idx++) {
     const name = bookNames[idx];
@@ -112,8 +121,9 @@ export function drawChapterSelect(h: Hud): void {
     g.fillStyle = bg;
     g.fillRect(tx, tabY, tw, th);
     // 선택된 탭은 흰 글자 + 어두운 그림자 (기본 밝은 종이색 그림자는 갈색 바탕에서 글자가 번져 보인다)
-    const t = h.txt(tr(useShort ? BOOK_TAB_SHORT[idx] : name), 10, col, isSel ? '#4a2418' : PAPER_SHADOW);
-    h.put(t, tx + Math.max(2, Math.round((tw - h.tw(t)) / 2)), tabY + 4);
+    const t = h.txt(tr(useShort ? BOOK_TAB_SHORT[idx] : name), tabFs, col, isSel ? '#4a2418' : PAPER_SHADOW);
+    // 그래도 넘치면 탭 오른쪽 끝에 맞춘다 (마지막 탭 글자가 패널 테두리에 닿지 않게)
+    h.put(t, tx + Math.max(Math.min(2, tw - Math.ceil(h.tw(t))), Math.round((tw - h.tw(t)) / 2)), centerY(t, tabY, tabY + th));
   }
   h.chapterBookRects.length = bookNames.length;
 
@@ -161,7 +171,7 @@ export function drawChapterSelect(h: Hud): void {
       h.chapterItemRects.push({ x: mx + 20, y: itemY - 2, w: itemW, h: itemH, index: actualIdx });
     }
 
-    const col = isSel ? ACCENT : INK;
+    const col = isSel ? ACCENT_INK : INK;
     const lfs = stacked ? 13 : 11;
     if (isSel) {
       g.fillStyle = '#eddcc2';
@@ -173,11 +183,16 @@ export function drawChapterSelect(h: Hud): void {
     const tag = isRes ? tagRes : isRec ? tagRec : null;
     const label = (isSel ? '▶' : ' ') + doneMark + ch.title;
     const labelMaxW = tag && !tall ? itemW - Math.ceil(h.tw(tag)) - 30 : itemW - 12;
+    // 꼬리표 상자: 글자 높이(글자 크기 정책으로 커질 수 있음)에 맞추고, 선택 줄(itemY-2 ~ itemY-2+itemH) 안에 가둔다
+    const tagW = tag ? Math.ceil(h.tw(tag)) + 8 : 0;
+    const tagH = tag ? Math.max(16, Math.ceil(tag.height / densityOf(tag)) + 2) : 0;
+    const tagX = Math.max(mx + 24, mx + 20 + itemW - tagW - (tall ? 6 : 14));
+    const tagY = tag ? Math.max(itemY, Math.min(tall ? itemY + padY + 1 : itemY, itemY - 2 + itemH - tagH - 1)) : 0;
     if (tall) {
       // 세로 화면: 긴 제목은 잘라내지 않고 두 줄로 줄바꿈 (꼬리표 자리는 뺀 폭)
       // 꼬리표가 있는 줄은 꼬리표를 윗줄 오른쪽에, 제목은 아랫줄 한 줄에 둔다 (제목 위에 올라타지 않고 제목도 줄이지 않는다)
       const lines = tag ? null : h.wrapMemo(label, labelMaxW, 11, 2, col);
-      if (tag) h.put(h.fitTxt(label, lfs, col, labelMaxW), mx + 24, itemY + padY + 19 + (stacked ? Math.floor((ROW - 46) / 2) : 0));
+      if (tag) h.put(h.fitTxt(label, lfs, col, labelMaxW), mx + 24, Math.max(itemY + padY + 19 + (stacked ? Math.floor((ROW - 46) / 2) : 0), tagY + tagH + 1));
       else if (lines && lines.length > 1) {
         for (let li = 0; li < lines.length; li++) h.put(h.txt(li === 0 ? lines[li] : '    ' + lines[li].trim(), lfs, col), mx + 24, itemY + padY + li * 17);
       } else h.put(h.txt(label, lfs, col), mx + 24, itemY + Math.round((itemH - 18) / 2));
@@ -188,10 +203,9 @@ export function drawChapterSelect(h: Hud): void {
       h.put(t, mx + 24, itemY + 2);
     }
     if (tag) {
-      const tw = Math.ceil(h.tw(tag)) + 8, tx = mx + 20 + itemW - tw - (tall ? 6 : 14), ty = tall ? itemY + padY + 1 : itemY;
       g.fillStyle = isRes ? '#2f5f86' : '#8e4a2e';
-      g.fillRect(tx, ty, tw, 16);
-      h.put(tag, tx + 4, centerY(tag, ty, ty + 16));
+      g.fillRect(tagX, tagY, tagW, tagH);
+      h.put(tag, tagX + 4, centerY(tag, tagY, tagY + tagH));
     }
   }
   h.chapterItemRects.length = sliceLen;
@@ -204,8 +218,8 @@ export function drawChapterSelect(h: Hud): void {
     g.fillStyle = WOOD; g.fillRect(trackX, trackY + thumb.y, 4, thumb.h);
   }
   const hiddenAbove = scrollOffset, hiddenBelow = Math.max(0, chList.length - scrollOffset - visibleCount);
-  if (hiddenAbove > 0) { const t = h.txt(`▲ ${hiddenAbove}`, 10, ACCENT, PAPER_SHADOW); h.put(t, trackX - Math.ceil(h.tw(t)) - 2, listY - 16); }
-  if (hiddenBelow > 0) { const t = h.txt(`▼ ${hiddenBelow}`, 10, ACCENT, PAPER_SHADOW); h.put(t, trackX - Math.ceil(h.tw(t)) - 2, trackY + trackH + 1); }
+  if (hiddenAbove > 0) { const t = h.txt(`▲ ${hiddenAbove}`, 10, ACCENT_INK, PAPER_SHADOW); h.put(t, trackX - Math.ceil(h.tw(t)) - 2, listY - 16); }
+  if (hiddenBelow > 0) { const t = h.txt(`▼ ${hiddenBelow}`, 10, ACCENT_INK, PAPER_SHADOW); h.put(t, trackX - Math.ceil(h.tw(t)) - 2, trackY + trackH + 1); }
 
   // 지금까지 한 선택 개수 (상세 요약이 쓸 수 있는 높이를 정하려고 먼저 센다)
   pickCount = 0;
@@ -308,7 +322,7 @@ export function drawPauseMenu(h: Hud): void {
   for (let idx = 0; idx < items.length; idx++) {
     const item = items[idx];
     const selected = idx === h.pauseMenu.selectedItem;
-    const color = selected ? ACCENT : INK;
+    const color = selected ? ACCENT_INK : INK;
     const itemY = py + 48 + idx * 30;
     const itemW = pw - 40;
     const itemH = 26;
@@ -394,7 +408,7 @@ export function drawHelp(h: Hud): void {
     for (let idx = 0; idx < touchRows.length; idx++) {
       const keyName = tr(touchRows[idx][0]), desc = tr(touchRows[idx][1]);
       const rowY = contentY + idx * 36;
-      const kEl = h.txt(keyName, 12, ACCENT);
+      const kEl = h.txt(keyName, 12, ACCENT_INK);
       const dEl = h.txt(desc, 11, INK);
       h.put(kEl, mx + 24, rowY);
       h.put(dEl, mx + 160, rowY + 1);
@@ -404,7 +418,7 @@ export function drawHelp(h: Hud): void {
     for (let idx = 0; idx < pcRows.length; idx++) {
       const keyName = tr(pcRows[idx][0]), desc = tr(pcRows[idx][1]);
       const rowY = contentY + idx * 34;
-      const kEl = h.txt(keyName, 12, ACCENT);
+      const kEl = h.txt(keyName, 12, ACCENT_INK);
       const dEl = h.txt(desc, 11, INK);
       h.put(kEl, mx + 24, rowY);
       h.put(dEl, mx + 180, rowY + 1);
@@ -495,7 +509,7 @@ export function drawCodex(h: Hud): void {
 
     const icon = entry.unlocked ? '📜 ' : '🔒 ';
     const titleStr = entry.unlocked ? entry.title : '미지의 성서 전승';
-    const col = isSel ? ACCENT : (entry.unlocked ? INK : INK_SOFT);
+    const col = isSel ? ACCENT_INK : (entry.unlocked ? INK : INK_SOFT);
     const titleEl = h.txt(icon + titleStr, 11, col);
     h.put(titleEl, listX + 8, iy + 6);
 

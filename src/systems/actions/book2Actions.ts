@@ -185,6 +185,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.0,
       r: 2.2,
       label: () => (gatheredStone1 ? null : '제단용 돌 줍기 (1)'),
+      goal: () => !gatheredStone1,
       act: () => {
         if (gatheredStone1) return;
         gatheredStone1 = true;
@@ -207,6 +208,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.0,
       r: 2.2,
       label: () => (gatheredStone2 ? null : '제단용 돌 줍기 (2)'),
+      goal: () => !gatheredStone2,
       act: () => {
         if (gatheredStone2) return;
         gatheredStone2 = true;
@@ -225,6 +227,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.0,
       r: 2.2,
       label: () => (gatheredStone3 ? null : '제단용 돌 줍기 (3)'),
+      goal: () => !gatheredStone3,
       act: () => {
         if (gatheredStone3) return;
         gatheredStone3 = true;
@@ -242,6 +245,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       pos: () => POS_SHECHEM_ALTAR,
       height: 1.2,
       r: 2.5,
+      goal: () => collectedStones >= 3 && !prayedAtAltar,
       label: () => {
         if (prayedAtAltar) return null;
         if (!altarBuilt) return collectedStones >= 3 ? '모은 돌 3개로 제단 쌓기' : '제단 터 살펴보기 (돌 3개 필요)';
@@ -301,6 +305,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.1,
       r: 2.2,
       label: () => (customsInspected ? null : '애굽 세관 관리와 입국 심문 나누기'),
+      goal: () => !customsInspected,
       act: () => {
         if (customsInspected) return;
         audio.playSfx('ui_confirm');
@@ -328,6 +333,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.0,
       r: 2.2,
       label: () => (customsInspected && !chestInspected ? '세관 보석 상자 조사하기' : null),
+      goal: () => customsInspected && !chestInspected,
       act: () => {
         if (!customsInspected || chestInspected) return;
         audio.playSfx('wood_chest_open');
@@ -372,6 +378,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.4,
       r: 2.8,
       label: () => (finished ? null : '바로 궁정 보좌 앞으로 나아가기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         audio.playVoiceBlip('narrator');
@@ -392,9 +399,9 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
         hud.goalProgress = { current: 0, total: 2, label: '0/2' };
         hud.hint = '조카 롯과 대화를 나누어 땅을 나누고 평화를 맺자';
       } else {
-        hud.goal = '벧엘 언덕 정상에서 동서남북 조망하기 (0/1)';
+        hud.goal = '벧엘 바위 언덕 아래에서 동서남북 조망하기 (0/1)';
         hud.goalProgress = { current: 1, total: 2, label: '1/2' };
-        hud.hint = '북동쪽 높은 바위 절벽 정상으로 올라가자';
+        hud.hint = '북동쪽 바위 언덕 아래 전망 자리로 가자'; // 바위 테라스에는 오를 수 없다 — 남서쪽 발치에서 조망한다
       }
     };
 
@@ -407,6 +414,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.2,
       r: 2.2,
       label: () => (lotTalked ? null : '조카 롯과 대화하기'),
+      goal: () => !lotTalked,
       act: () => {
         if (lotTalked) return;
         audio.playVoiceBlip('lot');
@@ -431,13 +439,14 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       },
     });
 
-    // 벧엘 언덕 정상 전망대 → 결별과 땅의 약속 장면 후 장 완료
+    // 벧엘 바위 언덕 발치의 전망 자리 → 결별과 땅의 약속 장면 후 장 완료
     interactions.add({
       id: 'bethel_vista',
       pos: () => POS_BETHEL_VISTA,
       height: 1.8,
       r: 3.0,
-      label: () => (lotTalked && !finished ? '벧엘 언덕 꼭대기에서 조망하기' : null),
+      label: () => (lotTalked && !finished ? '벧엘 전망대에서 요단 들판 바라보기' : null),
+      goal: () => lotTalked && !finished,
       act: () => {
         if (!lotTalked || finished) return;
         finishAfterScene(createLotPartingSteps(sceneCtx));
@@ -459,6 +468,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.2,
       r: 2.8,
       label: () => (finished ? null : '싯딤 골짜기 전장 살펴보기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         particles.emit('impact_dust', 0, 0.5, -3, 15);
@@ -497,6 +507,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.5,
       r: 2.0,
       label: () => (litTorch1 ? null : '서쪽 횃불 피워올리기'),
+      goal: () => !litTorch1,
       act: () => {
         if (litTorch1) return;
         litTorch1 = true;
@@ -514,6 +525,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.5,
       r: 2.0,
       label: () => (litTorch2 ? null : '동쪽 횃불 피워올리기'),
+      goal: () => !litTorch2,
       act: () => {
         if (litTorch2) return;
         litTorch2 = true;
@@ -531,6 +543,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.2,
       r: 2.8,
       label: () => (rescuedLot ? null : '조카 롯 구출하기'),
+      goal: () => litTorch1 && litTorch2 && !rescuedLot,
       act: () => {
         if (rescuedLot) return;
         const litTorches = (litTorch1 ? 1 : 0) + (litTorch2 ? 1 : 0);
@@ -563,6 +576,7 @@ function setupBook2ActionsCore(ctx: Book2ActionContext): void {
       height: 1.2,
       r: 2.5,
       label: () => (finished ? null : '멜기세덱의 떡과 포도주 축복 받기'),
+      goal: () => !finished,
       act: () => {
         if (finished) return;
         finished = true;

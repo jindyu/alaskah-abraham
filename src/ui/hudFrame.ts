@@ -99,8 +99,11 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
         if (b.age > 2.8) hud.banner = null; else drawBanner(hud, b);
       }
 
+      // 대화·선택지가 떠 있는 동안은 월드 프롬프트·공중 마커를 숨긴다 (대화창과 겹치고, 지금 누를 수도 없음)
+      const talking = !!hud.dialogue || !!hud.activeDialogue || !!hud.choice;
+
       // ── 상호작용 프롬프트 ──
-      if (pr) {
+      if (pr && !talking) {
         if (!hud.promptOn) { hud.promptOn = true; hud.promptSeen++; }
         drawPrompt(hud, pr, !hud.touch && hud.promptSeen <= SPACE_HINT_PROMPTS);
       } else hud.promptOn = false;
@@ -113,7 +116,7 @@ export function drawFrame(hud: Hud, dt: number, pr: Prompt | null): void {
       }
 
       // ── 목표 가이드 마커 (월드 HUD 공중 마커) ──
-      if (hud.targetMarker && !hud.letterbox && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open) {
+      if (hud.targetMarker && !talking && !hud.letterbox && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open) {
         const tm = hud.targetMarker;
         const mp = hud.project(tm.x, tm.y + 0.5, tm.z);
         const bob = Math.sin(hud.time * 6) * 3;

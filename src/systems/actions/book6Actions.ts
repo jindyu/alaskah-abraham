@@ -144,7 +144,7 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
     const goal0 = (): void => {
       hud.goalCategory = '제6권 · 헤브론';
       hud.goal = mourned ? '사라와의 평생 믿음의 동행 묵상하기' : '사라의 별세를 애도하고 눈물 흘리기';
-      hud.goalProgress = { current: mourned ? 1 : 0, total: 2, label: mourned ? '1/2' : '0/2' };
+      hud.goalProgress = { current: mourned ? 1 : 0, total: 1, label: mourned ? '1/1' : '0/1' };
       hud.hint = mourned ? null : '동북쪽 막벨라 동굴 앞 사라의 석관으로 가자';
     };
     goal0();
@@ -153,15 +153,17 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       pos: () => POS_MACHPELAH_TOMB,
       height: 1.2,
       r: 2.8,
-      label: () => (mourned ? '사라와의 평생 믿음의 동행 묵상하기' : '사라의 별세를 애도하고 눈물 흘리기'),
+      label: () => (mourned ? null : '사라의 별세를 애도하고 눈물 흘리기'),
+      goal: () => !mourned,
       act: () => {
-        if (mourned) { onBook6Complete(); return; }
+        if (mourned) return;
         mourned = true;
         audio.playSfx('ui_confirm');
         particles.emit('glory_sparkles', 8, 1.5, -6.5, 25);
         hud.unlockCodex('sarah_death');
-        hud.toast('sarah-mourned', null, '아브라함이 돌아와 그 소식을 듣고, 들어가서 사라를 위하여 슬퍼하며 애통하였다.');
         goal0();
+        // 애도의 한 줄을 자막으로 보인 뒤 곧바로 장을 마친다 (두 번 누를 필요 없음 — 다음 장 로드가 토스트를 지우지 않게 자막으로)
+        cutscene.play([{ caption: '아브라함이 돌아와 그 소식을 듣고, 들어가서 사라를 위하여 슬퍼하며 애통하였다.', hold: 5.2 }], () => onBook6Complete());
       },
     });
     return;
@@ -173,7 +175,7 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
     const goal1 = (): void => {
       hud.goalCategory = '제6권 · 막벨라와 안식';
       hud.goal = paid ? '에브론과의 정당한 매매 증서 확인하기' : '에브론에게 은 400세겔을 달아주고 막벨라 굴 매입하기 (0/1)';
-      hud.goalProgress = { current: paid ? 1 : 0, total: 2, label: paid ? '1/2' : '0/2' };
+      hud.goalProgress = { current: paid ? 1 : 0, total: 1, label: paid ? '1/1' : '0/1' };
       hud.hint = paid ? null : '서남쪽 성문 앞 에브론의 계량 탁자로 가자';
     };
     goal1();
@@ -182,9 +184,10 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       pos: () => POS_EPHRON_SCALE,
       height: 1.2,
       r: 2.6,
-      label: () => (paid ? '에브론과의 정당한 매매 증서 확인하기' : '에브론에게 은 400세겔을 달아주고 막벨라 굴 매입하기'),
+      label: () => (paid ? null : '에브론에게 은 400세겔을 달아주고 막벨라 굴 매입하기'),
+      goal: () => !paid,
       act: () => {
-        if (paid) { onBook6Complete(); return; }
+        if (paid) return;
         hud.choice = {
           prompt: '헷 족속 에브론과의 매매 협상',
           options: [
@@ -194,14 +197,16 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
           selectedIndex: 0,
           onSelect: () => {
             hud.choice = null;
+            if (paid) return;
             paid = true;
             audio.playSfx('silver_weigh');
             particles.emit('glory_sparkles', -5.5, 1.2, 6.5, 30);
             hud.unlockCodex('machpelah_purchase');
             goal1();
-            cutscene.play(createEphronBargainSteps(sceneCtx), () => {
-              hud.toast('machpelah-bought', null, '상인의 통용 은 400세겔로 막벨라 굴과 밭을 영구 매입하였습니다.');
-            });
+            // 매입 장면 끝에 증서 한 줄을 붙이고, 장면이 끝나면 곧바로 장을 마친다 (두 번 누를 필요 없음)
+            const steps = createEphronBargainSteps(sceneCtx).slice();
+            steps.push({ caption: '상인의 통용 은 400세겔로 막벨라 굴과 밭을 영구 매입하였습니다.', hold: 5 });
+            cutscene.play(steps, () => onBook6Complete());
           },
         };
       },
@@ -222,6 +227,7 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       height: 1.4,
       r: 2.8,
       label: () => (resting ? null : '175세의 평안한 안식과 마지막 유업 받기'),
+      goal: () => !resting,
       act: () => {
         if (resting) return;
         resting = true;
@@ -290,10 +296,12 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       r: 2.8,
       label: () => {
         if (!prayedAtWell) return '우물가에서 순적한 배필을 구하는 기도 드리기';
-        if (!camelsWatered) return hasWater ? '물동이에 물을 가득 담았음' : '두레박으로 시원한 우물물 긷기';
+        // 물을 이미 길었거나(구유에 부을 차례) 선물까지 마쳤으면 지금 우물에서 할 일이 없다
+        if (!camelsWatered) return hasWater ? null : '두레박으로 시원한 우물물 긷기';
         if (!gaveGifts) return '리브가에게 금 코걸이와 손목고리 선사하기';
-        return '기쁨으로 물을 마신 우물터 바라보기';
+        return null;
       },
+      goal: () => !prayedAtWell || (!camelsWatered && !hasWater) || (camelsWatered && !gaveGifts),
       act: () => {
         // 기도하기
         if (!prayedAtWell) {
@@ -339,9 +347,10 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       r: 2.4,
       label: () => {
         if (!prayedAtWell) return null;
-        if (wateredLeft) return '왼쪽 물구유가 가득 차 있음';
+        if (wateredLeft) return null;
         return hasWater ? '왼쪽 물구유에 물 붓기' : '우물에서 물을 먼저 길어오기';
       },
+      goal: () => hasWater && !wateredLeft,
       act: () => {
         if (!hasWater) {
           hud.toast('need-water-left', null, '먼저 우물에서 물동이에 물을 길어와야 합니다.');
@@ -369,9 +378,10 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       r: 2.4,
       label: () => {
         if (!prayedAtWell) return null;
-        if (wateredRight) return '오른쪽 물구유가 가득 차 있음';
+        if (wateredRight) return null;
         return hasWater ? '오른쪽 물구유에 물 붓기' : '우물에서 물을 먼저 길어오기';
       },
+      goal: () => hasWater && !wateredRight,
       act: () => {
         if (!hasWater) {
           hud.toast('need-water-right', null, '먼저 우물에서 물동이에 물을 길어와야 합니다.');
@@ -398,6 +408,7 @@ function setupBook6ActionsCore(ctx: Book6ActionContext): void {
       height: 1.4,
       r: 3.0,
       label: () => (returning ? null : gaveGifts ? '리브가와 함께 가나안 네게브 들판으로 향하기' : '선물을 전한 후 가나안으로 출발하기'),
+      goal: () => gaveGifts && !returning,
       act: () => {
         if (!gaveGifts) {
           hud.toast('gifts-first', null, '먼저 리브가에게 감사의 금 장신구를 선사해야 합니다.');

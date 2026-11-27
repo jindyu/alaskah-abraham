@@ -81,7 +81,8 @@ export function createBook6FinaleTableauSteps(c: SceneContext, trait: Trait): St
         a.face({ x: L.propAt[0], z: L.propAt[1] });
         root?.add(a.root);
       }
-      c.audio.playSfx('ui_confirm');
+      c.audio.playSfx('ending_resolve');
+      c.particles?.emit('glory_sparkles', L.propAt[0], 1.0, L.propAt[1], 24);
     } },
     { animate: 1.6, frame: (p: number) => {
       const e = p * p * (3 - 2 * p);

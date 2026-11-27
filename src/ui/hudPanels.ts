@@ -3,7 +3,7 @@ import { GOAL_MAX_LINES, BANNER_H, type Hud, type Prompt } from './hud';
 import { touchClusterTopCss } from './touchControls';
 import { TOAST_LINE_H, TOAST_H, TOAST_GAP, toastCenterX, toastHeight, toastSlideY, toastSpan } from './toastLayout';
 import { dev, frame, pooledFrame, hudScale, inset, snapRect } from './uiScale';
-import { centerY, densityOf, drawDigits } from './pixelText';
+import { centerY, densityOf, drawDigits, inkRows } from './pixelText';
 import { ACCENT, ACCENT_LIGHT, CREAM, INK, INK_SOFT, INK_WARM, OUTLINE, PAPER, PAPER_LIGHT, PAPER_SHADOW, RULE, WOOD, WOOD_LIGHT } from './theme';
 import { wrapLines, wrapParagraphs } from './wrap';
 import { tr } from '../i18n/tr';
@@ -65,7 +65,7 @@ export function goalPanel(hud: Hud, text: string, y0: number) {
   // 자동 진행도 감지 또는 명시적 goalProgress
   const prog = hud.goalProgress || (autoProgress(text) ? autoProg : null);
   const hasProg = !!(prog && prog.total > 0);
-  const progH = hasProg ? 16 + hud.grow(9) : 0;
+  const progH = hasProg ? 21 + hud.grow(9) : 0; // 수치 글자 + 3px 틈 + 바(5) + 아래 여백
 
   const base = Math.max(160, Math.min(hud.wide(320), Math.round(hud.w * 0.44)) - 18);
   const floor = hud.touch ? hud.h - hud.edge.bottom - Math.ceil(touchClusterTopCss(hud.cssH, hud.cssH > hud.cssW * 1.15) / hud.cssScale) - 4 : Infinity;
@@ -199,13 +199,15 @@ export function goalPanel(hud: Hud, text: string, y0: number) {
   // 진행도 바 (Progress Bar)
   if (hasProg && prog) {
     const barX = x0 + 9, barW = W - 18, barH = 5;
-    const barY = nextY + 7 + hud.grow(9);
 
     // 수치 레이블
     progStrings(prog.current, prog.total);
     const progStr = prog.label ?? pgFull;
     const progTxt = hud.txt(progStr, 9, INK_WARM);
     hud.put(progTxt, x0 + W - 9 - hud.tw(progTxt), nextY + 1);
+    // 바는 수치 글자의 실제 잉크 아래로 3px 띄운다 (0/2 가 바에 붙지 않게)
+    const inkBottom = (inkRows(progTxt).bottom + 1) / densityOf(progTxt);
+    const barY = Math.max(nextY + 7 + hud.grow(9), Math.ceil(nextY + 1 + inkBottom + 3));
 
     // 바 테두리 및 홈
     g.fillStyle = OUTLINE; g.fillRect(barX, barY, barW, barH);

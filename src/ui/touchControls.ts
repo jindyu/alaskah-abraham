@@ -88,6 +88,11 @@ const CSS = `
 .abraham-g2{right:calc(var(--sr) + var(--sm) + var(--gap));bottom:calc(var(--sb) + var(--act) + var(--gap))}
 .abraham-g3{right:var(--sr);bottom:calc(var(--sb) + var(--act) + var(--gap))}
 }
+/* 좁은 세로 화면(≤360px): 단추 글자가 원 테두리에 닿지 않게 글자를 조금 줄이고 안쪽 여백을 둔다 (단추 크기·배치는 그대로) */
+@media (orientation:portrait) and (max-width:360px){
+.abraham-sm{font-size:11px;padding:0 4px}
+.abraham-act{font-size:16px;padding:0 6px}
+}
 `;
 
 /**

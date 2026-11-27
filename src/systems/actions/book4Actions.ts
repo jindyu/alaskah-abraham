@@ -110,6 +110,7 @@ function setupThreeVisitors(ctx: Book4ActionContext): void {
     height: 1.2,
     r: 2.4,
     label: () => (feetWashed ? null : '우물에서 세 나그네 발 씻길 물 긷기'),
+    goal: () => !feetWashed,
     act: () => {
       if (feetWashed) return;
       feetWashed = true;
@@ -126,6 +127,7 @@ function setupThreeVisitors(ctx: Book4ActionContext): void {
     height: 1.2,
     r: 2.4,
     label: () => (breadBaked ? null : '장막 화덕에서 고운 가루 세 스아로 떡 굽기'),
+    goal: () => feetWashed && !breadBaked,
     act: () => {
       if (!feetWashed) {
         hud.toast('wash-first', null, '먼저 우물에서 물을 길어 손님들의 발을 씻기십시오.');
@@ -148,6 +150,7 @@ function setupThreeVisitors(ctx: Book4ActionContext): void {
     height: 1.2,
     r: 2.5,
     label: () => (feastServed ? null : '세 나그네에게 살진 송아지 오찬 대접하기'),
+    goal: () => breadBaked && !feastServed,
     act: () => {
       if (!breadBaked) {
         hud.toast('bread-first', null, '먼저 화덕에서 따뜻한 떡을 구워와야 합니다.');
@@ -184,6 +187,7 @@ function setupThreeVisitors(ctx: Book4ActionContext): void {
     height: 1.4,
     r: 2.8,
     label: () => (interceding ? null : feastServed ? '소돔을 향한 중보 기도 드리기 (의인 10명)' : '오찬 대접 후 중보 기도로 나아가기'),
+    goal: () => feastServed && !interceding,
     act: () => {
       if (!feastServed) {
         hud.toast('serve-first', null, '먼저 세 나그네에게 오찬을 극진히 대접하십시오.');
@@ -233,6 +237,7 @@ function setupSodomLaws(ctx: Book4ActionContext): void {
     height: 1.4,
     r: 3.0,
     label: () => (seen ? null : '소돔 성문 재판석 살피기'),
+    goal: () => !seen,
     act: () => {
       if (seen) return;
       seen = true;
@@ -284,6 +289,7 @@ function setupSodomFall(ctx: Book4ActionContext): void {
     height: 1.2,
     r: 2.5,
     label: () => (defendedDoor ? null : '가옥 문 앞 폭도들 막아서기'),
+    goal: () => !defendedDoor,
     act: () => {
       if (defendedDoor) return;
       defendedDoor = true;
@@ -300,6 +306,7 @@ function setupSodomFall(ctx: Book4ActionContext): void {
     height: 1.2,
     r: 2.4,
     label: () => (familyWarned ? null : '가족과 사위들에게 속히 떠나라 경고하기'),
+    goal: () => defendedDoor && !familyWarned,
     act: () => {
       if (!defendedDoor) {
         hud.toast('door-first', null, '먼저 문밖의 폭도들을 막아야 합니다.');
@@ -319,6 +326,7 @@ function setupSodomFall(ctx: Book4ActionContext): void {
     height: 1.4,
     r: 3.0,
     label: () => (escapedGate ? null : '천사의 손을 잡고 성문 밖으로 대피하기'),
+    goal: () => familyWarned && !escapedGate,
     act: () => {
       if (!familyWarned) {
         hud.toast('warn-first', null, '먼저 가족들에게 성의 멸망을 경고해야 합니다.');
@@ -340,6 +348,7 @@ function setupSodomFall(ctx: Book4ActionContext): void {
     height: 1.6,
     r: 3.0,
     label: () => (fled ? null : escapedGate ? '소알을 향해 언덕길 탈출하기' : '성문 밖으로 나온 뒤 탈출하기'),
+    goal: () => escapedGate && !fled,
     act: () => {
       if (!escapedGate) {
         hud.toast('gate-first', null, '먼저 천사의 인도로 성문 밖으로 피해야 합니다.');
@@ -370,6 +379,7 @@ function setupAbrahamsDawn(ctx: Book4ActionContext): void {
     height: 1.4,
     r: 2.8,
     label: () => (looked ? null : '새벽 언덕에서 소돔 쪽 바라보기'),
+    goal: () => !looked,
     act: () => {
       if (looked) return;
       looked = true;

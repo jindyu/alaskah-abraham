@@ -358,7 +358,9 @@ export function createFurnaceMiracleSteps(c: SceneContext): Step[] {
       c.audio.playSfx('kindling_fire');
       c.audio.playSfx('battle_shout');
       c.particles?.emit('inferno_flame', 0, 2.0, -3.5, 40);
-      c.particles?.emit('furnace_smoke', 0, 6.4, -6.4, 35);
+      // 좌우 쌍굴뚝(x=±4.2) 위로 연기 (가운데 굴뚝은 니므롯 테라스 시야를 위해 없앴다)
+      c.particles?.emit('furnace_smoke', -4.2, 6.4, -6.4, 18);
+      c.particles?.emit('furnace_smoke', 4.2, 6.4, -6.4, 18);
       execGuard1?.setPose('fallen');
       execGuard2?.setPose('fallen');
     } },
