@@ -46,6 +46,12 @@
 | R3 1권 장별 분리 | Claude 하위 에이전트 | `book1Actions·book1Beats·book1Scenes`, `actionWiring` | 완료 | 13장 모두 자기 행동, 세 선택 플래그가 일반 경로에서 설정, 풀무불 다니엘서 오인용 교정·전승 표지 |
 | R3 컷신 파이프라인 | Claude 하위 에이전트 | `systems/cutscene/*`, `frameLoop`, `chapterPlayback` | 완료 | 레터박스, 0.6초 넘기기 보호, 음성 길이만큼 자막 유지, 카메라 보간, 연출→대본 즉시 연결, 끝날 때 기울기·제목·초점 정리(→ 놀이 중 화면이 원경 배율로 남던 누수 해결) |
 | R3 무대 2차 | Gemini 4 Neon | `moriah·moriahRock`, `siddimHobah·siddimCliffs`, `sodom` | 완료 | 모리아 불규칙 암석, 싯딤 사암 절벽·역청 구덩이, 소돔 멸망 연기·유황불은 멸망 장면에서만 |
+| R4 독립 재평가 | Codex gpt-6-astra(사용성·플레이), Gemini 4 Neon(구성·연출, 비주얼) | 읽기 전용 | 완료 (5302f34) | 아래 「재평가 점수」 |
+| R5 저장·입력 수명 | Claude 하위 에이전트 | `game/chapterLog·saveSession·chapterFlow·createGame·playerMotion·menus·frameLoop`, `cutscene` | 완료 58e4798 | 선택 연쇄 중 저장 복원, 장 경계 저장, 다시 하기 저장, 예약 이동, 이어하기 위치, 키 반복, Esc 일시정지, 아우트로 반복 |
+| R5 진입 서술 | Claude 하위 에이전트 | `chapterPlayback`, `staging.json`, `chapterStaging` | 완료 2fc2129 | 장 진입 서술 한 번, 도입 27곳 결과 스포일러 제거, 비트별 효과음 |
+| R5 목표 핀·HUD | Claude 하위 에이전트 | `book2~6Actions`, `guidance`, `ui/hud*·theme·touchControls` | 완료 2e10c14 | 필수 단계 목표 표식, 대화 중 표시 숨김, 잉크색 강조, 세로 장 선택 |
+| R5 핵심 컷신 연출 | Gemini 4 Neon | `book2~6Scenes`, `consequenceScenes` | 완료 2e10c14 | 5대 장면 인물 동작·카메라·효과음, 제목 1초 뒤 내림 |
+| R5 약한 무대 | Gemini 4 Neon + Claude | `esauCamp·urPalace·haran·furnace·dressing`, `world/props` | 완료 e3dbd7c | 통나무 재질, 에서 캠프·왕궁 구도, 하란 풀밭, 풀무불 쌍굴뚝 |
 | 다음 | 미배정 | — | 대기 | 실조작 기반 독립 재평가(같은 리비전), 모리아 높이감, 4권 이외 결과 컷신의 인물 동작, 1권 진입 대본 길이 |
 
 ### 기준 점수 (2026-11-26, 리비전 `4223d87`)
@@ -59,6 +65,18 @@
 | 비주얼 | 5.5 | Gemini 4 Neon (+Claude 교차 확인) | 화면 아래 25~45%가 빈 땅·민둥 경사벽, 모리아=직육면체 탑, 나홀=검은 사각 성문, 싯딤 평판 절벽. 애굽·우르는 양호 |
 | 사용성 | 4.0 (코드) / 6.0 (화면) | Codex / Gemini 4 Neon | 선택 후 저장이 선택 전으로 복원, 클릭으로 대사 진행 불가, 도감 C 키 즉시 닫힘, 목표 핀이 완료한 대상을 가리킴, 미니맵이 전 무대에서 우르 |
 | 연출·사운드 | 5.0 | Gemini 4 Neon (+Claude 확인) | 하나님 음성 연출이 초상 대화창으로 출력, 컷신 음성 60/143 무음(매니페스트 불일치), 2~6권 컷신에 인물 동작 없음, 레터박스 미사용, 환경음 하드컷 |
+
+### 재평가 점수 (2026-11-27, 리비전 `5302f34`, R1~R3 반영 후)
+
+| 관점 | 기준 → 재평가 | 리뷰어 | 남은 핵심 |
+|---|---|---|---|
+| 구성·페이싱 | 4.5 → 6.0 | Gemini 4 Neon | 장 진입 2~3중 서술(→ R5 해결), 도입 연출의 결과 스포일러(→ R5), 결말 반복(→ R5) |
+| 플레이 깊이 | 5.0 → 6.0 | Codex | 146개 행동 지점 모두 도달 가능. 여전히 '읽고 E' 위주인 장, 같은 결과로 합쳐지는 선택 |
+| 비주얼 | 5.5 → 6.5 | Gemini 4 Neon | 흰 통나무(→ R5), 에서 캠프·우르 왕궁·하란(→ R5), 풀무불 니므롯 가림(→ R5) |
+| 사용성 | 4.0/6.0 → 6.0/7.0 | Codex / Gemini 4 Neon | 이어하기·장 경계 저장(→ R5), 목표 핀 불일치(→ R5), 긴 대사 다시 읽기 없음 |
+| 연출·사운드 | 5.0 → 5.5 | Gemini 4 Neon | 2~6권 컷신 정지 화면(→ R5 일부), 1권 컷신 무음 약 68줄 |
+
+여전히 코드·정지 캡처 기반 추정이다. R5 반영 후 같은 리비전에서 실조작 평가가 필요하다.
 
 교차 확인으로 사실을 확인한 결함: 직접 대입한 `hud.choice` 선택이 기록·재생되지 않음(`chapterLog.ts` wrapHud), 컷신 라우트에 포인터 처리 없음(`menus.ts`), C 키 이중 처리(`createGame.ts`·`menus.ts`), `'voice'` 자막보다 초상 검사가 먼저(`hudDialogue.ts`), `fire_ember` 미등록 효과, `hud.letterbox` 미설정, 음성 60/143 미일치.
 
