@@ -5,7 +5,7 @@
       "chapter": 0,
       "calls": 114,
       "minCalls": 62,
-      "triangles": 182348,
+      "triangles": 182240,
       "geometries": 165,
       "textures": 42,
       "meshes": 220,
@@ -29,9 +29,9 @@
     "ur_furnace": {
       "book": 1,
       "chapter": 7,
-      "calls": 158,
+      "calls": 159,
       "minCalls": 85,
-      "triangles": 49602,
+      "triangles": 49614,
       "geometries": 96,
       "textures": 43,
       "meshes": 144,
@@ -120,9 +120,9 @@
     "beersheba": {
       "book": 3,
       "chapter": 1,
-      "calls": 101,
+      "calls": 99,
       "minCalls": 57,
-      "triangles": 141134,
+      "triangles": 141066,
       "geometries": 74,
       "textures": 48,
       "meshes": 122,
@@ -161,7 +161,7 @@
       "chapter": 0,
       "calls": 67,
       "minCalls": 42,
-      "triangles": 165900,
+      "triangles": 165888,
       "geometries": 40,
       "textures": 49,
       "meshes": 75,
@@ -185,13 +185,13 @@
   },
   "heap": {
     "ur_workshop": {
-      "seconds": 8.1,
-      "retainedGrowthMB": 0.09,
+      "seconds": 8,
+      "retainedGrowthMB": 0.08,
       "allocRateMBs": 0.89
     },
     "ur_palace": {
       "seconds": 8,
-      "retainedGrowthMB": 0.09,
+      "retainedGrowthMB": 0.11,
       "allocRateMBs": 1.18
     },
     "ur_furnace": {
@@ -200,19 +200,19 @@
       "allocRateMBs": 1.33
     },
     "haran": {
-      "seconds": 8.1,
+      "seconds": 8,
       "retainedGrowthMB": 0.02,
       "allocRateMBs": 0.98
     },
     "esau_camp": {
       "seconds": 8,
-      "retainedGrowthMB": 0.1,
+      "retainedGrowthMB": 0.09,
       "allocRateMBs": 0.78
     },
     "shechem_bethel": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.05,
-      "allocRateMBs": 0.72
+      "retainedGrowthMB": 0.06,
+      "allocRateMBs": 0.71
     },
     "egypt": {
       "seconds": 8.1,
@@ -220,38 +220,38 @@
       "allocRateMBs": 0.8
     },
     "siddim_hobah": {
-      "seconds": 8.1,
-      "retainedGrowthMB": 0.04,
+      "seconds": 8,
+      "retainedGrowthMB": 0.03,
       "allocRateMBs": 1.58
     },
     "mamre": {
-      "seconds": 8.1,
-      "retainedGrowthMB": 0.08,
-      "allocRateMBs": 1.02
+      "seconds": 8,
+      "retainedGrowthMB": 0.09,
+      "allocRateMBs": 1.01
     },
     "beersheba": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.04,
+      "retainedGrowthMB": 0.02,
       "allocRateMBs": 0.91
     },
     "sodom": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.08,
+      "retainedGrowthMB": 0.09,
       "allocRateMBs": 1.2
     },
     "moriah": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.05,
+      "retainedGrowthMB": 0.04,
       "allocRateMBs": 0.73
     },
     "hebron_machpelah": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.1,
+      "retainedGrowthMB": 0.09,
       "allocRateMBs": 0.71
     },
     "nahor_well": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.04,
+      "retainedGrowthMB": 0.03,
       "allocRateMBs": 0.84
     }
   },
