@@ -22,6 +22,7 @@ import { SAFETY_NET_ID } from './guidance';
 import { MINIMAP_LABELS, type Region } from './atmosphere';
 import { sceneKeyFor, type SceneKey } from './chapterRouter';
 import { cancelTimers } from './timers';
+import { toggleChapterSelect } from './panelToggles';
 import { nextChapterTarget, clampTarget, entersFinale } from './progression';
 import { wrapCutscene, wrapHud, wrapQuiet, type ChapterLog } from './chapterLog';
 import { wireChapterActions } from './actionWiring';
@@ -66,6 +67,13 @@ export interface ChapterFlowDeps {
   sceneCtx: SceneContext;
   applyAtmosphere(region: Region, stageId: StageId): void;
   setHero(hero: ProtagonistId): void;
+  /**
+   * 장을 불러올 때마다(상태·무대가 새 장으로 바뀐 직후, 들어가는 연출이 시작되기 전) 부른다.
+   * boot = 판을 연 첫 불러오기(이어하기 재생 전). 이전 장의 클릭 이동 취소·장 경계 저장에 쓴다.
+   */
+  onChapterLoaded?(boot: boolean): void;
+  /** 이야기를 모두 마쳤을 때(아우트로를 끝냄) 끝난 상태로 둔다 — 기본은 장 선택을 연다 */
+  onStoryFinished?(): void;
 }
 
 export interface ChapterFlow {
@@ -226,12 +234,22 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       return;
     }
     if (target.ending) {
-      // 아우트로를 마칠 때: 맺음말을 아직 보지 않았으면(장 선택으로 바로 들어온 경우) 여기서 보이고, 봤으면 배너만
-      if (!summaryShown) { showSummary(() => loadChapter(target.book, target.chapter)); return; }
+      // 아우트로를 마칠 때: 맺음말을 아직 보지 않았으면(장 선택으로 바로 들어온 경우) 여기서 보이고, 봤으면 배너만.
+      // 그 뒤에는 아우트로를 다시 불러오지 않고 끝난 상태로 둔다 (예전에는 아우트로(7,0)를 되풀이해 불러왔다)
+      if (!summaryShown) { showSummary(finishStory); return; }
       const ep = epilogueFor(state.picks);
       hud.celebrate(ep.title, ep.sub);
+      finishStory();
+      return;
     }
     loadChapter(target.book, target.chapter);
+  }
+
+  /** 이야기를 모두 마침: 진행 중이던 지연 실행을 끊고 장 선택을 연다(이미 열려 있으면 그대로) */
+  function finishStory(): void {
+    cancelTimers();
+    if (d.onStoryFinished) { d.onStoryFinished(); return; }
+    if (!hud.chapterSelect.open) toggleChapterSelect(hud, state.book, state.chapter);
   }
 
   function loadChapter(bookIdx: number, chapterIdx: number, forceLoop = false): void {
@@ -243,13 +261,15 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
   function loadChapterCore(bookIdx: number, chapterIdx: number, forceLoop: boolean): void {
     cancelTimers(); // 이전 장에서 걸어 둔 대사·선택지 지연 실행을 무효화
-    if (loads++ > 0) state.resumeStageId = null; // 이어하기의 첫 장이 아니면 저장 당시 무대는 무관
+    const boot = loads++ === 0;
+    if (!boot) state.resumeStageId = null; // 이어하기의 첫 장이 아니면 저장 당시 무대는 무관
     loopWired = false;
     chapterMemo.clear();
     hud.clearToasts(); // 이전 장의 도감·획득 알림이 새 장 화면에 남지 않게
     state.chapterSigs.clear();
     chapterLog.reset();
-    state.forceLoop = forceLoop;
+    // 첫 불러오기(이어하기)는 저장에서 되살린 '다시 하는 중' 상태를 이어 쓴다 (장 선택으로 끝낸 장을 다시 하던 저장)
+    state.forceLoop = forceLoop || (boot && state.forceLoop);
     const target = clampTarget(BOOKS, bookIdx, chapterIdx);
     state.book = target.book;
     state.chapter = target.chapter;
@@ -277,6 +297,9 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     hud.goal = ctx.defaultGoal;
     audio.playBgm(stage.bgm);
     audio.playAmbience(stage.ambience);
+
+    // 들어가는 연출이 시작되기 전: 이전 장의 클릭 이동을 끊고, 장 경계(끝낸 장 포함)를 저장한다
+    if (d.onChapterLoaded) d.onChapterLoaded(boot);
 
     // 1권: 장마다 그 장의 행동(우르 공방 세 장 + 단계형 루프)을 걸고, 들어올 때 연출을 먼저 보인다
     if (state.book === 1) {

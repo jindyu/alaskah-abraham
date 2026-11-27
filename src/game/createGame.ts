@@ -34,7 +34,7 @@ import { createLights } from './gameLights';
 import { appearanceFor } from './protagonists';
 import { createChapterFlow, stageForMapId, type ChapterFlow } from './chapterFlow';
 import { createSaveSession, hasSeenHelp, markHelpSeen, resumeFromSave } from './saveSession';
-import { createWalkState } from './playerMotion';
+import { cancelWalk, createWalkState } from './playerMotion';
 import { createFrameLoop, type InputState } from './frameLoop';
 
 /** Cutscene.key 에 넘길 넘기기 키 (code·repeat 만 본다) */
@@ -147,6 +147,11 @@ export function createGame(): void {
   flow = createChapterFlow({
     state, hasSave: !!loaded, hud, audio, crowd, particles, interactions, cutscene, cutsceneEngine,
     stageManager, player, chapterLog, sceneCtx, applyAtmosphere, setHero,
+    // 장이 바뀌면 이전 장 대상으로 가던 클릭 이동을 끊고, 첫 불러오기(이어하기 재생 전)가 아니면 장 경계를 저장한다
+    onChapterLoaded: (boot) => {
+      cancelWalk(input.walk);
+      if (!boot) lifecycle.chapterBoundary();
+    },
   });
 
   // ── 저장 수명주기 (saveSession.ts) ──
@@ -187,7 +192,7 @@ export function createGame(): void {
       if (cutsceneEngine.running || cutscene.running) { skipOrAdvance(); return; }
       const p = a.pos(); walk.on = true; walk.x = p.x; walk.z = p.z; walk.act = a;
     },
-    cancel: () => { walk.on = false; walk.act = null; },
+    cancel: () => { cancelWalk(walk); },
   };
 
   hud.onBlip = (speaker) => { audio.playVoiceBlip(speaker); };
@@ -227,7 +232,7 @@ export function createGame(): void {
   }
 
   flow.loadChapter(state.book, state.chapter);
-  if (loaded) resumeFromSave(loaded, state, player, interactions, chapterLog, hud);
+  if (loaded) resumeFromSave(loaded, state, player, interactions, chapterLog, hud, cutscene);
 
   // 프레임 루프가 매 프레임 부르는 터치 연결: 메뉴 중 가림 + 컷신 중에는 스틱·작은 단추를 숨기고 행동 단추만 (할당 없음)
   const touchFrame = {

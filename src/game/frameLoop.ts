@@ -119,6 +119,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     pr.resetTilt();
     hud.cinematicTitle = null;
     cameraFocus.set(0, 0, 0);
+    // 연출용 액터를 쓰려고 플레이어를 숨긴 장면이 중간에 끊겨도 플레이어가 사라진 채 남지 않게
+    player.root.visible = true;
   };
   const moveInput: MoveInput = { x: 0, z: 0, run: false };
   const EMPTY: { x: number; z: number; r: number }[] = [];
@@ -138,10 +140,11 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     // 전체 화면 메뉴가 열려 있는 동안은 터치 단추가 메뉴 위에 떠서 잘못 눌리지 않게 숨긴다 (닫기는 메뉴 안의 ✕·바깥 탭)
     if (touch.visible) touch.suppress(anyMenuOpen(hud));
 
-    // 컷신 및 군중 업데이트
-    if (cutsceneEngine.running) cutsceneEngine.update(dt);
+    // 컷신 및 군중 업데이트. 일시정지·장 선택·도움말·도감이 열려 있는 동안은 컷신 시간을 멈춘다 (메뉴 뒤에서 대사가 흘러가지 않게)
+    const menuPaused = anyMenuOpen(hud);
+    if (cutsceneEngine.running && !menuPaused) cutsceneEngine.update(dt);
     if (cutscene.running) {
-      cutscene.update(dt);
+      if (!menuPaused) cutscene.update(dt);
       hud.caption = cutscene.caption;
     } else if (!cutsceneEngine.running) {
       hud.caption = null;
@@ -188,7 +191,7 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     // 플레이어 이동 (컷신·메뉴 중이 아닐 때만)
     const col = st?.col ?? d.dummyCol;
     if (!inAnyCutscene && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open && !hud.choice) {
-      resolveMove(input.keys, input.walk, p.x, p.z, moveInput);
+      resolveMove(input.keys, input.walk, p.x, p.z, moveInput, interactions);
       player.update(dt, moveInput, col, EMPTY);
       input.aimed = interactions.nearest(p.x, p.z, player.facing);
     } else {

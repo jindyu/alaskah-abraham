@@ -311,13 +311,15 @@ export function installMenus(d: MenuDeps): void {
     get open() { return cutsceneEngine.running || cutscene.running; },
     key(e) {
       // 장 선택은 컷신 중에도 열 수 있다. Esc 는 연출 컷신에서는 구간 건너뛰기, 대본 대사 중에는 일시정지
-      if (e.code === 'Tab' || (e.code === 'Escape' && !cutscene.running)) return false;
+      // 넘길 구간이 없는 연출에서도 Esc 는 일시정지로 (터치의 메뉴 단추도 Esc 를 보낸다)
+      if (e.code === 'Tab' || (e.code === 'Escape' && !(cutscene.running && cutscene.canSkipRegion()))) return false;
       if (cutscene.running) {
         cutscene.key(e);
         return true;
       }
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
-        cutsceneEngine.advance();
+        // 길게 누른 키의 반복 입력은 대사를 연달아 넘기지 않게 버린다 (삼키기만 한다)
+        if (!e.repeat) cutsceneEngine.advance();
         return true;
       }
       return false;

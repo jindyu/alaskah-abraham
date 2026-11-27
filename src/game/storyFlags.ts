@@ -8,6 +8,7 @@ import ledger from '../data/ledger.json';
  *  - `pick:<단계 id>` = 갈래 이름  이후 장의 대사·할 일이 읽는 선택
  *  - `chlog:<권:장|…>` = true    이 장 안의 진행 기록 (입력 재생용)
  *  - `codex:<항목 id>` = true     해금한 성경·미드라시 도감 항목
+ *  - `replay:<권:장>` = true     장 선택으로 끝낸 장을 다시 하는 중 (이어하기 때 상호작용 루프를 비우지 않는다)
  */
 export interface StoryState {
   loopsDone: ReadonlySet<string>;
@@ -16,13 +17,19 @@ export interface StoryState {
   chapterLog: { book: number; chapter: number; entries: ReadonlyArray<LogEntry> };
   /** 해금한 도감 항목 id (없으면 저장하지 않음) */
   codex?: Iterable<string>;
+  /** 지금 장을 장 선택으로 다시 하는 중인가 (state.forceLoop) */
+  forceLoop?: boolean;
 }
+
+/** 다시 하는 중인 장의 플래그 키 */
+export function replayFlagKey(book: number, chapter: number): string { return `replay:${book}:${chapter}`; }
 
 export function buildFlags(s: StoryState): Record<string, boolean | string> {
   const f: Record<string, boolean | string> = {};
   for (const [id, tag] of s.picks) f['pick:' + id] = tag;
   for (const sig of s.loopsDone) f['loop:' + sig] = true;
   if (s.codex) for (const id of s.codex) f['codex:' + id] = true;
+  if (s.forceLoop) f[replayFlagKey(s.chapterLog.book, s.chapterLog.chapter)] = true;
   if (s.chapterLog.entries.length > 0) {
     const lg = serializeLog(s.chapterLog.book, s.chapterLog.chapter, s.chapterLog.entries);
     if (lg) f['chlog:' + lg] = true;

@@ -96,9 +96,10 @@ describe('#1 hud.choice 를 직접 열어도 선택이 기록·재생된다 (wra
     const b = harness(s2);
     b.flow.loadChapter(s2.book, s2.chapter);
     resumeFromSave(saved, s2, b.player as any, b.interactions, b.log, b.hud);
-    expect(b.interactions.get('ephron_scale')!.label()).toBe('에브론과의 정당한 매매 증서 확인하기');
+    // 매입(선택)이 이 장의 끝이다: 재생이 매입 장면을 곧바로 끝내면 두 번째 누름 없이 다음 장(이삭의 위로)으로 넘어간다
+    expect([s2.book, s2.chapter]).toEqual([6, 2]);
+    expect(b.interactions.get('ephron_scale')).toBeUndefined();
     expect(b.hud.choice).toBeFalsy(); // 재생이 선택지를 화면에 남기지 않는다
-    expect(b.log.entries).toEqual(a.log.entries);
   });
 });
 
@@ -110,7 +111,7 @@ describe('#2 장 대본이 끝나도 되살린 진행이 지워지지 않고, �
     h.flow.loadChapter(6, 0);
     h.interactions.get('machpelah_tomb')!.act();
     h.flow.setupInteractiveLoop(); // 컷신 엔진이 대본을 마칠 때 부르는 것
-    expect(h.interactions.get('machpelah_tomb')!.label()).toBe('사라와의 평생 믿음의 동행 묵상하기');
+    expect(h.interactions.get('machpelah_tomb')!.label()).toBeNull(); // 애도를 마친 상태 유지 (자막 뒤 곧바로 장이 끝난다)
     expect(h.hud.goalProgress?.current).toBe(1);
   });
 
@@ -141,7 +142,8 @@ describe('#3 6권은 장마다 그 장의 사건만 — 애도로 되돌아가�
     h.flow.loadChapter(6, 0);
     expect(ids(h.interactions)).toEqual(['machpelah_tomb']);
     h.interactions.get('machpelah_tomb')!.act(); // 애도
-    h.interactions.get('machpelah_tomb')!.act(); // 묵상을 마치고 다음 이야기로
+    // 애도 자막이 끝나면 두 번째 누름 없이 곧바로 다음 장으로
+    h.played.filter((p) => p.tag === undefined).pop()?.onDone?.();
     expect([s.book, s.chapter]).toEqual([6, 1]);
     expect(ids(h.interactions)).toEqual(['ephron_scale']);
     expect(h.interactions.get('machpelah_tomb')).toBeUndefined();

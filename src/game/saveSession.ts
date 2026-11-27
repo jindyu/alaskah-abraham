@@ -7,6 +7,7 @@ import { SaveLifecycle, saveFailText, SAVE_CONFLICT_TEXT, type WriteOutcome } fr
 import { isSlotLocked, writeSaveDetail, type SaveData, type WriteDetail } from '../systems/save';
 import { ChapterLog, parseLog } from './chapterLog';
 import { setReplayImmediate } from './timers';
+import { afterCutsceneEnds } from '../systems/cutscene/cutscene';
 import { buildFlags } from './storyFlags';
 import { anyMenuOpen } from './panelToggles';
 import { sessionGet, sessionSet } from './safeStorage';
@@ -27,7 +28,7 @@ export function buildSnapshot(
       book: state.book,
       chapter: state.chapter,
       hero: state.hero,
-      flags: buildFlags({ loopsDone: state.loopsDone, picks: state.picks, doneChapters: state.doneChapters, chapterLog: { book: state.book, chapter: state.chapter, entries: chapterLog.entries }, codex }),
+      flags: buildFlags({ loopsDone: state.loopsDone, picks: state.picks, doneChapters: state.doneChapters, chapterLog: { book: state.book, chapter: state.chapter, entries: chapterLog.entries }, codex, forceLoop: state.forceLoop }),
       done: [...state.doneChapters],
     },
     player: { x: px, z: pz },
@@ -75,8 +76,17 @@ export interface SaveSessionDeps {
   panelsOpen(): boolean;
 }
 
+/** 저장 수명주기 + 장 경계 저장 */
+export type SaveSession = SaveLifecycle & {
+  /**
+   * 장을 끝내고 새 장을 불러온 직후(그 장의 들어가는 연출이 시작되기 전) 부른다: 새 장의 출발 상태(끝낸 장 표시 포함)를
+   * 체크포인트로 잡고 곧바로 저장한다 — 들어가는 연출 중 탭을 닫아도 이전 장의 완료를 잃지 않게.
+   */
+  chapterBoundary(): void;
+};
+
 /** 저장 수명주기(자동 저장·탭 이탈 저장·다른 탭 충돌 안내)를 만들고 window/document 에 연결한다 */
-export function createSaveSession(d: SaveSessionDeps): SaveLifecycle {
+export function createSaveSession(d: SaveSessionDeps): SaveSession {
   const { state, hud, player, stageManager, chapterLog } = d;
   const snapshot = (): Omit<SaveData, 'version' | 'savedAt'> => {
     const p = player.root.position;
@@ -119,14 +129,24 @@ export function createSaveSession(d: SaveSessionDeps): SaveLifecycle {
       if (!busy() && !lifecycle.isReadOnly && !isSlotLocked(d.slot)) checkpoint = snapshot();
     } catch (e) { noteError('saveSession:checkpoint', e); }
   }, CHECKPOINT_MS);
-  return lifecycle;
+  const chapterBoundary = (): void => {
+    try {
+      if (chapterLog.replaying || lifecycle.isReadOnly || isSlotLocked(d.slot)) return;
+      checkpoint = snapshot();
+      lifecycle.save(true); // 컷신이 막 시작됐어도 장 경계의 상태는 일관되다 (성공하면 체크포인트는 비워진다)
+    } catch (e) { noteError('saveSession:chapterBoundary', e); }
+  };
+  return Object.assign(lifecycle, { chapterBoundary });
 }
 
 /**
  * 이어하기: 저장된 위치를 되살리고, 이 장의 행동 기록(chlog)을 즉시 재생해 진행을 복원한다.
  * 같은 권·장일 때만 위치를 되살린다. 끝에 사용자에게 알림 토스트를 띄운다.
  */
-export function resumeFromSave(loaded: SaveData, state: GameState, player: Player, interactions: Interactions, chapterLog: ChapterLog, hud: Hud): void {
+export function resumeFromSave(
+  loaded: SaveData, state: GameState, player: Player, interactions: Interactions, chapterLog: ChapterLog, hud: Hud,
+  cutscene?: { readonly running: boolean },
+): void {
   // 도감 해금을 먼저 되살린다 (재생 중 다시 해금될 때 축하·토스트가 나지 않게)
   restoreCodex(hud, state.codex);
   let replayed = 0;
@@ -136,9 +156,10 @@ export function resumeFromSave(loaded: SaveData, state: GameState, player: Playe
       const lg = parseLog(k.slice(6));
       if (!lg || lg.book !== state.book || lg.chapter !== state.chapter) continue;
       chapterLog.startReplay(lg.entries);
-      setReplayImmediate(true);
       try {
         for (const e of lg.entries) {
+          // 기록된 선택이 다 떨어져 진짜 선택지를 띄웠거나(재생이 일찍 끝남) 재생된 행동이 장을 끝냈으면 더 넣지 않는다
+          if (!chapterLog.replaying) break;
           if (e.k !== 'a') continue;
           const it = interactions.get(e.id);
           if (it) { it.act(); replayed++; }
@@ -147,7 +168,7 @@ export function resumeFromSave(loaded: SaveData, state: GameState, player: Playe
         console.error('장 진행 복원 중 오류', err);
       } finally {
         setReplayImmediate(false);
-        chapterLog.endReplay(lg.entries); // 끝나면 장 흐름이 저장 당시의 무대로 되돌린다 (onReplayEnd)
+        chapterLog.endReplay(lg.entries); // 끝나면 장 흐름이 저장 당시의 무대로 되돌린다 (onReplayEnd). 이미 끝났으면 아무것도 안 함
       }
     }
   }
@@ -163,6 +184,16 @@ export function resumeFromSave(loaded: SaveData, state: GameState, player: Playe
     player.root.position.x = loaded.player.x;
     player.root.position.z = loaded.player.z;
     restoredPos = true;
+    // 장에 들어올 때 시작한 연출(무대 연출의 걷기 등)이 아직 돌고 있으면 그것이 플레이어를 옮긴다 —
+    // 진행을 되살린 이어하기라면 연출이 끝난 뒤 저장 위치를 다시 놓는다 (그 사이 장이 바뀌었으면 하지 않는다)
+    if (replayed > 0 && cutscene?.running) {
+      const bk = state.book, ch = state.chapter, x = loaded.player.x, z = loaded.player.z;
+      afterCutsceneEnds(() => {
+        if (state.book !== bk || state.chapter !== ch) return;
+        player.root.position.x = x;
+        player.root.position.z = z;
+      });
+    }
   }
   const pos = `(${state.book}-${state.chapter + 1})`;
   if (replayed > 0) hud.toast('load', null, `${tr('이어서 시작한다')} ${pos} · ${tr('이 장의 진행을 되살렸다')}`, 0, 6);

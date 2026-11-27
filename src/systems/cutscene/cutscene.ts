@@ -140,6 +140,11 @@ export class Cutscene {
     }
   }
 
+  /** 지금 단계가 넘기기 구간(SKIP_BEGIN … SKIP_END) 안에 있어 Esc 가 구간 건너뛰기로 쓰이는가 (아니면 Esc 는 일시정지로) */
+  canSkipRegion(): boolean {
+    return this.running && this.regionEnd() >= 0;
+  }
+
   private regionEnd(): number {
     let begin = -1;
     for (let k = Math.min(this.i, this.steps.length - 1); k >= 0; k--) {

@@ -1,5 +1,6 @@
 import type { ProtagonistId } from '../entities/cast';
-import { restoreFlags } from './storyFlags';
+import { replayFlagKey, restoreFlags } from './storyFlags';
+import { parseLog } from './chapterLog';
 import type { SaveData } from '../systems/save';
 
 /**
@@ -42,7 +43,23 @@ export function createGameState(loaded: SaveData | null): GameState {
     resumeStageId: typeof loaded?.stageId === 'string' ? loaded.stageId : typeof loaded?.story?.stageId === 'string' ? loaded.story.stageId : null,
   };
   restoreFlags(loaded?.story?.flags, loaded?.story?.done, state);
+  state.forceLoop = resumesReplay(loaded?.story?.flags, state.book, state.chapter);
   return state;
+}
+
+/**
+ * 저장이 그 장을 다시 하는 중(장 선택으로 끝낸 장에 들어옴)이었나: 'replay:권:장' 플래그가 있거나,
+ * 그 장의 진행 기록(chlog)이 남아 있으면 참 — 진행 중이던 장의 루프를 이어하기에서 비우지 않게 (chapterFlow 의 첫 불러오기가 이 값을 이어 쓴다)
+ */
+export function resumesReplay(flags: Record<string, unknown> | undefined, book: number, chapter: number): boolean {
+  if (!flags) return false;
+  if (flags[replayFlagKey(book, chapter)] === true) return true;
+  for (const k of Object.keys(flags)) {
+    if (!k.startsWith('chlog:')) continue;
+    const lg = parseLog(k.slice(6));
+    if (lg && lg.book === book && lg.chapter === chapter && lg.entries.length > 0) return true;
+  }
+  return false;
 }
 
 /**
