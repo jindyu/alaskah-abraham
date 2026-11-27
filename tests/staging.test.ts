@@ -110,7 +110,11 @@ describe('직접 쓴 장면이 없던 장의 연출 (staging.json)', () => {
         expect(b.en && b.en.length > 0, b.ko).toBe(true);
         expect(dict[b.ko], `${b.ko.slice(0, 20)} 영어 번역 없음/불일치`).toBe(b.en);
         expect(/[가-힣]/.test(b.en!), `${b.ko.slice(0, 20)} 영어에 한글이 남음`).toBe(false);
-        if (b.src === 'tradition') expect(b.ko, '전해 오는 이야기 표지').toContain('전해오는 이야기');
+        // 1권은 본문에 표지 문구를 붙이지 않고 출처를 데이터(cite)로 둔다 (사용자 지시 2026-11-27, chapterSpec.test.ts)
+        if (b.src === 'tradition') {
+          if (s.book === 1) expect((b as { cite?: string }).cite, `${b.ko.slice(0, 20)} cite`).toBeTruthy();
+          else expect(b.ko, '전해 오는 이야기 표지').toContain('전해오는 이야기');
+        }
         if (b.src === 'bible') expect(b.ko.includes('전해오는 이야기'), '성경 본문에 전승 표지가 섞임').toBe(false);
       }
     }
