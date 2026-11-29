@@ -1,6 +1,7 @@
 import { serializeLog, type LogEntry } from './chapterLog';
 import { noteError } from '../core/diagnostics';
 import ledger from '../data/ledger.json';
+import { CHOICE_LEDGER, specTraits } from './choiceLedger';
 
 /**
  * story.flags / story.done 직렬화·복원 (순수). 저장 글에는 세 종류가 들어간다:
@@ -54,16 +55,23 @@ export function restoreFlags(
   }
 }
 
-/** 선택 갈래 이름 → 성향 (대단원 맺음말을 고르는 데 쓴다) */
-export const TRAIT_OF: Record<string, 'courage' | 'trust' | 'care'> = {
-  '담대히 선포': 'courage', '새벽에 서둘러': 'courage', '돌려 드림': 'courage',
-  '믿음으로 답함': 'trust', '하나님께 맡김': 'trust', '침묵으로 맞섬': 'trust', '할례 언약': 'trust',
+/** 2~6권 갈래 이름 → 성향 (1권 갈래는 장 명세의 trait 에서 채운다) */
+const LATER_TRAITS: Record<string, 'courage' | 'trust' | 'care'> = {
+  '돌려 드림': 'courage',
+  '믿음으로 답함': 'trust', '하나님께 맡김': 'trust', '할례 언약': 'trust',
   '활을 가르침': 'care', '지켜봐 줌': 'trust',
-  '곁에 앉음': 'care', '이스마엘을 위한 간구': 'care', '사라 이야기': 'care', '롯을 염려함': 'care', '아버지를 기리며': 'care', '이삭의 웃음': 'care',
+  '곁에 앉음': 'care', '이스마엘을 위한 간구': 'care', '사라 이야기': 'care', '롯을 염려함': 'care', '이삭의 웃음': 'care',
 };
 
-/** 성향이 없는 갈래(맺음말에 영향 없음) — 의도적으로 비운 것만 여기 둔다 (tests/storyFlags.test.ts 가 모든 갈래가 둘 중 한 곳에 있는지 검사) */
-export const NEUTRAL_TAGS: ReadonlySet<string> = new Set(['아무렇지 않게 떠남', '한 그릇 더']);
+/** 선택 갈래 이름 → 성향 (대단원 맺음말을 고르는 데 쓴다). 1권은 장 명세(chapterSpec/book1.json)의 갈래 trait 가 원본 */
+export const TRAIT_OF: Record<string, 'courage' | 'trust' | 'care'> = (() => {
+  const t: Record<string, 'courage' | 'trust' | 'care'> = { ...LATER_TRAITS };
+  for (const o of specTraits()) if (o.trait) t[o.tag] = o.trait;
+  return t;
+})();
+
+/** 성향이 없는 갈래(맺음말에 영향 없음) — 명세에서 trait 를 null 로 둔 갈래만 (tests/storyFlags.test.ts 가 모든 갈래가 둘 중 한 곳에 있는지 검사) */
+export const NEUTRAL_TAGS: ReadonlySet<string> = new Set(specTraits().filter((o) => !o.trait).map((o) => o.tag));
 
 export interface Epilogue { title: string; sub: string }
 
@@ -147,7 +155,7 @@ export function epilogueLines(picks: ReadonlyMap<string, string>): string[] {
  * 선택을 남기는 단계 id 를 이야기 순서대로 (dominantTrait 의 동률 판정이 '가장 최근 선택'이므로 순서가 중요하다).
  * getTrait 가 연결되지 않은 액션 모듈(예: 5권)이 getPick 만으로 같은 성향을 다시 계산하는 데 쓴다.
  */
-export const PICK_ORDER: ReadonlyArray<string> = ['palace_answer', 'haran_depart', 'esau_eat', 'war_envoy', 'archery_target', 'sarah_tent', 'satan_elder', 'isaac_field'];
+export const PICK_ORDER: ReadonlyArray<string> = [...CHOICE_LEDGER.map((c) => c.id), 'war_envoy', 'archery_target', 'sarah_tent', 'satan_elder', 'isaac_field'];
 
 /** getPick 만으로 지금까지의 지배 성향을 구한다 (순수). 선택이 없으면 null */
 export function traitFromGetPick(getPick: ((id: string) => string | undefined) | undefined): Trait | null {

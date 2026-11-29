@@ -18,10 +18,11 @@ import { updateEnvironmentWind } from '../renderer/environmentWind';
 import { showOverlay } from './fatal';
 import { FrameHealth } from './guard';
 import { findGuidanceTarget, type GuidanceTarget } from './guidance';
-import { anyMenuOpen } from './panelToggles';
+import { anyMenuOpen, anyModalOpen } from './panelToggles';
 import { resolveMove, stopMove, type MoveInput, type WalkState } from './playerMotion';
 import { torchIntensity } from './gameLights';
 import { tr } from '../i18n/tr';
+import { tickBook1Kits } from '../systems/actions/book1/kitDriver';
 
 export const AUTOSAVE_SECONDS = 20;
 /** 안내 핀을 갱신하는 간격 (초) */
@@ -190,7 +191,7 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
 
     // 플레이어 이동 (컷신·메뉴 중이 아닐 때만)
     const col = st?.col ?? d.dummyCol;
-    if (!inAnyCutscene && !hud.chapterSelect.open && !hud.pauseMenu.open && !hud.codex.open && !hud.help.open && !hud.choice) {
+    if (!inAnyCutscene && !anyModalOpen(hud)) { // 메뉴(대사 기록 [L] 포함)·선택지 중에는 움직이지 않는다
       resolveMove(input.keys, input.walk, p.x, p.z, moveInput, interactions);
       player.update(dt, moveInput, col, EMPTY);
       input.aimed = interactions.nearest(p.x, p.z, player.facing);
@@ -199,6 +200,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
       stopMove(moveInput);
       player.update(dt, moveInput, col, EMPTY);
     }
+    // 손맛 kit (1권): 컷신·메뉴·선택지 중에는 멈춘다
+    tickBook1Kits(dt, p.x, p.z, inAnyCutscene || anyModalOpen(hud));
 
     // ── 환경 입자: 약 0.35초마다 플레이어 주변에 한두 알갱이 (컷신·메뉴 중에는 쉼) ──
     tm[T_AMBIENT] += dt;
@@ -211,7 +214,7 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     }
 
     // ── 목표 안내 (약 0.5초마다 가장 가까운 활성 상호작용 위치로 타겟 핀 갱신) ──
-    const inMenu = panels.anyOpen() || hud.chapterSelect.open || hud.pauseMenu.open || hud.codex.open || hud.help.open || !!hud.choice;
+    const inMenu = panels.anyOpen() || anyModalOpen(hud);
     if (inAnyCutscene || inMenu) {
       hud.minimap.targetPin = null;
       hud.targetMarker = null;

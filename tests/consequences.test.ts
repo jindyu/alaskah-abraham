@@ -234,3 +234,26 @@ describe('새 문자열 영어 번역', () => {
     for (const k of need) expect(table.has(k), `번역 없음: ${k.slice(0, 30)}`).toBe(true);
   });
 });
+
+import { laterBookGetPick, payoffsAt, payoffLines } from '../src/game/choiceLedger';
+describe('1권 선택 → 2권 (선택 레지스트리의 book2Alias)', () => {
+  it('궁정의 새 갈래 「아버지를 감쌈」은 2권에서 침묵 갈래로 읽혀 같은 단계가 생긴다', () => {
+    const raw: Record<string, string> = { palace_answer: '아버지를 감쌈' };
+    const b = base('ur_palace', 4, {}, { onBook2Complete: () => undefined });
+    b.ctx.getPick = laterBookGetPick((id) => raw[id]);
+    setupBook2Actions(b.ctx);
+    expect(ids(b.interactions)).toContain('war_hush');
+    expect(ids(b.interactions)).not.toContain('war_boast');
+  });
+  it('하란을 떠나는 두 갈래는 그대로 2권에 넘어간다', () => {
+    for (const t of ['아버지를 기리며', '새벽에 서둘러']) expect(laterBookGetPick((id) => (id === 'haran_depart' ? t : undefined))('haran_depart')).toBe(t);
+  });
+  it('1권 회수 대사는 기록된 갈래를 따른다 (6장: 데라의 고발·니므롯의 첫 마디)', () => {
+    expect(payoffsAt(6).sort()).toEqual(['bow_nimrod', 'terah_answer']);
+    const a = payoffLines('terah_answer', 6, (id) => (id === 'terah_answer' ? '풍자' : undefined));
+    const b = payoffLines('terah_answer', 6, (id) => (id === 'terah_answer' ? '직언' : undefined));
+    expect(a.length).toBeGreaterThan(0);
+    expect(a[0].text).not.toBe(b[0].text);
+    expect(payoffLines('terah_answer', 6, () => undefined)).toEqual([]);
+  });
+});

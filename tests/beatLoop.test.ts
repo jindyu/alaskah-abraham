@@ -32,25 +32,6 @@ describe('beatLoop', () => {
   });
 });
 
-import { setupBook1Beats } from '../src/systems/actions/book1Beats';
-describe('book1Beats', () => {
-  it('단계형 장(공방 세 장 3·4·5 를 뺀 1권 모든 장)에 루프를 걸고, 공방 세 장과 무대가 맞지 않는 장은 걸지 않는다', () => {
-    const mk = () => ({
-      interactions: new Interactions(),
-      hud: { goal: '', goalProgress: null, toast: () => undefined } as unknown as Hud,
-      audio: { playVoiceBlip: () => undefined } as unknown as AudioManager,
-      onComplete: () => undefined,
-    });
-    for (const [stage, ch, n] of [['ur_workshop', 0, 3], ['ur_workshop', 1, 3], ['ur_workshop', 2, 3], ['ur_palace', 6, 5], ['ur_furnace', 7, 5], ['ur_workshop', 8, 3], ['haran', 9, 5], ['ur_workshop', 10, 3], ['esau_camp', 11, 3], ['esau_camp', 12, 4]] as const) {
-      const d = mk();
-      expect(setupBook1Beats({ ...d, stageId: stage, chapterIndex: ch }), `${ch}`).toBe(true);
-      expect(d.interactions.size, `${ch}`).toBe(n);
-    }
-    for (const ch of [3, 4, 5]) expect(setupBook1Beats({ ...mk(), stageId: 'ur_workshop', chapterIndex: ch })).toBe(false);
-    expect(setupBook1Beats({ ...mk(), stageId: 'haran', chapterIndex: 12 })).toBe(false);
-  });
-});
-
 describe('beatLoop 선택지 단계', () => {
   it('틀린 답은 답만 보여 주고 단계를 끝내지 않으며, 맞는 답을 골라야 끝난다', () => {
     const interactions = new Interactions();
@@ -100,42 +81,4 @@ describe('beatLoop 갈래 선택', () => {
   });
 });
 
-describe('선택의 결과가 이후 장에 반영', () => {
-  it('궁정에서 담대히 선포했다면 풀무불 장면 대사가 달라진다', () => {
-    const run = (tag: string | undefined): string => {
-      const interactions = new Interactions();
-      const toasts: string[] = [];
-      const hud = { goal: '', goalProgress: null, toast: (_k: string, _i: unknown, m: string) => toasts.push(m), showChoice: () => undefined } as unknown as Hud;
-      const audio = { playVoiceBlip: () => undefined } as unknown as AudioManager;
-      setupBook1Beats({
-        interactions, hud, audio, stageId: 'ur_furnace', chapterIndex: 7, onComplete: () => undefined,
-        getPick: (id) => (id === 'palace_answer' ? tag : undefined), setPick: () => undefined,
-      });
-      for (const id of ['furnace_heat', 'furnace_pray', 'furnace_crowd', 'furnace_bold', 'furnace_calm', 'furnace_walk']) interactions.get(id)?.act();
-      return toasts[toasts.length - 1];
-    };
-    expect(run('담대히 선포')).toContain('담대히 선포했던');
-    expect(run('침묵으로 맞섬')).toContain('침묵으로 맞섰던');
-    expect(run(undefined)).not.toContain('궁정에서');
-  });
-});
-
-describe('선택이 해야 할 일을 바꾼다', () => {
-  it('궁정 선택에 따라 풀무불 장에 서로 다른 추가 단계가 생긴다', () => {
-    const mk = (tag: string | undefined) => {
-      const interactions = new Interactions();
-      const hud = { goal: '', goalProgress: null, toast: () => undefined, showChoice: () => undefined } as unknown as Hud;
-      const audio = { playVoiceBlip: () => undefined } as unknown as AudioManager;
-      setupBook1Beats({ interactions, hud, audio, stageId: 'ur_furnace', chapterIndex: 7, onComplete: () => undefined,
-        getPick: (id) => (id === 'palace_answer' ? tag : undefined), setPick: () => undefined });
-      return interactions;
-    };
-    const bold = mk('담대히 선포'), calm = mk('침묵으로 맞섬'), none = mk(undefined);
-    expect(!!bold.get('furnace_bold')).toBe(true);
-    expect(!!bold.get('furnace_calm')).toBe(false);
-    expect(!!calm.get('furnace_calm')).toBe(true);
-    expect(!!calm.get('furnace_bold')).toBe(false);
-    expect(!!none.get('furnace_bold') || !!none.get('furnace_calm')).toBe(false);
-    expect(bold.size).toBe(none.size + 1);
-  });
-});
+// 1권의 선택 → 이후 장 반영(풀무불 등)은 tests/book1Play.test.ts 가 장 논리 전체로 본다

@@ -244,7 +244,7 @@ describe('여정의 기록 (journey ledger)', () => {
   });
   it('대단원 자막 = 성향 맺음 세 줄 + 기록. 선택 모두 하면 권마다 줄이 있다', () => {
     const all = new Map<string, string>([
-      ['palace_answer', '침묵으로 맞섬'], ['haran_depart', '아버지를 기리며'], ['esau_eat', '한 그릇 더'], ['war_envoy', '롯을 염려함'],
+      ['palace_answer', '침묵으로 맞섬'], ['haran_depart', '아버지를 기리며'], ['esau_oath', '성경대로'], ['war_envoy', '롯을 염려함'],
       ['archery_target', '활을 가르침'], ['sarah_tent', '이스마엘을 위한 간구'], ['satan_elder', '돌려 드림'], ['isaac_field', '사라 이야기'],
     ]);
     const lines = epilogueLines(all);

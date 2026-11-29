@@ -104,3 +104,26 @@ describe('dominantTrait', () => {
     expect(epilogueFor(picks).title).toContain('담대한');
   });
 });
+
+import { getBook1Spec } from '../src/data/chapterSpec/schema';
+import { PICK_ORDER, traitFromGetPick } from '../src/game/storyFlags';
+import { CHOICE_LEDGER } from '../src/game/choiceLedger';
+import { PICK_AT } from '../src/ui/pickAt';
+describe('1권 선택 레지스트리 ↔ 성향표', () => {
+  it('명세의 모든 갈래는 명세 trait 대로 성향표(또는 trait 가 없으면 중립 목록)에 있다', () => {
+    for (const c of getBook1Spec().chapters) for (const ch of c.choices) for (const o of ch.options) {
+      if (o.trait) expect(TRAIT_OF[o.tag], `${ch.id}/${o.tag}`).toBe(o.trait);
+      else expect(NEUTRAL_TAGS.has(o.tag), `${ch.id}/${o.tag}`).toBe(true);
+    }
+  });
+  it('PICK_ORDER 는 1권 선택을 이야기 순서로 먼저 두고, 장 선택 요약(PICK_AT)도 모두 안다', () => {
+    const ids = CHOICE_LEDGER.map((c) => c.id);
+    expect(PICK_ORDER.slice(0, ids.length)).toEqual(ids);
+    for (const c of CHOICE_LEDGER) expect(PICK_AT[c.id]).toEqual([1, c.chapter]);
+    expect(PICK_ORDER).not.toContain('esau_eat');
+  });
+  it('getPick 만으로도 1권 선택이 성향에 들어간다', () => {
+    const tag = CHOICE_LEDGER.find((c) => c.id === 'esau_oath')!.options[2]; // 니므롯의 옷 (courage)
+    expect(traitFromGetPick((id) => (id === 'esau_oath' ? tag.tag : undefined))).toBe(tag.trait);
+  });
+});

@@ -1,5 +1,5 @@
-/** 1권 공방 세 장: 옥상 부르심(5장)은 한 번만, 끝난 뒤 목표는 '밀가루 사발'(다음 장의 첫 목표) 유지, 목표 핀은 필수 단계를 가리킨다 */
-import { describe, expect, it, vi } from 'vitest';
+/** 1권 안내: 목표 핀은 지금 할 일(필수 단계)을 가리키고, 멈춰 서서 하는 kit 가 도는 동안은 다른 행동 문구를 숨기며, 목표 패널은 명세의 목표 문구다 */
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   const g = globalThis as Record<string, unknown>;
@@ -9,67 +9,54 @@ vi.hoisted(() => {
   }
 });
 
-import { Interactions } from '../src/systems/interaction';
-import { setupBook1Actions } from '../src/systems/actions/book1Actions';
 import { findGuidanceTarget, type GuidanceTarget } from '../src/game/guidance';
+import { activeKits, stopAllKits } from '../src/systems/actions/book1/kitDriver';
+import { getChapterSpec } from '../src/data/chapterSpec/schema';
+import { playChapter, setupChapter } from './book1Harness';
 
-function setup(chapterIndex: number) {
-  const interactions = new Interactions();
-  const hud = {
-    goal: '' as string | null, goalCategory: null, goalProgress: null, hint: null, goalFlash: 0,
-    toast: () => undefined, celebrate: () => undefined, showChoice: () => undefined, unlockCodex: () => true,
-  };
-  let onDone: (() => void) | undefined;
-  let completed = 0;
-  const cutscene = { play: vi.fn((_s: unknown, d?: () => void) => { onDone = d; }) };
-  const player = { root: { position: { x: 0, y: 0, z: 0, set: () => undefined }, visible: true }, faceTo: () => undefined };
-  setupBook1Actions({
-    interactions, hud: hud as never,
-    audio: { playSfx: () => undefined, playVoiceBlip: () => undefined } as never,
-    particles: { emit: () => undefined } as never,
-    cutscene: cutscene as never,
-    sceneCtx: { player, hud, audio: {}, renderer: { shake: () => undefined } } as never,
-    urStage: { actors: [], idols: { smallIdols: [] } } as never,
-    stageId: 'ur_workshop', chapterIndex,
-    onBook1Complete: () => { completed++; },
-  });
-  return { interactions, hud, cutscene, done: () => onDone?.(), completed: () => completed };
-}
+const out = (): GuidanceTarget => ({ x: 0, z: 0, height: 0, label: '' });
 
-describe('1권 공방 진행', () => {
-  it('옥상 부르심 뒤에는 다시 볼 수 없고, 완료 콜백이 밀가루 사발 목표를 덮지 않으며 장은 한 번만 끝난다', () => {
-    const { interactions, hud, cutscene, done, completed } = setup(4);
-    const roof = interactions.get('rooftop_stars')!;
-    expect(roof.label()).not.toBeNull();
-    roof.act();
-    expect(cutscene.play).toHaveBeenCalledOnce();
-    // 장면 끝에서 hud.goal 을 사발 목표로 바꾼 뒤 완료 콜백이 불린다
-    done();
-    expect(hud.goal).toContain('밀가루 제물 그릇');
-    expect(roof.label()).toBeNull();
-    roof.act();
-    expect(cutscene.play).toHaveBeenCalledOnce();
-    expect(completed()).toBe(1);
+describe('1권 안내', () => {
+  afterEach(() => stopAllKits());
+
+  it('0장: 처음 핀은 사냥감(입구)이고, 목표 패널은 장 목표로 시작한다', () => {
+    const s = setupChapter(0, new Map());
+    const o = out();
+    const seat = s.interactions.get('ask_story')!.pos();
+    expect(findGuidanceTarget(s.interactions, seat.x, seat.z, o)).toBe(true);
+    const take = s.interactions.get('hang_game_take')!.pos();
+    expect([o.x, o.z]).toEqual([take.x, take.z]);
+    expect(String(s.hud.goal)).toContain(getChapterSpec(0)!.goal.ko);
   });
 
-  it('목표 핀: 이미 대화한 식구(가까움)보다 아직 남은 필수 단계를 가리킨다', () => {
-    const { interactions } = setup(3);
-    interactions.get('npc_lot')!.act();
-    interactions.get('npc_sarai')!.act();
-    const out: GuidanceTarget = { x: 0, z: 0, height: 0, label: '' };
-    // 롯 바로 옆에 서 있어도 핀은 우상 살펴보기(필수)를 가리킨다
-    expect(findGuidanceTarget(interactions, -8.5, 3.5, out)).toBe(true);
-    expect(out.label).toContain('작은 우상들 살펴보기');
+  it('3장: 손님(가까움)보다 지금 할 일(아버지 → 신상 눈 깎기)을 가리킨다', () => {
+    const s = setupChapter(3, new Map());
+    const counter = s.interactions.get('old_customer')!.pos();
+    const o = out();
+    expect(findGuidanceTarget(s.interactions, counter.x, counter.z, o)).toBe(true);
+    expect(o.label).toBe(getChapterSpec(3)!.interactions.find((i) => i.id === 'terah_greet')!.label);
+    s.interactions.get('terah_greet')!.act();
+    expect(findGuidanceTarget(s.interactions, counter.x, counter.z, o)).toBe(true);
+    expect(o.label).toBe(getChapterSpec(3)!.kit.find((k) => k.id === 'carve_eyes')!.verb);
   });
 
-  it('위치는 고정 객체를 돌려준다 (프레임마다 새 객체를 만들지 않음)', () => {
-    for (const ch of [3, 4, 5]) for (const it of setup(ch).interactions.values()) expect(it.pos()).toBe(it.pos());
+  it('멈춰 서서 하는 kit 가 도는 동안은 행동 문구가 모두 숨는다 (E 는 kit 로만)', () => {
+    const s = setupChapter(3, new Map());
+    s.interactions.get('terah_greet')!.act();
+    s.interactions.get('carve_eyes')!.act();
+    expect(activeKits().focus).toBeTruthy();
+    for (const it of s.interactions.values()) expect(it.label(), it.id).toBeNull();
+    expect(s.hud.minigame).toBe(activeKits().focus!.state);
   });
-  it('도끼 장은 부르심 장면이 남긴 밀가루 사발 목표로 시작하고, 핀도 사발을 가리킨다', () => {
-    const { interactions, hud } = setup(5);
-    expect(hud.goal).toContain('밀가루 제물 그릇');
-    const out: GuidanceTarget = { x: 0, z: 0, height: 0, label: '' };
-    expect(findGuidanceTarget(interactions, -2.5, 0.8, out)).toBe(true);
-    expect(out.label).toContain('밀가루 사발');
+
+  it('4장: 해·달·별은 차례로만 열리고, 부르심 뒤 다시 볼 수 없으며, 대답은 한 번 고른다', () => {
+    const s = setupChapter(4, new Map(), () => 1);
+    expect(s.interactions.get('gaze_moon')!.label()).toBeNull();
+    expect(s.interactions.get('gaze_sun')!.label()).not.toBeNull();
+    playChapter(s);
+    expect(s.played.completed).toBe(1);
+    for (const id of ['gaze_sun', 'gaze_moon', 'gaze_stars']) expect(s.interactions.get(id)!.label()).toBeNull();
+    expect(s.played.choices.filter((c) => c.prompt === getChapterSpec(4)!.choices[0].prompt)).toHaveLength(1);
+    expect(s.picks.get('star_answer')).toBe(getChapterSpec(4)!.choices[0].options[1].tag);
   });
 });
