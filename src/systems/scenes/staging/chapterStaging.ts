@@ -23,6 +23,8 @@ export interface StagingBeat {
   spawn?: { prop?: string; actor?: string; at: Pt };
   when?: StagingWhen;
   src: 'bible' | 'tradition' | 'story';
+  /** 출처 (데이터로만 — 자막에 실려 대사 기록 화면에서만 보인다) */
+  cite?: string;
   ko?: string;
   en?: string;
   style?: CaptionStyle;
@@ -238,7 +240,8 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
     }
 
     if (beat.ko) {
-      const cap: Step = { caption: beat.ko, hold: beat.hold ?? 5.0 };
+      const cap: Step = { caption: beat.ko, hold: beat.hold ?? 5.0, src: beat.src };
+      if (beat.cite) (cap as { cite?: string }).cite = beat.cite;
       if (beat.style) (cap as { style?: CaptionStyle }).style = beat.style;
       if (beat.speaker) (cap as { speaker?: string }).speaker = beat.speaker;
       steps.push(cap);

@@ -52,9 +52,14 @@ export type Step =
       speaker?: string;
       hold?: number;
       voice?: string | { text?: string; role?: string; chapter?: string; path?: string };
+      /** 출처 (데이터로만 — 자막 옆에 그리지 않고 대사 기록 화면에서만 흐리게) */
+      src?: CaptionSrc;
+      cite?: string;
     };
 
 export type CaptionStyle = 'voice' | 'narration' | 'title';
+/** bible=성경 본문, tradition=전승, story=이 게임의 각색 */
+export type CaptionSrc = 'bible' | 'tradition' | 'story';
 
 export interface CaptionState {
   text: string;
@@ -62,6 +67,9 @@ export interface CaptionState {
   speaker?: string;
   age: number;
   hold: number;
+  /** 출처 (대사 기록 화면이 읽는다) */
+  src?: CaptionSrc;
+  cite?: string;
 }
 
 export class Cutscene {
@@ -192,7 +200,7 @@ export class Cutscene {
           else if (text.startsWith(pref2)) text = text.slice(pref2.length);
         }
         const hold = s.hold ?? Math.max(2.5, text.length * 0.12);
-        this.caption = { text, style: s.style ?? 'narration', speaker: s.speaker, age: 0, hold };
+        this.caption = { text, style: s.style ?? 'narration', speaker: s.speaker, age: 0, hold, src: s.src, cite: s.cite };
         this.voiceHoldDone = false;
 
         const a = this.getAudio();

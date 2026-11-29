@@ -9,10 +9,40 @@ import { ChapterLog, parseLog } from './chapterLog';
 import { setReplayImmediate } from './timers';
 import { afterCutsceneEnds } from '../systems/cutscene/cutscene';
 import { buildFlags } from './storyFlags';
-import { anyMenuOpen } from './panelToggles';
+import { anyModalOpen } from './panelToggles';
 import { sessionGet, sessionSet } from './safeStorage';
 import { tr } from '../i18n/tr';
 import type { GameState } from './gameState';
+import { BOOKS } from '../data/books';
+
+/** 저장에 (권, 장)의 진행 기록(chlog, 항목 1개 이상)이 있나 — 있으면 이어하기가 장 도입을 건너뛴다 (S8) */
+export function hasChapterProgress(loaded: SaveData | null | undefined, book: number, chapter: number): boolean {
+  const flags = loaded?.story.flags;
+  if (!flags) return false;
+  for (const k of Object.keys(flags)) {
+    if (!k.startsWith('chlog:')) continue;
+    const lg = parseLog(k.slice(6));
+    if (lg && lg.book === book && lg.chapter === chapter && lg.entries.length > 0) return true;
+  }
+  return false;
+}
+
+/** 목표 문구에서 '지금 할 일' 한 줄: 아직 하지 않은 첫 항목(☐·▪), 없으면 마지막 줄 */
+export function currentTask(goal: string | null | undefined): string {
+  if (!goal) return '';
+  const lines = goal.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+  for (const l of lines) if (l.startsWith('☐') || l.startsWith('▪')) return l.slice(1).trim();
+  return lines.length > 0 ? lines[lines.length - 1] : '';
+}
+
+/** 「이어서 — 장 제목 / 지금 할 일」 카드 문구 */
+export function resumeCardText(title: string, task: string): string {
+  const head = `${tr('이어서')} — ${tr(title)}`;
+  return task ? `${head}\n${tr(task)}` : head;
+}
+
+/** 이어하기 카드가 머무는 시간 (초) */
+export const RESUME_CARD_SEC = 2;
 
 /** 저장 데이터로 만든 스냅샷 (버전·시각은 save.ts 가 붙인다) */
 export function buildSnapshot(
@@ -105,7 +135,7 @@ export function createSaveSession(d: SaveSessionDeps): SaveSession {
     if (out === true) checkpoint = null;
     return out;
   };
-  const busy = (): boolean => d.busyCutscene() || d.panelsOpen() || hud.chapterSelect.open || hud.pauseMenu.open || hud.codex.open || hud.help.open || !!hud.choice;
+  const busy = (): boolean => d.busyCutscene() || d.panelsOpen() || anyModalOpen(hud);
   const lifecycle = new SaveLifecycle(
     () => ({
       disabled: false,
@@ -113,7 +143,7 @@ export function createSaveSession(d: SaveSessionDeps): SaveSession {
       started: true,
       locked: isSlotLocked(d.slot),
       cutscene: d.busyCutscene(),
-      menu: d.panelsOpen() || hud.chapterSelect.open || hud.pauseMenu.open || hud.codex.open || hud.help.open || !!hud.choice,
+      menu: d.panelsOpen() || anyModalOpen(hud), // 대사 기록 [L] 포함
     }),
     write,
     (reason) => hud.toast('save-fail', null, saveFailText(reason), 0, 6),
@@ -196,6 +226,12 @@ export function resumeFromSave(
     }
   }
   const pos = `(${state.book}-${state.chapter + 1})`;
+  // 장 중간 이어하기(S8): 도입은 건너뛰었으니 짧은 카드로 어느 장의 무엇을 하던 중인지 알린다 (목표 핀은 프레임 루프가 곧바로 잡는다)
+  if (hasChapterProgress(loaded, state.book, state.chapter)) {
+    const title = BOOKS[state.book]?.chapters[state.chapter]?.title ?? '';
+    hud.toast('resume-card', null, resumeCardText(title, currentTask(hud.goal)), 0, RESUME_CARD_SEC);
+    return;
+  }
   if (replayed > 0) hud.toast('load', null, `${tr('이어서 시작한다')} ${pos} · ${tr('이 장의 진행을 되살렸다')}`, 0, 6);
   else if (restoredPos) hud.toast('load', null, `${tr('이어서 시작한다')} ${pos} · ${tr('이 장의 행동은 처음부터 다시 한다')}`, 0, 6);
   else hud.toast('load', null, tr('챕터 처음부터 이어서 시작합니다'));

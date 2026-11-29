@@ -105,24 +105,15 @@ describe('chapterPlayback', () => {
     expect(calls).toBe(2);
     expect(t.toasts).toContain('script-load-failed');
   });
-  it('전승 태그가 없으면 안내를 띄우지 않고, 있으면 출처 안내를 띄운다', () => {
-    const none = mk({ meta: () => ({ title: 't', tags: [] }) });
-    none.pb.announceTradition();
-    expect(none.toasts).toEqual([]);
+  it('장에 들어갈 때 전승 안내 토스트를 띄우지 않는다 (출처는 데이터로만)', () => {
     const tradition = mk({ meta: () => ({ title: 't', tags: ['미드라시'] }) });
-    tradition.pb.announceTradition();
-    expect(tradition.toasts).toEqual(['tradition-notice']);
-    tradition.pb.announceTradition(); // 같은 권에서는 다시 띄우지 않는다
-    expect(tradition.toasts).toEqual(['tradition-notice']);
-    tradition.state.book = 3; // 다른 권에서는 다시 한 번
-    tradition.pb.announceTradition();
-    expect(tradition.toasts.length).toBe(2);
+    expect((tradition.pb as unknown as Record<string, unknown>).announceTradition).toBeUndefined();
+    expect(tradition.toasts).toEqual([]);
   });
   it('인트로·아우트로(0, 7권)는 대본·안내를 건너뛴다', async () => {
     const t = mk();
     t.state.book = 0;
     t.pb.play();
-    t.pb.announceTradition();
     await flush();
     expect(t.played.length).toBe(0);
     expect(t.toasts.length).toBe(0);

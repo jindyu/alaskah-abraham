@@ -1,6 +1,7 @@
 import catalogData from '../data/catalog.json';
 import type { ProtagonistId } from '../entities/cast';
 import type { StageId } from '../world/stageManager';
+import { getBook1Spec, getChapterSpec } from '../data/chapterSpec/schema';
 
 export interface ChapterCatalogItem {
   slug: string;
@@ -29,6 +30,12 @@ export interface StoryState {
   objective: string;
 }
 
+/**
+ * 1권 장(0부터) → 무대. 장 명세(chapterSpec/book1.json)의 stage 를 그대로 쓴다 — 무대 표의 유일한 원본.
+ * (book1Actions.ts 의 BOOK1_CHAPTER_STAGES 는 이것을 다시 내보낸다)
+ */
+export const BOOK1_CHAPTER_STAGES: readonly string[] = getBook1Spec().chapters.map((c) => c.stage);
+
 /** 챕터별 기본 배경 무대(StageId) 및 주인공(Hero) 매핑 */
 export function getChapterContext(
   bookIndex: number,
@@ -39,31 +46,12 @@ export function getChapterContext(
     return { stageId: 'ur_workshop', hero: 'abram_young', defaultGoal: '태고의 약속을 바라보자' };
   }
 
-  // 1권: 불과 팥죽 (갈대아 우르 시가지, 니므롯 왕궁, 풀무불, 하란, 그리고 에서의 붉은 팥죽)
+  // 1권: 불과 팥죽 — 장 명세(src/data/chapterSpec/book1.json)가 무대·주인공·목표의 원본이다 (WP1)
   if (bookIndex === 1) {
-    if (chapterIndex === 0) {
-      return { stageId: 'ur_workshop', hero: 'abram_young', defaultGoal: '아라랏 산 노아의 방주와 태고의 언약을 묵상하자' };
-    }
-    if (chapterIndex === 1) {
-      return { stageId: 'ur_workshop', hero: 'abram_young', defaultGoal: '시날 평지 바벨탑과 니므롯 제국의 오만을 바라보자' };
-    }
-    if (chapterIndex === 6) {
-      return { stageId: 'ur_palace', hero: 'abram_young', defaultGoal: '니므롯 왕의 궁정에서 우상의 허망함을 당당히 변증하자' };
-    }
-    if (chapterIndex === 7) {
-      return { stageId: 'ur_furnace', hero: 'abram_young', defaultGoal: '칠 배나 뜨거운 풀무불 속에서 하나님의 영광을 바라보자' };
-    }
-    if (chapterIndex === 9) {
-      return { stageId: 'haran', hero: 'abram', defaultGoal: '하란 오아시스에서 아버지 데라를 애도하고 새 소명을 품자' };
-    }
-    if (chapterIndex === 11 || chapterIndex === 12) {
-      return { stageId: 'esau_camp', hero: 'esau', defaultGoal: '지친 몸으로 장막에 돌아와 붉은 팥죽과 장자권의 결단을 마주하자' };
-    }
-    return {
-      stageId: 'ur_workshop',
-      hero: 'abram_young',
-      defaultGoal: '공방과 거리를 둘러보며 데라와 식구들을 만나보자',
-    };
+    const spec = getChapterSpec(chapterIndex);
+    if (spec) return { stageId: spec.stage as StageId, hero: spec.hero as ProtagonistId, defaultGoal: spec.goal.ko };
+    const first = getBook1Spec().chapters[0]; // 범위 밖 장: 첫 장(장막)으로
+    return { stageId: first.stage as StageId, hero: first.hero as ProtagonistId, defaultGoal: first.goal.ko };
   }
 
   // 2권: 약속의 땅

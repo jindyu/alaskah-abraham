@@ -10,7 +10,9 @@ import type { Player } from '../entities/player';
 import type { ProtagonistId } from '../entities/cast';
 import type { SceneContext } from '../systems/scenes/book1/book1Scenes';
 import { createBook1IntroSteps } from '../systems/scenes/book1/book1Scenes';
-import { playChapterStaging } from '../systems/scenes/staging/chapterStaging';
+import { createStagingSteps, stagingFor } from '../systems/scenes/staging/chapterStaging';
+import { FrameNarrative, createFrameTransition, createOutroBridgeSteps, createPreludeSteps, entryLayer, frameSpecFor } from '../systems/scenes/frame';
+import type { Step } from '../systems/cutscene/cutscene';
 import { createShechemAltarSteps, createEgyptBorderSteps, createHobahRescueSteps } from '../systems/scenes/book2/book2Scenes';
 import { createStarsCovenantSteps } from '../systems/scenes/book3/book3Scenes';
 import { createThreeVisitorsSteps, createSodomRiotSteps } from '../systems/scenes/book4/book4Scenes';
@@ -50,6 +52,9 @@ export function stageForMapId(mapId: string): StageId {
   }
 }
 
+/** 장 끝 다리 대사 컷신 태그 */
+export const OUTRO_TAG = 'frame_outro';
+
 export interface ChapterFlowDeps {
   state: GameState;
   /** 저장에서 이어 시작했나 (1권 인트로는 새 판·플레이 2초 미만에서만 재생) */
@@ -74,6 +79,11 @@ export interface ChapterFlowDeps {
   onChapterLoaded?(boot: boolean): void;
   /** 이야기를 모두 마쳤을 때(아우트로를 끝냄) 끝난 상태로 둔다 — 기본은 장 선택을 연다 */
   onStoryFinished?(): void;
+  /**
+   * 이어하기(S8): 저장에 이 장의 진행 기록(chapterLog)이 있나. 그렇다면 첫 불러오기에서 장 도입(인트로·연출·막간·대본)을
+   * 건너뛰고 곧바로 장의 본 무대에 선다 — 「이어서」 카드는 resumeFromSave 가 진행을 되살린 뒤 띄운다
+   */
+  resumeWithProgress?: boolean;
 }
 
 export interface ChapterFlow {
@@ -83,6 +93,13 @@ export interface ChapterFlow {
   markChapterDone(): void;
   /** 연출 뒤에 이어 붙기로 한 장 대본을 취소한다 (QA 의 컷신 건너뛰기용) */
   cancelScript(): void;
+  /** 액자 시간층 (1권). 장 논리가 layerShift 자리에서 frame.shift(to) 를 부른다 */
+  readonly frame: FrameNarrative;
+}
+
+/** 이 컷신 태그는 장의 도입 연출인가 (이어하기에서 건너뛴다) */
+function isIntroTag(tag: string | undefined): boolean {
+  return !!tag && tag.startsWith('staging_');
 }
 
 /**
@@ -114,6 +131,25 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     stagingRunning: () => cutscene.running && cutscene.tag.startsWith('staging_'),
     playSteps: (steps) => cutsceneEngine.playSequence(steps as never),
     toast: (key, icon, text, count, life) => hud.toast(key, icon, text, count, life),
+  });
+
+  // 액자 시간층: 장을 불러올 때 색 보정·배지 (1권만, 다른 권은 보정을 끈다)
+  const frame = new FrameNarrative({ renderer: sceneCtx.renderer, hud });
+  /** 이번 불러오기가 이어하기라 장 도입을 건너뛰는가 (액션이 거는 도입 연출도 막는다) */
+  let skipIntro = false;
+  /** 도입 연출만 곧바로 끝난 것으로 치는 컷신 (이어하기의 첫 불러오기에서 액션 모듈이 거는 staging_* 재생) */
+  const introlessCutscene = new Proxy(cutscene, {
+    get(t, prop) {
+      if (prop === 'play') {
+        return (steps: Step[], onDone?: () => void, tag?: string) => {
+          if (skipIntro && isIntroTag(tag)) { if (onDone) onDone(); return; }
+          t.play(steps, onDone, tag);
+        };
+      }
+      const v = (t as unknown as Record<string | symbol, unknown>)[prop];
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+    },
+    set(t, prop, value) { (t as unknown as Record<string | symbol, unknown>)[prop] = value; return true; },
   });
 
   function markChapterDone(): void { state.doneChapters.add(`${state.book}:${state.chapter}`); }
@@ -189,9 +225,10 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       hud: wrapHud(hud, chapterLog),
       audio: wrapQuiet(audio, chapterLog),
       particles: wrapQuiet(particles, chapterLog),
-      cutscene: wrapCutscene(cutscene, chapterLog),
+      cutscene: wrapCutscene(introlessCutscene, chapterLog),
       sceneCtx,
       chapterMemo,
+      frame,
       advanceChapter: () => advanceChapter(),
       loadChapter: (bk, ch) => { markChapterDone(); loadChapter(bk, ch); },
       getPick: (id) => state.picks.get(id),
@@ -242,6 +279,17 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       finishStory();
       return;
     }
+    // 1권: 장 끝 다리 대사(outroBridge)를 읽힌 뒤 다음 장으로 (재생 중 진행 복원이면 건너뜀)
+    const bridge = chapterLog.replaying ? [] : createOutroBridgeSteps(frameSpecFor(state.book, state.chapter));
+    if (bridge.length > 0) {
+      if (cutscene.running && cutscene.tag === OUTRO_TAG) return; // 이미 다리 대사 중 (두 번 눌림)
+      const from = { book: state.book, chapter: state.chapter };
+      cutscene.play(bridge, () => {
+        if (state.book !== from.book || state.chapter !== from.chapter) return; // 그 사이 장 선택으로 다른 장
+        loadChapter(target.book, target.chapter);
+      }, OUTRO_TAG);
+      return;
+    }
     loadChapter(target.book, target.chapter);
   }
 
@@ -254,9 +302,23 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
   function loadChapter(bookIdx: number, chapterIdx: number, forceLoop = false): void {
     playback.cancel(); // 이전 장의 대본 로드 결과는 버린다
-    loadChapterCore(bookIdx, chapterIdx, forceLoop);
-    playback.announceTradition();
-    playback.play();
+    skipIntro = loads === 0 && !!d.resumeWithProgress;
+    try {
+      loadChapterCore(bookIdx, chapterIdx, forceLoop);
+      if (!skipIntro) playback.play(); // 이어하기: 장 대본(도입)도 다시 읽히지 않는다
+    } finally {
+      skipIntro = false;
+    }
+  }
+
+  /** 장의 본 무대를 세운다 (무대·대기·출발점·소리) */
+  function enterStage(id: StageId): ReturnType<StageManager['loadStage']> {
+    const st = stageManager.loadStage(id);
+    d.applyAtmosphere(st.region, st.id);
+    player.root.position.set(st.spawn.x, 0, st.spawn.z);
+    audio.playBgm(st.bgm);
+    audio.playAmbience(st.ambience);
+    return st;
   }
 
   function loadChapterCore(bookIdx: number, chapterIdx: number, forceLoop: boolean): void {
@@ -287,31 +349,64 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     cutscene.abort();
 
     const ctx = getChapterContext(state.book, state.chapter);
-    d.setHero(ctx.hero);
+    // 1권 액자: 막간(prelude)이 있는 장은 막간 무대·주인공으로 먼저 선다 (이어하기면 막간을 건너뛰고 본 무대로)
+    const spec = frameSpecFor(state.book, state.chapter);
+    const prelude = !!spec && !skipIntro && !!spec.prelude?.length && !!spec.preludeStage;
+    d.setHero(prelude && spec?.preludeHero ? spec.preludeHero as ProtagonistId : ctx.hero);
 
-    const stage = stageManager.loadStage(ctx.stageId);
-    d.applyAtmosphere(stage.region, stage.id);
-
-    player.root.position.set(stage.spawn.x, 0, stage.spawn.z);
-
+    const stage = enterStage(prelude && spec?.preludeStage ? toStageId(spec.preludeStage) : ctx.stageId);
     hud.goal = ctx.defaultGoal;
-    audio.playBgm(stage.bgm);
-    audio.playAmbience(stage.ambience);
+
+    // 시간층: 색 보정은 늘, 배지는 층이 앞 장과 달라졌을 때만. 전환 연출은 판을 연 첫 불러오기가 아닐 때만
+    const fr = frame.enterChapter(state.book, state.chapter, { instant: boot, layer: spec && !prelude ? spec.frameLayer : undefined });
+    const transition: Step[] = !boot && fr.changed && fr.to ? createFrameTransition(sceneCtx, fr.from, fr.to) : [];
+    // 대사 기록 화면의 장 머리글
+    hud.backlogHeader(bData.chapters[state.chapter]?.title ?? spec?.title ?? '');
 
     // 들어가는 연출이 시작되기 전: 이전 장의 클릭 이동을 끊고, 장 경계(끝낸 장 포함)를 저장한다
     if (d.onChapterLoaded) d.onChapterLoaded(boot);
 
     // 1권: 장마다 그 장의 행동(우르 공방 세 장 + 단계형 루프)을 걸고, 들어올 때 연출을 먼저 보인다
     if (state.book === 1) {
-      setupInteractiveLoop();
-      // 첫 시작 시 인트로 재생
-      // 새 판 인트로는 프롤로그(1권 1장)에서만 — 저장 없이 시작한 판에서 다른 장으로 이동할 때마다 인트로가 되풀이되지 않게 한다
-      if ((!d.hasSave || state.playSeconds < 2) && state.chapter === 0) {
-        cutscene.play(createBook1IntroSteps(sceneCtx), undefined, 'book1_intro');
-      } else {
-        // 1권의 각 장도 들어올 때 직접 쓴 연출(staging.json)을 먼저 보인 뒤 원래 대사를 잇는다 (2~6권은 각 권 액션 모듈이 같은 일을 한다)
-        playChapterStaging(sceneCtx, cutscene, 1, state.chapter, stage.id, (id) => state.picks.get(id));
+      const getPick = (id: string): string | undefined => state.picks.get(id);
+      if (prelude && spec) {
+        // 막간(장막·에서) → 현재→기억 전환 → 본 무대·본 주인공으로 옮겨 행동을 걸고 → 본 무대의 도입 연출
+        const main = stagingFor(1, state.chapter);
+        const bk = state.book, ch = state.chapter;
+        let switched = false;
+        const toMain = (): void => {
+          if (switched || state.book !== bk || state.chapter !== ch) return;
+          switched = true;
+          d.setHero(ctx.hero);
+          enterStage(ctx.stageId);
+          frame.shift(spec.frameLayer, 0);
+          setupInteractiveLoop();
+        };
+        const steps: Step[] = [
+          ...transition,
+          ...createPreludeSteps(sceneCtx, spec),
+          ...createFrameTransition(sceneCtx, entryLayer(spec), spec.frameLayer),
+          { do: toMain },
+        ];
+        if (main && main.stage === ctx.stageId) for (const st of createStagingSteps(sceneCtx, main, getPick)) steps.push(st);
+        // 장면을 통째로 건너뛰어도(skipToEnd) 본 무대로는 옮긴다
+        cutscene.play(steps, toMain, `staging_1_${state.chapter}`);
+        return;
       }
+      setupInteractiveLoop();
+      if (skipIntro) return; // 이어하기: 도입 연출 없이 곧바로 (「이어서」 카드는 resumeFromSave)
+      // 새 판 인트로는 프롤로그(1권 1장)에서만 — 저장 없이 시작한 판에서 다른 장으로 이동할 때마다 인트로가 되풀이되지 않게 한다
+      // 새 판의 0장: 권 제목 카드 → 0장 도입(액자를 여는 첫 화면). 제목 카드만 보이고 도입이 빠지지 않게 이어 붙인다
+      const newGameTitle = (!d.hasSave || state.playSeconds < 2) && state.chapter === 0;
+      // 1권의 각 장도 들어올 때 직접 쓴 연출(staging.json)을 먼저 보인다 — 시간층이 바뀌었으면 전환 연출을 앞에 붙인다
+      const s = stagingFor(1, state.chapter);
+      if (newGameTitle) {
+        const intro = s && s.stage === stage.id ? createStagingSteps(sceneCtx, s, getPick) : [];
+        cutscene.play([...createBook1IntroSteps(sceneCtx), ...intro], undefined, 'book1_intro');
+        return;
+      }
+      if (s && s.stage === stage.id) cutscene.play([...transition, ...createStagingSteps(sceneCtx, s, getPick)], undefined, `staging_1_${state.chapter}`);
+      else if (transition.length > 0) cutscene.play(transition, undefined, 'frame_transition');
       return;
     }
 
@@ -320,7 +415,7 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     if (state.book >= 2 && state.book <= 6) {
       setupInteractiveLoop();
       const key = sceneKeyFor(state.book, state.chapter);
-      if (key) cutscene.play(sceneFactories[key](), undefined, key);
+      if (key && !skipIntro) cutscene.play(sceneFactories[key](), undefined, key);
       return;
     }
 
@@ -341,5 +436,6 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     markChapterDone,
     /** 연출 뒤에 이어 붙기로 한 장 대본을 취소한다 (QA 의 컷신 건너뛰기용) */
     cancelScript: () => playback.cancel(),
+    frame,
   };
 }

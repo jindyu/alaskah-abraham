@@ -124,7 +124,7 @@ describe('#2 장 대본이 끝나도 되살린 진행이 지워지지 않고, �
     expect(s.resumeStageId).toBe('ur_furnace');
     const h = harness(s);
     h.flow.loadChapter(s.book, s.chapter);
-    expect(h.sm.stage?.id).toBe('ur_workshop');
+    expect(h.sm.stage?.id).toBe('ur_palace'); // 3장(니므롯)의 명세 무대
     resumeFromSave(saved, s, h.player as any, h.interactions, h.log, h.hud);
     expect(h.sm.stage?.id).toBe('ur_furnace');
     expect(h.player.root.position.x).toBe(0.5);

@@ -33,7 +33,7 @@ import { createGameState } from './gameState';
 import { createLights } from './gameLights';
 import { appearanceFor } from './protagonists';
 import { createChapterFlow, stageForMapId, type ChapterFlow } from './chapterFlow';
-import { createSaveSession, hasSeenHelp, markHelpSeen, resumeFromSave } from './saveSession';
+import { createSaveSession, hasChapterProgress, hasSeenHelp, markHelpSeen, resumeFromSave } from './saveSession';
 import { cancelWalk, createWalkState } from './playerMotion';
 import { createFrameLoop, type InputState } from './frameLoop';
 
@@ -147,6 +147,8 @@ export function createGame(): void {
   flow = createChapterFlow({
     state, hasSave: !!loaded, hud, audio, crowd, particles, interactions, cutscene, cutsceneEngine,
     stageManager, player, chapterLog, sceneCtx, applyAtmosphere, setHero,
+    // 이어하기: 이 장의 진행 기록이 있으면 장 도입을 건너뛰고 「이어서」 카드로 (S8)
+    resumeWithProgress: hasChapterProgress(loaded, state.book, state.chapter),
     // 장이 바뀌면 이전 장 대상으로 가던 클릭 이동을 끊고, 첫 불러오기(이어하기 재생 전)가 아니면 장 경계를 저장한다
     onChapterLoaded: (boot) => {
       cancelWalk(input.walk);

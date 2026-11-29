@@ -1,5 +1,5 @@
 import type { LegacyStep } from './chapterScript';
-import { dialogueOnlySteps, traditionSources, withChapterIntro } from './chapterScript';
+import { dialogueOnlySteps, withChapterIntro } from './chapterScript';
 import { tr } from '../i18n/tr';
 import { after } from './timers';
 import { afterCutsceneEnds } from '../systems/cutscene/cutscene';
@@ -65,13 +65,11 @@ export interface ChapterPlayback {
   play(retry?: boolean): void;
   /** 진행 중인 대본 불러오기 결과를 버린다 (장이 바뀔 때) */
   cancel(): void;
-  /** 전승(미드라시·탈무드 등)이 섞인 장은 들어갈 때 출처를 밝힌다 — 없으면 성경 본문을 따르는 장임을 밝힌다 */
-  announceTradition(): void;
 }
+// 장에 들어갈 때 띄우던 「[전해오는 이야기 · 미드라시]」 안내는 없앴다 — 출처는 데이터(src·cite)로만 두고 대사 기록 화면에서만 보인다 (BOOK1_PLAN 원칙: 표기로 화면을 지저분하게 하지 않는다)
 
 export function createChapterPlayback(d: PlaybackDeps): ChapterPlayback {
   let token = 0;
-  const announcedBooks = new Set<number>();
   const load = d.loadScript ?? ((b: number) => BOOK_SCRIPTS[b]());
   const afterStaging = d.afterStaging ?? afterCutsceneEnds;
   const isIntro = d.stagingIsIntro ?? stagingIsIntro;
@@ -111,18 +109,5 @@ export function createChapterPlayback(d: PlaybackDeps): ChapterPlayback {
       });
   }
 
-  function announceTradition(): void {
-    const book = d.getBook();
-    if (book < 1 || book > 6) return;
-    const m = d.meta(book, d.getChapter());
-    const sources = traditionSources(m?.tags);
-    // 전승이 섞이지 않은 장은 알릴 것이 없다 ('성경 본문을 따르는 장이다' 같은 상투 배너는 화면만 가린다)
-    if (sources.length === 0) return;
-    // 책마다 한 번만, 한 줄 출처 표기로 (장마다 반복하면 화면만 가린다). 장 번호는 장 선택의 번호와 달라 헷갈리므로 싣지 않는다
-    if (announcedBooks.has(book)) return;
-    announcedBooks.add(book);
-    d.toast('tradition-notice', null, `[${tr('전해오는 이야기')} · ${sources.map((t) => tr(t)).join(', ')}]`, 0, 4);
-  }
-
-  return { play, cancel: () => { token++; }, announceTradition };
+  return { play, cancel: () => { token++; } };
 }
