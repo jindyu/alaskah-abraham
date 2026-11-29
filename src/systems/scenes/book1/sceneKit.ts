@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import type { Step } from '../../cutscene/cutscene';
+import { Actor, type ActorPose, type EmoteType } from '../../../entities/actor';
+import type { Beat } from '../../../data/chapterSpec/schema';
+import type { StageId } from '../../../world/stageManager';
+import { beatStep } from '../frame/chapterEntry';
+import type { SceneContext } from './book1Scenes';
+
+/**
+ * 1권 결과 장면의 공용 도구: 연출용 임시 인물(SceneCast), 걷기·카메라 미끄러짐 단계, 명세 대사 엮기(weave).
+ * 단계를 만들 때만 할당한다 — animate 의 frame 콜백은 미리 만든 숫자 버퍼·객체만 만진다.
+ */
+
+/** 위치 (x, 바닥 높이 y, z) — 단계를 만들 때 한 번 만들고 do 단계에서 값을 채운다 */
+export interface P3 { x: number; y: number; z: number }
+export const p3 = (x = 0, y = 0, z = 0): P3 => ({ x, y, z });
+export function setP3(p: P3, x: number, y: number, z: number): P3 { p.x = x; p.y = y; p.z = z; return p; }
+
+// ─────────────────────────────────────────────────────────────
+// 연출용 임시 인물
+// ─────────────────────────────────────────────────────────────
+/** 지금 무대 위에 살아 있는 연출 인물 묶음 (끊긴 장면이 남긴 인물을 다음 장면이 치운다) */
+let live: SceneCast | null = null;
+
+export class SceneCast {
+  /** 이름 → 인물 (do 단계에서 채운다) */
+  readonly a: Record<string, Actor | undefined> = {};
+  private readonly list: Actor[] = [];
+  private readonly extras: THREE.Object3D[] = [];
+
+  /** 지난 장면의 남은 인물을 치우고 이 묶음을 살아 있는 묶음으로 */
+  begin(): void {
+    if (live && live !== this) live.clear();
+    live = this;
+  }
+
+  /** 인물을 무대에 세운다. y=서 있는 바닥 높이 (자세를 바꿔도 유지된다) */
+  spawn(c: SceneContext, key: string, castId: string, x: number, z: number, opts: { y?: number; face?: number; pose?: ActorPose; prop?: string } = {}): Actor {
+    const old = this.a[key];
+    if (old) this.remove(old);
+    const actor = new Actor(`b1r_${key}`, castId);
+    actor.root.name = `b1r_${key}`;
+    actor.root.userData.baseY = opts.y ?? 0;
+    actor.root.userData.b1Temp = true;
+    actor.root.position.set(x, opts.y ?? 0, z);
+    if (opts.prop) actor.attachProp(opts.prop);
+    if (opts.face !== undefined) actor.face(opts.face);
+    if (opts.pose) pose(actor, opts.pose);
+    const host = c.stageManager?.stage?.root ?? c.scene;
+    host?.add(actor.root);
+    this.a[key] = actor;
+    this.list.push(actor);
+    return actor;
+  }
+
+  /** 인물이 아닌 임시 물체 (실루엣 등) — clear 때 함께 치운다 */
+  add(c: SceneContext, obj: THREE.Object3D): THREE.Object3D {
+    const host = c.stageManager?.stage?.root ?? c.scene;
+    obj.userData.b1Temp = true;
+    host?.add(obj);
+    this.extras.push(obj);
+    return obj;
+  }
+
+  private remove(actor: Actor): void {
+    actor.root.parent?.remove(actor.root);
+    actor.dispose();
+    const i = this.list.indexOf(actor);
+    if (i >= 0) this.list.splice(i, 1);
+  }
+
+  clear(): void {
+    for (const actor of this.list) {
+      actor.root.parent?.remove(actor.root);
+      actor.dispose();
+    }
+    this.list.length = 0;
+    for (const k of Object.keys(this.a)) delete this.a[k];
+    for (const o of this.extras) o.parent?.remove(o);
+    this.extras.length = 0;
+    if (live === this) live = null;
+  }
+
+  get size(): number { return this.list.length; }
+}
+
+/** 남아 있는 연출 인물을 모두 치운다 (장 선택 등으로 장면이 끊긴 뒤) */
+export function clearSceneCast(): void { live?.clear(); }
+
+/** 자세를 바꾸되 서 있는 높이는 지킨다 (Actor.setPose 는 root.y 를 0 으로 되돌린다) */
+export function pose(actor: Actor | undefined, p: ActorPose): void {
+  if (!actor) return;
+  actor.setPose(p);
+  const base = (actor.root.userData.baseY as number | undefined) ?? 0;
+  actor.root.position.y += base;
+}
+
+export function emote(actor: Actor | undefined, e: EmoteType, sec = 2.2): void {
+  actor?.showBubble(e, sec);
+}
+
+/** 인물을 (x,z) 쪽으로 돌린다 */
+export function turnTo(actor: Actor | undefined, x: number, z: number): void {
+  if (!actor) return;
+  actor.face(Math.atan2(x - actor.root.position.x, z - actor.root.position.z));
+}
+
+// ─────────────────────────────────────────────────────────────
+// 걷기 단계
+// ─────────────────────────────────────────────────────────────
+export interface Track { key: string; from: P3; to: P3 }
+export const track = (key: string): Track => ({ key, from: p3(), to: p3() });
+
+/** 지금 자리에서 (x,y,z) 로 가는 길 */
+export function aim(cast: SceneCast, t: Track, x: number, y: number, z: number): void {
+  const a = cast.a[t.key];
+  if (a) setP3(t.from, a.root.position.x, (a.root.userData.baseY as number | undefined) ?? 0, a.root.position.z);
+  setP3(t.to, x, y, z);
+}
+
+const smooth = (p: number): number => p * p * (3 - 2 * p);
+
+/**
+ * 여러 인물이 함께 걷는 단계. 끝나면 도착점에서 endPose (null 이면 자세 유지).
+ * cam 이 있으면 카메라도 함께 미끄러진다.
+ */
+export function walkStep(c: SceneContext, cast: SceneCast, tracks: Track[], sec: number, cam?: CamGlide, endPose: ActorPose | null = 'stand', extra?: (p: number) => void): Step {
+  const last = new Float64Array(1);
+  return {
+    animate: sec,
+    frame: (p: number) => {
+      const dt = Math.max(0, (p - last[0]) * sec);
+      last[0] = p >= 1 ? 0 : p;
+      for (let i = 0; i < tracks.length; i++) {
+        const t = tracks[i];
+        const a = cast.a[t.key];
+        if (!a) continue;
+        const f = t.from, g = t.to;
+        const x = f.x + (g.x - f.x) * p;
+        const z = f.z + (g.z - f.z) * p;
+        const dx = g.x - f.x, dz = g.z - f.z;
+        if (dx * dx + dz * dz > 1e-4) a.face(Math.atan2(dx, dz));
+        if (p < 1) a.updateAnimation(dt, true);
+        else {
+          a.root.userData.baseY = g.y;
+          if (endPose) pose(a, endPose);
+        }
+        a.root.position.set(x, f.y + (g.y - f.y) * p, z);
+      }
+      if (cam) cam.apply(c, smooth(p));
+      if (extra) extra(p);
+    },
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// 카메라
+// ─────────────────────────────────────────────────────────────
+/** 카메라 미끄러짐: 초점·기울기·화각을 from → to 로 (값은 do 단계에서 채운다) */
+export class CamGlide {
+  readonly from = p3();
+  readonly to = p3();
+  /** [기울기 from, to, 화각 from, to] — NaN 이면 건드리지 않음 */
+  readonly lens = new Float64Array([NaN, NaN, NaN, NaN]);
+  set(fx: number, fy: number, fz: number, tx: number, ty: number, tz: number): this {
+    setP3(this.from, fx, fy, fz);
+    setP3(this.to, tx, ty, tz);
+    return this;
+  }
+  tilt(a: number, b: number): this { this.lens[0] = a; this.lens[1] = b; return this; }
+  framing(a: number, b: number): this { this.lens[2] = a; this.lens[3] = b; return this; }
+  apply(c: SceneContext, p: number): void {
+    const f = this.from, t = this.to, L = this.lens;
+    c.setCameraFocus(f.x + (t.x - f.x) * p, f.y + (t.y - f.y) * p, f.z + (t.z - f.z) * p);
+    if (L[0] === L[0]) c.renderer.setTilt(L[0] + (L[1] - L[0]) * p);
+    if (L[2] === L[2]) c.renderer.setFraming(L[2] + (L[3] - L[2]) * p);
+  }
+}
+
+export function glideStep(c: SceneContext, cam: CamGlide, sec: number): Step {
+  return { animate: sec, frame: (p: number) => cam.apply(c, smooth(p)) };
+}
+
+/** 카메라를 한 자리에 (컷) */
+export function camAt(c: SceneContext, x: number, y: number, z: number, tilt?: number, framing?: number): void {
+  c.setCameraFocus(x, y, z);
+  if (tilt !== undefined) c.renderer.setTilt(tilt);
+  if (framing !== undefined) c.renderer.setFraming(framing);
+}
+
+// ─────────────────────────────────────────────────────────────
+// 무대·정리
+// ─────────────────────────────────────────────────────────────
+/** 무대가 다르면 불러온다 (개발 훅처럼 장 밖에서 장면만 재생할 때) */
+export function ensureStage(c: SceneContext, id: StageId): void {
+  const sm = c.stageManager;
+  if (!sm) return;
+  if (sm.stage?.id !== id) sm.loadStage(id);
+}
+
+/** 장면을 연다: 지난 연출 인물 치우기, 주인공 숨기기 */
+export function openScene(c: SceneContext, cast: SceneCast): void {
+  cast.begin();
+  c.hud.cinematicTitle = null;
+  c.player.root.visible = false;
+}
+
+/** 장면을 닫는다: 연출 인물 치우기, 기울기·화각·제목 되돌리기, 주인공 보이기 */
+export function closeScene(c: SceneContext, cast: SceneCast): void {
+  cast.clear();
+  c.renderer.resetTilt();
+  c.hud.cinematicTitle = null;
+  if (c.beam) c.beam.strength = 0;
+  c.player.root.visible = true;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 명세 대사 엮기
+// ─────────────────────────────────────────────────────────────
+/**
+ * 명세의 결과 대사(lines)를 차례대로 모두 읽히고, 그 사이사이에 연출 단계를 끼운다.
+ * before[i] = i 번째 대사 앞에 끼울 단계. 대사 수가 바뀌어도 모든 대사가 정확히 한 번, 순서대로 나온다.
+ */
+export function weave(lines: ReadonlyArray<Beat>, before: Record<number, Step[]>, opening: Step[], closing: Step[]): Step[] {
+  const out: Step[] = [...opening];
+  for (let i = 0; i < lines.length; i++) {
+    const pre = before[i];
+    if (pre) for (const s of pre) out.push(s);
+    out.push(beatStep(lines[i]));
+  }
+  // 대사 수보다 큰 번호에 걸린 연출도 버리지 않는다
+  const keys = Object.keys(before).map(Number).filter((k) => k >= lines.length).sort((x, y) => x - y);
+  for (const k of keys) for (const s of before[k]) out.push(s);
+  for (const s of closing) out.push(s);
+  return out;
+}
