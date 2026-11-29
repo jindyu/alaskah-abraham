@@ -148,28 +148,28 @@
         {"focus": [8, 0], "npc": {"id": "isaac", "to": [-3.5, 3]}, "sfx": "camel_call", "src": "bible", "ko": "아브라함이 서자들에게도 재물을 주고, 자기 생전에 그들을 아들 이삭에게서 떠나 동방 곧 동쪽 땅으로 가게 하였다.", "en": "But while he was still living, Abraham gave gifts to the sons of his concubines and sent them away from his son Isaac to the land of the east.", "hold": 5.8},
         {"walk": [0, 4], "src": "story", "speaker": "아브라함", "style": "voice", "ko": "…이것이 다툼 없이 너희 모두를 지키는 길이다.", "en": "…This is the way to protect all of you without strife.", "hold": 4.8}
       ] },
-    {"book": 1, "chapter": 0, "stage": "ur_workshop", "title": {"ko": "프롤로그 · 노아의 저주\n가나안에게 내린 말씀", "en": "Prologue · Noah's Curse\nThe Word Over Canaan"}, "tilt": 24, "bgm": "bgm_ancient_memory", "start": [0, 3],
-      "cast": [{"id": "abraham", "at": [-2, 7], "face": [2, 7]}, {"id": "esau", "at": [2, 7], "face": [-2, 7]}],
+    {"book": 1, "chapter": 0, "stage": "abraham_tent", "title": {"ko": "프롤로그 · 노아의 저주\n가나안에게 내린 말씀", "en": "Prologue · Noah's Curse\nThe Word Over Canaan"}, "tilt": 24, "bgm": "bgm_ancient_memory", "start": [0, 5.5],
+      "cast": [{"id": "abraham", "at": [-2.6, -2.6], "face": [-2.4, -1]}],
       "beats": [
-        {"focus": [0, 7], "sfx": "kindling_fire", "role": "setup", "frameLayer": "present", "src": "story", "ko": "브엘세바, 늙은 아브라함의 장막. 이것은 그가 손자 에서에게 들려준 이야기다.", "en": "Beersheba, the tent of old Abraham. This is the story he told his grandson Esau.", "hold": 5.5},
-        {"npc": {"id": "esau", "to": [1, 7]}, "sfx": "footstep_dirt_01", "role": "setup", "frameLayer": "present", "src": "story", "ko": "그날 밤, 열다섯 살 에서가 사냥에서 돌아왔다. 할아버지의 화로는 꺼져 가고 있었다.", "en": "That night Esau, fifteen years old, came back from the hunt. His grandfather's brazier was dying down.", "hold": 5.8},
-        {"focus": [-2, 7], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "아브라함", "style": "voice", "ko": "에서냐. 들어오너라. 불부터 살리고 앉거라.", "en": "Esau, is that you? Come in. Tend the fire first, then sit.", "hold": 4.2},
-        {"focus": [0, 4], "sfx": "wood_stack_logs", "role": "setup", "frameLayer": "present", "src": "story", "ko": "사냥감을 걸어 두고, 화로에 장작을 넣자.", "en": "Hang up the game, then feed the brazier with wood.", "hold": 4.1}
+        {"focus": [-2.4, -1], "sfx": "kindling_fire", "role": "setup", "frameLayer": "present", "src": "story", "ko": "브엘세바, 늙은 아브라함의 장막. 이것은 그가 손자 에서에게 들려준 이야기다.", "en": "Beersheba, the tent of old Abraham. This is the story he told his grandson Esau.", "hold": 5.5},
+        {"sfx": "footstep_dirt_01", "role": "setup", "frameLayer": "present", "src": "story", "ko": "그날 밤, 열다섯 살 에서가 사냥에서 돌아왔다. 할아버지의 화로는 꺼져 가고 있었다.", "en": "That night Esau, fifteen years old, came back from the hunt. His grandfather's brazier was dying down.", "hold": 5.8, "walk": [0.4, 2.6]},
+        {"focus": [-2.6, -2.6], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "아브라함", "style": "voice", "ko": "에서냐. 들어오너라. 불부터 살리고 앉거라.", "en": "Esau, is that you? Come in. Tend the fire first, then sit.", "hold": 4.2},
+        {"focus": [4.7, 3.5], "sfx": "wood_stack_logs", "role": "setup", "frameLayer": "present", "src": "story", "ko": "사냥감을 걸어 두고, 화로에 장작을 넣자.", "en": "Hang up the game, then feed the brazier with wood.", "hold": 4.1}
       ] },
-    {"book": 1, "chapter": 1, "stage": "ur_workshop", "title": {"ko": "프롤로그 · 바벨탑\n하늘에 닿으려는 성읍", "en": "Prologue · The Tower of Babel\nThe City That Would Reach Heaven"}, "tilt": 24, "bgm": "bgm_nimrod_empire", "start": [0, 3],
-      "cast": [{"id": "abraham", "at": [-2, 7], "face": [2, 7]}, {"id": "esau", "at": [2, 7], "face": [-2, 7]}],
+    {"book": 1, "chapter": 1, "stage": "abraham_tent", "title": {"ko": "프롤로그 · 바벨탑\n하늘에 닿으려는 성읍", "en": "Prologue · The Tower of Babel\nThe City That Would Reach Heaven"}, "tilt": 24, "bgm": "bgm_nimrod_empire", "start": [1.2, 1.8],
+      "cast": [{"id": "abraham", "at": [-2.6, -2.6], "face": [2.6, 0.2]}],
       "beats": [
-        {"focus": [-2, 7], "sfx": "crowd_cheer", "role": "setup", "frameLayer": "legend", "src": "bible", "cite": "창 10:9", "speaker": "아브라함", "style": "voice", "ko": "니므롯은 여호와 앞에 용맹한 사냥꾼이었다. 사람들이 그 뒤를 따랐지.", "en": "Nimrod was a mighty hunter before the LORD. People followed after him.", "hold": 5.2},
-        {"focus": [0, 7], "sfx": "tower_construction", "role": "setup", "frameLayer": "legend", "src": "bible", "cite": "창 11:1-2", "ko": "온 땅의 말이 하나였다. 사람들은 동쪽으로 옮겨 가 시날 평지에 자리를 잡았다.", "en": "The whole earth had one language. People moved east and settled on a plain in Shinar.", "hold": 5.6},
-        {"focus": [-2, 7], "role": "setup", "frameLayer": "legend", "src": "tradition", "cite": "요세푸스, 유대 고대사 1.4.2", "speaker": "아브라함", "style": "voice", "ko": "그는 사람들을 한 성에 모아들이고, 자기 손으로 다스렸다.", "en": "He gathered the people into one city and ruled them with his own hand.", "hold": 4.7},
-        {"focus": [0, 4], "sfx": "stone_altar_stack", "role": "setup", "frameLayer": "legend", "src": "story", "ko": "모래판의 탑에 벽돌을 박자에 맞춰 열 단 쌓아 올리자.", "en": "Stack ten tiers of bricks on the sand tower, in time with the beat.", "hold": 4.6}
+        {"focus": [-2.6, -2.6], "sfx": "crowd_cheer", "role": "setup", "frameLayer": "legend", "src": "bible", "cite": "창 10:9", "speaker": "아브라함", "style": "voice", "ko": "니므롯은 여호와 앞에 용맹한 사냥꾼이었다. 사람들이 그 뒤를 따랐지.", "en": "Nimrod was a mighty hunter before the LORD. People followed after him.", "hold": 5.2},
+        {"focus": [2.6, 0.2], "sfx": "tower_construction", "role": "setup", "frameLayer": "legend", "src": "bible", "cite": "창 11:1-2", "ko": "온 땅의 말이 하나였다. 사람들은 동쪽으로 옮겨 가 시날 평지에 자리를 잡았다.", "en": "The whole earth had one language. People moved east and settled on a plain in Shinar.", "hold": 5.6},
+        {"focus": [-2.6, -2.6], "role": "setup", "frameLayer": "legend", "src": "tradition", "cite": "요세푸스, 유대 고대사 1.4.2", "speaker": "아브라함", "style": "voice", "ko": "그는 사람들을 한 성에 모아들이고, 자기 손으로 다스렸다.", "en": "He gathered the people into one city and ruled them with his own hand.", "hold": 4.7},
+        {"focus": [2.6, 0.2], "sfx": "stone_altar_stack", "role": "setup", "frameLayer": "legend", "src": "story", "ko": "모래판의 탑에 벽돌을 박자에 맞춰 열 단 쌓아 올리자.", "en": "Stack ten tiers of bricks on the sand tower, in time with the beat.", "hold": 4.6}
       ] },
-    {"book": 1, "chapter": 2, "stage": "ur_workshop", "title": {"ko": "제1장 · 니므롯, 신이 되다\n우르의 명령", "en": "Chapter 1 · Nimrod Becomes a God\nThe Command in Ur"}, "tilt": 22, "bgm": "bgm_nimrod_empire", "start": [0, 3],
-      "cast": [{"id": "nimrod", "at": [0, 8.5], "face": [0, 3]}, {"id": "terah", "at": [-3, 6], "face": [0, 8.5]}, {"id": "guard", "at": [3, 7], "face": [0, 8.5]}],
+    {"book": 1, "chapter": 2, "stage": "ur_palace", "title": {"ko": "제1장 · 니므롯, 신이 되다\n우르의 명령", "en": "Chapter 1 · Nimrod Becomes a God\nThe Command in Ur"}, "tilt": 22, "bgm": "bgm_nimrod_empire", "start": [0, 13],
+      "cast": [{"id": "nimrod", "at": [0, -9.2], "face": [0, 13]}, {"id": "terah", "at": [-1.8, 11.8], "face": [0, 13]}, {"id": "guard", "at": [2.4, 11.5], "face": [0, -9.2]}],
       "beats": [
-        {"focus": [-3, 6], "role": "setup", "frameLayer": "memory", "src": "tradition", "cite": "야살 7장; 창세기 라바 38:13", "speaker": "아브라함", "style": "voice", "ko": "내 아버지 데라는 니므롯 왕의 장수였다. 그리고 왕의 신상을 빚었다.", "en": "My father Terah was a commander of King Nimrod. And he shaped the king's idols.", "hold": 5.2},
+        {"focus": [-1.8, 11.8], "role": "setup", "frameLayer": "memory", "src": "tradition", "cite": "야살 7장; 창세기 라바 38:13", "speaker": "아브라함", "style": "voice", "ko": "내 아버지 데라는 니므롯 왕의 장수였다. 그리고 왕의 신상을 빚었다.", "en": "My father Terah was a commander of King Nimrod. And he shaped the king's idols.", "hold": 5.2},
         {"focus": [0, 8], "sfx": "crowd_murmur", "role": "setup", "frameLayer": "memory", "src": "story", "ko": "갈대아 우르, 왕의 행렬이 지나는 날. 광장에 온 성이 모였다.", "en": "Ur of the Chaldeans, on the day of the king's procession. The whole city filled the square.", "hold": 5.0},
-        {"npc": {"id": "terah", "to": [-1.5, 6.5]}, "sfx": "wood_chest_open", "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "데라", "style": "voice", "ko": "아브람, 이 상자를 들어라. 왕의 얼굴이 들었다. 흔들지 마라.", "en": "Abram, carry this crate. The king's face is inside. Don't shake it.", "hold": 5.0},
+        {"npc": {"id": "terah", "to": [-0.9, 12.4]}, "sfx": "wood_chest_open", "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "데라", "style": "voice", "ko": "아브람, 이 상자를 들어라. 왕의 얼굴이 들었다. 흔들지 마라.", "en": "Abram, carry this crate. The king's face is inside. Don't shake it.", "hold": 5.0},
         {"focus": [0, 4], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "신상 상자를 들고, 행렬의 걸음에 맞춰 왕좌 앞까지 걸어가자.", "en": "Carry the idol crate and keep pace with the procession up to the throne.", "hold": 4.9}
       ] },
     {"book": 1, "chapter": 3, "stage": "ur_workshop", "title": {"ko": "제2장 · 우상 공방\n아브람의 의문", "en": "Chapter 2 · The Idol Workshop\nAbram's Doubts"}, "tilt": 22, "bgm": "bgm_shadow_intrigue", "start": [0, 3],
@@ -226,21 +226,21 @@
         {"walk": [0, 2], "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "주민", "style": "voice", "ko": "하란입니다.", "en": "It is Haran.", "hold": 3.2},
         {"focus": [0, 4], "sfx": "water_draw", "role": "setup", "frameLayer": "memory", "src": "story", "ko": "물을 긷고 장막 말뚝을 박아, 식구들이 머물 자리를 세우자.", "en": "Draw water and drive in the tent stakes to make a place for the family to stay.", "hold": 4.8}
       ] },
-    {"book": 1, "chapter": 10, "stage": "ur_workshop", "title": {"ko": "제9장 · 아브라함의 장막\n꺼져 가는 불", "en": "Chapter 9 · Abraham's Tent\nThe Dying Fire"}, "tilt": 24, "bgm": "bgm_ancient_memory", "start": [0, 3],
-      "cast": [{"id": "abraham", "at": [-2, 7], "face": [2, 7]}, {"id": "esau", "at": [2, 7], "face": [-2, 7]}],
+    {"book": 1, "chapter": 10, "stage": "abraham_tent", "title": {"ko": "제9장 · 아브라함의 장막\n꺼져 가는 불", "en": "Chapter 9 · Abraham's Tent\nThe Dying Fire"}, "tilt": 24, "bgm": "bgm_ancient_memory", "start": [1.2, 1.8],
+      "cast": [{"id": "abraham", "at": [-2.6, -2.6], "face": [-2.4, -1]}],
       "beats": [
-        {"focus": [0, 7], "sfx": "kindling_fire", "role": "setup", "frameLayer": "present", "src": "story", "ko": "이야기가 그쳤다. 화로가 다시 사그라들고 있었다.", "en": "The story stopped. The brazier was dying down again.", "hold": 4.4},
-        {"focus": [-2, 7], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "아브라함", "style": "voice", "ko": "…말이 길었구나. 불이 거의 죽었다.", "en": "…I talked too long. The fire is nearly dead.", "hold": 3.9},
-        {"npc": {"id": "esau", "to": [1, 7]}, "role": "setup", "frameLayer": "present", "src": "story", "ko": "에서의 눈은 아직 이야기 속 우르에 머물러 있었다.", "en": "Esau's eyes were still in the Ur of the story.", "hold": 4.5},
-        {"focus": [0, 4], "role": "setup", "frameLayer": "present", "src": "story", "ko": "꺼져 가는 화로를 다시 살리자.", "en": "Bring the dying brazier back to life.", "hold": 3.7}
+        {"focus": [-2.4, -1], "sfx": "kindling_fire", "role": "setup", "frameLayer": "present", "src": "story", "ko": "이야기가 그쳤다. 화로가 다시 사그라들고 있었다.", "en": "The story stopped. The brazier was dying down again.", "hold": 4.4},
+        {"focus": [-2.6, -2.6], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "아브라함", "style": "voice", "ko": "…말이 길었구나. 불이 거의 죽었다.", "en": "…I talked too long. The fire is nearly dead.", "hold": 3.9},
+        {"role": "setup", "frameLayer": "present", "src": "story", "ko": "에서의 눈은 아직 이야기 속 우르에 머물러 있었다.", "en": "Esau's eyes were still in the Ur of the story.", "hold": 4.5, "walk": [-0.6, 0.6]},
+        {"focus": [-2.4, -1], "role": "setup", "frameLayer": "present", "src": "story", "ko": "꺼져 가는 화로를 다시 살리자.", "en": "Bring the dying brazier back to life.", "hold": 3.7}
       ] },
-    {"book": 1, "chapter": 11, "stage": "esau_camp", "title": {"ko": "제10장 · 들판\n늙은 왕의 사냥", "en": "Chapter 10 · The Field\nThe Old King's Hunt"}, "tilt": 22, "bgm": "bgm_danger_pursuit", "start": [0, 10],
-      "cast": [{"id": "nimrod", "at": [-9.5, 3], "face": [0, 10]}, {"id": "soldier", "at": [9.5, 3], "face": [0, 10]}],
+    {"book": 1, "chapter": 11, "stage": "esau_field", "title": {"ko": "제10장 · 들판\n늙은 왕의 사냥", "en": "Chapter 10 · The Field\nThe Old King's Hunt"}, "tilt": 22, "bgm": "bgm_danger_pursuit", "start": [-4, 10],
+      "cast": [{"id": "nimrod", "at": [11.5, -10.5], "face": [-4, 10]}, {"id": "soldier", "at": [13.9, -11.7], "face": [-4, 10]}],
       "beats": [
-        {"focus": [0, 8], "sfx": "bush_rustle", "role": "setup", "frameLayer": "present", "src": "story", "ko": "그날 에서는 해가 기울도록 짐승 하나 잡지 못했다.", "en": "That day Esau caught nothing, all the way until the sun was sinking.", "hold": 4.5},
-        {"focus": [0, 6], "npc": {"id": "nimrod", "to": [-5, 5]}, "role": "setup", "frameLayer": "present", "src": "tradition", "cite": "야살 27장", "ko": "들판 저편에서 사냥하는 무리가 보였다. 늙은 사내 하나와 두 용사뿐이었다.", "en": "Across the field he saw a hunting party: one old man and only two warriors.", "hold": 5.4},
-        {"focus": [-5, 5], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "에서", "style": "voice", "ko": "…저 옷.", "en": "…That garment.", "hold": 3.2},
-        {"focus": [0, 6], "walk": [0, 4], "sfx": "footstep_dirt_02", "role": "setup", "frameLayer": "present", "src": "story", "ko": "몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자.", "en": "Stay low, follow the tracks, and close in on the hunting party.", "hold": 4.7}
+        {"focus": [-4, 10], "sfx": "bush_rustle", "role": "setup", "frameLayer": "present", "src": "story", "ko": "그날 에서는 해가 기울도록 짐승 하나 잡지 못했다.", "en": "That day Esau caught nothing, all the way until the sun was sinking.", "hold": 4.5},
+        {"focus": [8, -5], "npc": {"id": "nimrod", "to": [10, -8.5]}, "role": "setup", "frameLayer": "present", "src": "tradition", "cite": "야살 27장", "ko": "들판 저편에서 사냥하는 무리가 보였다. 늙은 사내 하나와 두 용사뿐이었다.", "en": "Across the field he saw a hunting party: one old man and only two warriors.", "hold": 5.4},
+        {"focus": [10, -8.5], "role": "setup", "frameLayer": "present", "src": "story", "speaker": "에서", "style": "voice", "ko": "…저 옷.", "en": "…That garment.", "hold": 3.2},
+        {"focus": [1, 5], "walk": [1, 5], "sfx": "footstep_dirt_02", "role": "setup", "frameLayer": "present", "src": "story", "ko": "몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자.", "en": "Stay low, follow the tracks, and close in on the hunting party.", "hold": 4.7}
       ] },
     {"book": 1, "chapter": 12, "stage": "esau_camp", "title": {"ko": "제11장 · 장막\n붉은 죽 한 그릇", "en": "Chapter 11 · The Tent\nA Bowl of Red Stew"}, "tilt": 22, "bgm": "bgm_peaceful", "start": [0, 8],
       "cast": [{"id": "jacob", "at": [3, 5], "face": [0, 8]}],

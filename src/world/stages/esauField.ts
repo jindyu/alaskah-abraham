@@ -8,7 +8,7 @@ import { buildFarField, buildHorizonPlane, tintColor } from './common';
 import { buildStageGroundPlane } from './scenery12';
 import { distToPolyline } from './dressing';
 import { buildNomadTent } from '../props/biblicalProps';
-import { buildStars, moundVox, tallGrass, thornBush, flatPath, pathOf, pt, type Path, type Pt } from '../props/book1Props';
+import { buildStars, moundVox, tallGrass, thornBush, flatPath, pathOf, pt, strataRock, acaciaTree, tamariskTree, glowPatches, type Path, type Pt } from '../props/book1Props';
 import * as P from '../props';
 
 /** 들판 (1권 11장): 해 질 녘 → 밤. 64x64, 발자국 길 → 매복 덤불 → 니므롯 사냥 야영 → 추격로 → 야곱의 장막 방향 출구 */
@@ -52,6 +52,7 @@ const CHASE = pathOf(11.5, -10.5, 6, -7, 0, -2, -4, 3, 2, 8, 8, 12, 14, 14, 20, 
 const EXIT = pt(26.5, 26);
 const TRAIL_FLAT = flatPath(TRAIL);
 const CHASE_FLAT = flatPath(CHASE);
+const WADI_FLAT = flatPath(WADI);
 const HIDE = [pt(8.0, -5.5), pt(1.0, 3.0), pt(-5.5, 6.0), pt(14.0, 9.5), pt(4.5, -9.5)];
 
 /** 발자국 텍셀 집합: 길을 따라 0.8m 간격으로 좌우 번갈아 (지면 텍스처에 찍힘) */
@@ -138,6 +139,30 @@ export function buildEsauFieldStage(): EsauFieldStage {
     P.rock(b, null, hh[0] + Math.cos(a) * hh[2] * d, hh[1] + Math.sin(a) * hh[3] * d, 0.8 + hash2(k, 3, 3201) * 1.0);
   }
 
+  // ── 층리 바위 노두: 판석이 쌓인 실루엣 (가장자리와 길가) ──
+  const outcrops: [number, number, number, number, number][] = [
+    [-22, -18, 4.2, 3.4, 5.2], [-9, -26, 3.6, 3.0, 4.0], [26, -25, 4.0, 3.4, 5.0], [-27, -4, 2.8, 3.2, 3.6], [28, 4, 2.4, 3.0, 3.2],
+    [-16, -9, 2.4, 2.0, 2.6], [15, 2, 2.0, 1.8, 2.2], [-2, -20, 2.6, 2.2, 3.0], [-26, 20, 2.8, 2.4, 3.2], [24, 20, 2.4, 2.2, 2.6],
+    [-18, 11, 1.6, 1.5, 1.7], [9, -16, 1.8, 1.6, 2.0],
+  ];
+  for (let k = 0; k < outcrops.length; k++) {
+    const o = outcrops[k];
+    strataRock(b, o[0], o[1], o[2], o[3], o[4], 40 + k);
+    col.addCircle(o[0], o[1], Math.min(o[2], o[3]) * 0.55);
+  }
+
+  // ── 먼 능선: 북·동·서 지평선에 겹겹이 (안개색으로 멀수록 흐리게) ──
+  const ridgeC = [[0x5a4a58, 0x66566a, 0x504050], [0x6a5a62, 0x76666e, 0x5e4e5a]];
+  for (let k = 0; k < 9; k++) {
+    const x = -44 + k * 11 + hash2(k, 1, 3260) * 4;
+    moundVox(b, x, -41 - hash2(k, 2, 3260) * 4, 10 + hash2(k, 3, 3260) * 5, 5, 6 + hash2(k, 4, 3260) * 5, ridgeC[k % 2], 1.5, 'soil');
+  }
+  for (let k = 0; k < 6; k++) {
+    moundVox(b, -39 - hash2(k, 5, 3260) * 3, -26 + k * 12, 5, 8, 4 + hash2(k, 6, 3260) * 3.5, ridgeC[k % 2], 1.5, 'soil');
+    moundVox(b, 40 + hash2(k, 7, 3260) * 3, -26 + k * 12, 5, 8, 4 + hash2(k, 8, 3260) * 3.5, ridgeC[(k + 1) % 2], 1.5, 'soil');
+  }
+  for (let k = 0; k < 7; k++) moundVox(b, -36 + k * 12, 41 + hash2(k, 9, 3260) * 3, 8, 4, 3 + hash2(k, 10, 3260) * 2.5, ridgeC[k % 2], 1.5, 'soil');
+
   // ── 와디: 둑의 바위·마른 가지·자갈 ──
   for (let s = 0; s + 1 < WADI.length; s++) {
     const a = WADI[s], e = WADI[s + 1];
@@ -152,6 +177,77 @@ export function buildEsauFieldStage(): EsauFieldStage {
       if (distToPolyline(bx, bz, CHASE_FLAT) < 2.2 || distToPolyline(bx, bz, TRAIL_FLAT) < 2.2) continue;
       P.rock(b, col, bx, bz, 0.5 + hash2(s, Math.round(t), 3215) * 0.7);
       if (hash2(s, Math.round(t), 3217) < 0.35) b.box(x + (hash2(s, 1, 3219) - 0.5) * 2, 0, z, 0.9, 0.08, 0.06, 0x6a5238, { tex: 'wood' }); // 마른 가지
+    }
+  }
+
+  // 와디 바닥: 둑의 낮은 흙 턱(양쪽 윤곽) + 자갈·마른 가지·갈라진 흙 조각
+  for (let s2 = 0; s2 + 1 < WADI.length; s2++) {
+    const a2 = WADI[s2], e2 = WADI[s2 + 1];
+    const len = Math.hypot(e2.x - a2.x, e2.z - a2.z);
+    const nx = -(e2.z - a2.z) / len, nz = (e2.x - a2.x) / len;
+    for (let t = 0; t < len; t += 0.9) {
+      const f = t / len, x = a2.x + (e2.x - a2.x) * f, z = a2.z + (e2.z - a2.z) * f;
+      const sd = s2 * 100 + Math.round(t * 5);
+      const crossing = Math.abs(x + 4) < 5.5 && z > 5 && z < 14;
+      for (const sg of [-1, 1]) {
+        const off = 2.45 + hash2(sd, sg, 3270) * 0.5;
+        const bx = x + nx * sg * off, bz = z + nz * sg * off;
+        if (distToPolyline(bx, bz, CHASE_FLAT) < 1.4 || distToPolyline(bx, bz, TRAIL_FLAT) < 1.4) continue;
+        b.box(bx, 0, bz, 1.0 + hash2(sd, sg, 3271) * 0.6, 0.14 + hash2(sd, sg, 3272) * 0.12, 0.5, tintColor(0x7a5c3c, 0.85 + hash2(sd, sg, 3273) * 0.3), { tex: 'soil', jitter: 0.04 });
+      }
+      if (crossing) continue;
+      for (let q = 0; q < 2; q++) {
+        const off = (hash2(sd, q, 3274) - 0.5) * 3.6;
+        const px = x + nx * off, pz = z + nz * off;
+        if (distToPolyline(px, pz, CHASE_FLAT) < 0.9 || distToPolyline(px, pz, TRAIL_FLAT) < 0.9) continue;
+        const sz = 0.14 + hash2(sd, q, 3275) * 0.3;
+        b.box(px, 0, pz, sz * 1.3, sz * 0.55, sz, tintColor([0x9a8a70, 0x6a5e50, 0xb0a084][q + (sd % 2)], 0.9 + hash2(sd, q, 3276) * 0.2), { tex: 'stone', jitter: 0.05 });
+      }
+    }
+  }
+
+  // ── 나무 군락: 아카시아·위성류 (와디 둑, 가장자리, 길 곁) ──
+  const groves: [number, number, number][] = [[-14, 14, 0], [-17, 3, 1], [18, 6, 0], [23, -2, 1], [-1, 18, 0], [22, 15, 1], [-20, -2, 0], [6, 20, 1], [-8, -12, 0], [14, -14, 1], [-29, 9, 0], [28, 24, 1]];
+  for (let k = 0; k < groves.length; k++) {
+    const g = groves[k];
+    const n = 3 + (k % 3);
+    for (let m = 0; m < n; m++) {
+      const x = g[0] + (hash2(k, m, 3281) - 0.5) * 7, z = g[1] + (hash2(k, m, 3282) - 0.5) * 6;
+      if (distToPolyline(x, z, TRAIL_FLAT) < 2.4 || distToPolyline(x, z, CHASE_FLAT) < 2.2 || distToPolyline(x, z, WADI_FLAT) < 3.0) continue;
+      if (Math.hypot(x - CAMP.x, z - CAMP.z) < 8 || Math.hypot(x - ENCOUNTER.x, z - ENCOUNTER.z) < 4) continue;
+      let near = false;
+      for (const h of HIDE) if (Math.hypot(x - h.x, z - h.z) < 2.6) near = true;
+      if (near) continue;
+      const sc = 0.85 + hash2(k, m, 3283) * 0.6;
+      if ((g[2] + m) % 2 === 0) acaciaTree(b, col, x, z, sc, k + m); else tamariskTree(b, col, x, z, sc, k + m);
+    }
+  }
+  // 더 먼 가장자리의 줄지은 나무 (실루엣)
+  for (let k = 0; k < 16; k++) {
+    const a3 = k / 16 * Math.PI * 2;
+    const x = Math.cos(a3) * 30.5, z = Math.sin(a3) * 30.5;
+    if (Math.abs(x - EXIT.x) < 4 && Math.abs(z - EXIT.z) < 4) continue;
+    if (k % 2) acaciaTree(b, null, x, z, 1.3, k); else tamariskTree(b, null, x, z, 1.4, k);
+  }
+
+  // ── 와디 둑의 빽빽한 키 큰 풀 띠 ──
+  for (let s2 = 0; s2 + 1 < WADI.length; s2++) {
+    const a2 = WADI[s2], e2 = WADI[s2 + 1];
+    const len = Math.hypot(e2.x - a2.x, e2.z - a2.z);
+    const nx = -(e2.z - a2.z) / len, nz = (e2.x - a2.x) / len;
+    for (let t = 0; t < len; t += 0.75) {
+      const f = t / len, x = a2.x + (e2.x - a2.x) * f, z = a2.z + (e2.z - a2.z) * f;
+      const sd = s2 * 77 + Math.round(t * 4);
+      for (const sg of [-1, 1]) {
+        const off = 3.3 + hash2(sd, sg, 3291) * 2.0;
+        const gx = x + nx * sg * off, gz = z + nz * sg * off;
+        if (hash2(sd, sg, 3292) < 0.25) continue;
+        if (distToPolyline(gx, gz, TRAIL_FLAT) < 1.5 || distToPolyline(gx, gz, CHASE_FLAT) < 1.4 || Math.hypot(gx - ENCOUNTER.x, gz - ENCOUNTER.z) < 3.5) continue;
+        let near = false;
+        for (const h of HIDE) if (Math.hypot(gx - h.x, gz - h.z) < 1.8) near = true;
+        if (near || Math.abs(gx) > 29 || Math.abs(gz) > 29) continue;
+        tallGrass(b, gx, gz, 0.75, 1.3 + hash2(sd, sg, 3293) * 0.8);
+      }
     }
   }
 
@@ -215,6 +311,7 @@ export function buildEsauFieldStage(): EsauFieldStage {
   }
   b.box(ENCOUNTER.x - 0.4, 0.02, ENCOUNTER.z + 0.5, 0.7, 0.03, 0.04, 0xd8c8a0);
 
+  root.add(glowPatches([[CAMP.x, CAMP.z, 4.5], [CAMP.x - 3, CAMP.z + 3, 2.4], [CAMP.x + 3.5, CAMP.z + 3.5, 2.4], [CAMP.x - 7.5, CAMP.z - 4.5, 2.4], [CAMP.x + 7.5, CAMP.z - 6.5, 2.4]], 0xff8a30, 0.6));
   root.add(b.build());
 
   const anchors: EsauFieldAnchors = {

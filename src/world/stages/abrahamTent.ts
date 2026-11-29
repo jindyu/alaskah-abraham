@@ -6,8 +6,7 @@ import { Px, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildFarField, buildHorizonPlane, tintColor } from './common';
 import { buildStageGroundPlane } from './scenery12';
-import { buildNomadTent } from '../props/biblicalProps';
-import { Emitter, buildStars, sheepskinRug, pt, type Pt } from '../props/book1Props';
+import { Emitter, buildStars, sheepskinRug, stripedPanel, rope, stake, goatTent, camelVox, sheepVox, jarStack, dryStoneWall, glowPatches, pt, type Pt } from '../props/book1Props';
 
 /** 브엘세바 아브라함의 장막 (밤, 1권 액자 '현재'층): 안쪽을 보여 주려고 남쪽(카메라 쪽)이 열려 있고 지붕은 뒤쪽 한 줄만 둔다 */
 export interface AbrahamTentAnchors {
@@ -111,25 +110,53 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   const wool = 0x2c2420; // 검은 염소털 천
   const wool2 = 0x3a2e26;
 
-  // ── 장막 골조: 뒷벽·서쪽벽·동쪽 낮은 벽(밤하늘과 먼 장막이 보이는 열린 쪽), 앞은 트임 ──
-  b.box(0, 0, TZN, TX * 2 + 0.4, 3.0, 0.3, wool, { tex: 'wool' });
-  b.box(0, 3.0, TZN, TX * 2 + 0.6, 0.18, 0.5, wool2, { tex: 'wool' });
+  // ── 장막 골조: 줄무늬 염소털 벽 3면(뒤·서·동쪽 뒤 절반), 남쪽(카메라 쪽)은 트임 ──
+  stripedPanel(b, 0, 0, TZN, TX * 2 + 0.4, 3.0, 0.3, 'x', 0.6, true);
+  stripedPanel(b, 0, 3.0, TZN, TX * 2 + 0.6, 0.18, 0.5, 'x', 0.6);
   col.addBox(0, TZN, TX * 2 + 0.4, 0.4);
-  b.box(-TX, 0, 0, 0.3, 2.6, 11.0, wool, { tex: 'wool' });
-  b.box(-TX, 2.6, 0, 0.5, 0.16, 11.0, wool2, { tex: 'wool' });
+  stripedPanel(b, -TX, 0, 0, 0.3, 2.6, 11.0, 'z', 0.6, true);
+  stripedPanel(b, -TX, 2.6, 0, 0.5, 0.16, 11.0, 'z', 0.6);
   col.addBox(-TX, 0, 0.4, 11.0);
   // 동쪽: 뒤쪽 절반만 벽, 앞쪽은 걷어 올려 밖이 보임 (z -5.5..-1.0 벽, -1.0..5.5 트임)
-  b.box(TX, 0, -3.3, 0.3, 2.6, 4.4, wool, { tex: 'wool' });
-  b.box(TX, 2.6, -3.3, 0.5, 0.16, 4.4, wool2, { tex: 'wool' });
+  stripedPanel(b, TX, 0, -3.3, 0.3, 2.6, 4.4, 'z', 0.6, true);
+  stripedPanel(b, TX, 2.6, -3.3, 0.5, 0.16, 4.4, 'z', 0.6);
   col.addBox(TX, -3.3, 0.4, 4.4);
-  // 기둥 (앞쪽 두 기둥은 가로보 없이 낮게 끝나 카메라를 가리지 않음)
-  for (const [px, pz, h] of [[-TX, 5.4, 3.0], [TX, 5.4, 3.0], [TX, -1.0, 3.2], [-TX, -5.4, 3.4], [TX, -5.4, 3.4], [0, -5.4, 3.6]] as const) {
+  // 처마: 벽 바깥으로 비스듬히 내려오는 천(계단식) + 안쪽 짧은 처마 → 위에서 보면 줄무늬 천막 윤곽
+  for (let k = 0; k < 5; k++) {
+    stripedPanel(b, -TX - 0.35 - k * 0.4, 2.5 - k * 0.5, 0, 0.42, 0.1, 11.4, 'z', 0.6);
+    stripedPanel(b, TX + 0.35 + k * 0.4, 2.5 - k * 0.5, -3.3, 0.42, 0.1, 4.6, 'z', 0.6);
+    stripedPanel(b, 0, 2.5 - k * 0.5, TZN - 0.4 - k * 0.4, TX * 2 + 1.0, 0.1, 0.42, 'x', 0.6);
+  }
+  col.addBox(-TX - 1.1, 0, 2.2, 11.4);
+  col.addBox(TX + 1.1, -3.3, 2.2, 4.6);
+  col.addBox(0, TZN - 1.1, TX * 2 + 1.0, 2.2);
+  stripedPanel(b, -TX + 0.5, 2.5, 0, 1.0, 0.1, 11.2, 'z', 0.6);
+  stripedPanel(b, TX - 0.5, 2.5, -3.3, 1.0, 0.1, 4.4, 'z', 0.6);
+  // 기둥 (앞쪽 두 기둥은 가로보 없이 낮게 끝나 카메라를 가리지 않음) + 벽 중간 기둥
+  for (const [px, pz, h] of [[-TX, 5.4, 3.0], [TX, 5.4, 3.0], [TX, -1.0, 3.2], [-TX, -5.4, 3.4], [TX, -5.4, 3.4], [0, -5.4, 3.6], [-TX, -2.4, 2.9], [-TX, 1.4, 2.9], [-TX, 3.9, 2.9], [TX, -3.2, 2.9], [-3.0, -5.4, 3.5], [3.0, -5.4, 3.5]] as const) {
     b.box(px, 0, pz, 0.2, h, 0.2, PAL.wood[0], { tex: 'wood' });
     col.addCircle(px, pz, 0.2);
   }
+  // 마룻대 (뒤쪽 기둥 위를 잇는 보)
+  b.box(0, 3.55, -5.4, TX * 2 + 0.4, 0.12, 0.14, PAL.wood[1], { tex: 'wood' });
+  // 앞 처마 보 + 술 (카메라를 가리지 않게 얇게)
+  stripedPanel(b, 0, 2.95, 5.5, TX * 2 + 0.6, 0.16, 0.18, 'x', 0.6);
+  for (let k = 0; k < 25; k++) b.box(-TX + 0.2 + k * 0.48, 2.62, 5.5, 0.1, 0.33, 0.05, k % 2 ? 0xc89a4c : 0x92301f, { tex: 'wool', ao: false });
+  // 앞 모서리 차양 (좁고 짧게: 사냥감 장대·입구를 가리지 않는 바깥쪽)
+  for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) {
+    stripedPanel(b, sg * (TX - 0.5), 3.0 - k * 0.35, 5.6 + k * 0.4, 1.0, 0.1, 0.45, 'x', 0.5);
+  }
   // 뒤쪽 지붕 한 줄 (뒷벽 위로 비스듬히)
-  b.box(0, 3.1, TZN + 0.7, TX * 2 + 0.8, 0.14, 1.9, wool, { tex: 'wool' });
-  b.box(0, 3.3, TZN + 0.2, TX * 2 + 0.8, 0.14, 1.0, wool2, { tex: 'wool' });
+  stripedPanel(b, 0, 3.1, TZN + 0.7, TX * 2 + 0.8, 0.14, 1.9, 'x', 0.6);
+  stripedPanel(b, 0, 3.3, TZN + 0.2, TX * 2 + 0.8, 0.14, 1.0, 'x', 0.6);
+  // 밧줄과 말뚝 (바깥)
+  for (const z of [-3.6, 0.0, 3.5]) { rope(b, -TX - 0.1, 2.55, z, -8.6, 0.25, z + (z < 0 ? -0.8 : 0.8)); stake(b, -8.6, z + (z < 0 ? -0.8 : 0.8)); }
+  for (const z of [-3.6]) { rope(b, TX + 0.1, 2.55, z, 8.7, 0.25, z - 0.8); stake(b, 8.7, z - 0.8); }
+  rope(b, TX, 3.2, -1.0, 8.8, 0.25, 0.6); stake(b, 8.8, 0.6);
+  rope(b, -TX, 3.0, 5.4, -8.2, 0.25, 7.8); stake(b, -8.2, 7.8);
+  rope(b, TX, 3.0, 5.4, 8.2, 0.25, 7.8); stake(b, 8.2, 7.8);
+  rope(b, -TX, 3.4, -5.4, -8.6, 0.25, -8.0); stake(b, -8.6, -8.0);
+  rope(b, TX, 3.4, -5.4, 8.6, 0.25, -8.0); stake(b, 8.6, -8.0);
   // 뒷벽에 걸린 직물과 그릇 선반
   for (let k = 0; k < 4; k++) {
     const c = [0x92301f, 0xc89a4c, 0x2c5a88, 0xb8a888][k];
@@ -145,14 +172,15 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   }
   b.box(hx, 0, hz, 0.9, 0.06, 0.9, 0x1f1814, { ao: false });
   for (let k = 0; k < 4; k++) b.at(hx, 0.06, hz, k * Math.PI / 4 + 0.3, () => b.box(0, 0.02 + (k % 2) * 0.1, 0, 0.8, 0.12, 0.12, PAL.bark[3], { tex: 'bark', ao: false }));
-  b.box(hx, 0.1, hz, 0.5, 0.18, 0.5, 0xff5511, { tex: 'flame', jitter: 0, ao: false });
+  b.box(hx, 0.06, hz, 0.95, 0.06, 0.95, 0xff4a0c, { tex: 'flame', jitter: 0, ao: false });
+  b.box(hx, 0.1, hz, 0.62, 0.2, 0.62, 0xff5511, { tex: 'flame', jitter: 0, ao: false });
   b.box(hx - 0.08, 0.26, hz + 0.05, 0.3, 0.26, 0.3, 0xffa828, { tex: 'flame', jitter: 0, ao: false });
   b.box(hx + 0.04, 0.48, hz - 0.04, 0.14, 0.22, 0.14, 0xffe080, { tex: 'flame', jitter: 0, ao: false });
   // 장작 쌓임 + 도끼 (화로 옆)
   b.box(hx + 1.5, 0, hz + 0.6, 0.8, 0.22, 0.3, PAL.bark[3], { tex: 'bark' });
   b.box(hx + 1.55, 0.22, hz + 0.6, 0.7, 0.2, 0.28, PAL.bark[2], { tex: 'bark' });
   col.addCircle(hx, hz, 0.95);
-  const hearthLight = new THREE.PointLight(0xff8a3a, 3.2, 13.0);
+  const hearthLight = new THREE.PointLight(0xff8a3a, 4.0, 14.0);
   hearthLight.position.set(hx, 0.9, hz);
   root.add(hearthLight);
   const embers = new Emitter(26, hx, 0.4, hz, 0.5, 1.1, 2.4, 0xffa040, 2, 0.95, true);
@@ -160,11 +188,11 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   root.add(embers.points, smoke.points);
 
   // ── 양가죽 깔개 ──
-  sheepskinRug(b, -4.1, -2.6, 0.3, 1.2);
-  sheepskinRug(b, 4.6, -3.2, -0.4, 1.0, 0xa89874);
-  sheepskinRug(b, -4.3, 2.4, 1.2, 1.1, 0xb0a07c);
-  sheepskinRug(b, 1.0, -2.8, 0.1, 0.9, 0xd0c0a0);
-  sheepskinRug(b, 4.7, 2.0, 0.6, 0.9);
+  sheepskinRug(b, -4.1, -2.6, 0.3, 1.0);
+  sheepskinRug(b, 4.6, -3.2, -0.4, 0.9, 0x9a8a64);
+  sheepskinRug(b, -4.3, 2.4, 1.2, 0.9, 0xa49470);
+  sheepskinRug(b, 1.0, -2.8, 0.1, 0.8, 0xb0a07c);
+  sheepskinRug(b, 4.7, 2.0, 0.6, 0.85);
 
   // ── 아브라함의 자리: 낮은 의자(등받이)·방석·지팡이 ──
   const SX = -2.6, SZ = -3.7;
@@ -177,7 +205,7 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
 
   // ── 이야기 모래판: 지름 3m, 낮은 나무 테 + 모래 원판 ──
   const tx = TABLE.x, tz = TABLE.z;
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(TABLE_R - 0.12, 40), new THREE.MeshLambertMaterial({ map: sandTexture() }));
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(TABLE_R - 0.12, 40), new THREE.MeshLambertMaterial({ map: sandTexture(), emissive: 0x3a2e1c }));
   sand.rotation.x = -Math.PI / 2;
   sand.position.set(tx, 0.14, tz);
   sand.receiveShadow = true;
@@ -229,21 +257,51 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
     col.addCircle(sx * 1.8, 5.0, 0.2);
   }
 
-  // ── 먼 진영 장막들 (북·동쪽 밖): 검은 장막과 작은 모닥불 ──
+  // ── 바깥 진영의 밤: 먼 검은 장막과 작은 모닥불, 양 우리·낙타·항아리·돌담 (카메라 아래쪽 전경) ──
   const far = [[-14, -13, 0.3], [-6, -18, -0.2], [7, -15, 0.5], [16, -9, -0.4], [19, -1, 0.2], [-19, -4, 0.9], [-12, 8, -0.3], [14, 8, 0.6]];
+  const glows: [number, number, number][] = [];
   for (let k = 0; k < far.length; k++) {
-    const t = buildNomadTent(k % 3 === 0 ? 0x3a2e26 : k % 3 === 1 ? 0x2c2420 : 0x4a3a2c);
-    t.position.set(far[k][0], 0, far[k][1]);
-    t.rotation.y = far[k][2];
-    root.add(t);
+    goatTent(b, far[k][0], far[k][1], far[k][2], 1.0);
     col.addBox(far[k][0], far[k][1], 4.0, 3.0);
     b.box(far[k][0] + 2.6, 0, far[k][1] + 1.6, 0.4, 0.1, 0.4, 0x2a221c);
     b.box(far[k][0] + 2.6, 0.08, far[k][1] + 1.6, 0.2, 0.2, 0.2, 0xff8a28, { tex: 'flame', jitter: 0, ao: false });
+    glows.push([far[k][0] + 2.6, far[k][1] + 1.6, 1.8]);
   }
-  // 양 우리와 낙타 짐 (원경 생활감)
-  b.box(-10.5, 0, -9, 3.0, 0.5, 0.12, PAL.wood[1], { tex: 'wood' });
-  b.box(-10.5, 0, -11.5, 3.0, 0.5, 0.12, PAL.wood[1], { tex: 'wood' });
-  b.box(-12.0, 0, -10.2, 0.12, 0.5, 2.6, PAL.wood[1], { tex: 'wood' });
+  // 전경 뒤쪽 장막 셋 (플레이어가 입구 쪽으로 나오면 화면 아래에 보임)
+  for (const f of [[-7.5, 14.5, 0.25], [3.5, 16.5, -0.15], [11, 14, -0.5]]) {
+    goatTent(b, f[0], f[1], f[2], 1.15);
+    b.box(f[0] + 3.0, 0, f[1] + 2.0, 0.45, 0.1, 0.45, 0x2a221c);
+    b.box(f[0] + 3.0, 0.08, f[1] + 2.0, 0.24, 0.22, 0.24, 0xff8a28, { tex: 'flame', jitter: 0, ao: false });
+    glows.push([f[0] + 3.0, f[1] + 2.0, 2.0]);
+  }
+  // 낮은 돌담 (가운데 길은 터 둠)
+  dryStoneWall(b, null, -11, 11, 10.2, -1.6, 2.4);
+  // 양 우리 (왼쪽 전경): 말뚝·가로대·양 여섯
+  const PENX0 = -11.5, PENX1 = -5.2, PENZ0 = 8.6, PENZ1 = 12.4;
+  for (let x = PENX0; x <= PENX1 + 0.01; x += 1.05) for (const z of [PENZ0, PENZ1]) b.box(x, 0, z, 0.12, 0.85, 0.12, PAL.wood[1], { tex: 'wood' });
+  for (let z = PENZ0; z <= PENZ1 + 0.01; z += 0.95) for (const x of [PENX0, PENX1]) b.box(x, 0, z, 0.12, 0.85, 0.12, PAL.wood[1], { tex: 'wood' });
+  for (const z of [PENZ0, PENZ1]) { b.box((PENX0 + PENX1) / 2, 0.3, z, PENX1 - PENX0, 0.07, 0.07, PAL.wood[2], { tex: 'wood' }); b.box((PENX0 + PENX1) / 2, 0.62, z, PENX1 - PENX0, 0.07, 0.07, PAL.wood[2], { tex: 'wood' }); }
+  for (const x of [PENX0, PENX1]) { b.box(x, 0.3, (PENZ0 + PENZ1) / 2, 0.07, 0.07, PENZ1 - PENZ0, PAL.wood[2], { tex: 'wood' }); b.box(x, 0.62, (PENZ0 + PENZ1) / 2, 0.07, 0.07, PENZ1 - PENZ0, PAL.wood[2], { tex: 'wood' }); }
+  for (let k = 0; k < 7; k++) sheepVox(b, -10.4 + (k % 4) * 1.5 + hash2(k, 1, 4411) * 0.5, 9.6 + Math.floor(k / 4) * 1.6 + hash2(k, 2, 4411) * 0.5, hash2(k, 3, 4411) * 6.28, 1.15);
+  // 묶여 쉬는 낙타 (오른쪽 전경) + 말뚝·고삐 + 짐
+  camelVox(b, 7.0, 9.0, -2.4, 1.2);
+  stake(b, 5.4, 8.4, 0.5);
+  rope(b, 5.4, 0.45, 8.4, 6.5, 1.9, 9.3, 0x6a5238);
+  b.box(8.9, 0, 9.6, 0.9, 0.55, 0.7, 0x6a5238, { tex: 'wool' });
+  b.box(9.0, 0.55, 9.6, 0.6, 0.3, 0.5, 0x92301f, { tex: 'wool' });
+  // 쌓은 항아리와 곡식 자루
+  jarStack(b, -4.2, 8.9, 3);
+  jarStack(b, 4.6, 9.0, 2);
+  b.box(-3.2, 0, 9.1, 0.7, 0.45, 0.5, 0xb8a888, { tex: 'wool' });
+  b.box(-2.7, 0, 9.0, 0.6, 0.38, 0.5, 0xa89878, { tex: 'wool' });
+  b.box(3.4, 0, 9.0, 0.5, 0.7, 0.5, 0xa86a44, { tex: 'soil' });
+  // 입구 앞 작은 모닥불 자리 (식은 재)
+  b.box(-2.2, 0, 7.4, 0.8, 0.08, 0.8, 0x2a221c);
+
+  // 빛: 화로 밑 빛무리 + 장막 트임에서 모래로 흘러나온 불빛 + 먼 모닥불
+  root.add(glowPatches([[HEARTH.x, HEARTH.z, 2.6], [HEARTH.x, HEARTH.z, 1.3]], 0xff7a28, 0.9));
+  root.add(glowPatches([[0.4, 6.4, 3.8], [0.8, 8.2, 3.2], [0.4, 10.0, 2.6], [-1.8, 5.0, 1.3], [1.8, 5.0, 1.3]], 0xd88a40, 0.5, 0.045));
+  root.add(glowPatches(glows, 0xff8a30, 0.55, 0.05));
 
   root.add(b.build());
 
@@ -264,7 +322,7 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
     spawn: { x: 0.6, z: 4.3 },
     anchors, hearthLight, embers, smoke,
     update(dt: number, time: number) {
-      hearthLight.intensity = 3.0 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12;
+      hearthLight.intensity = 3.8 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12;
       embers.update(dt, time);
       smoke.update(dt, time);
     },

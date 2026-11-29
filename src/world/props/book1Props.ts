@@ -4,6 +4,7 @@ import type { VoxelBuilder } from '../voxel';
 import type { Collision } from '../collision';
 import { hash2 } from '../../core/rng';
 import { tintColor } from '../stages/common';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface Pt { x: number; z: number }
 export type Path = Pt[];
@@ -123,7 +124,7 @@ export function buildStars(n = 160, radius = 110, seed = 5): THREE.Points {
 
 /** 가시 덤불 (숨는 자리): 낮고 촘촘한 가시 복셀 군락. 충돌 원을 함께 추가 */
 export function thornBush(vb: VoxelBuilder, col: Collision | null, x: number, z: number, r = 1.0): void {
-  const cols = [0x5a5230, 0x4a4428, 0x6a6238, 0x3e3a22];
+  const cols = [0x403a22, 0x322e1a, 0x4a4428, 0x28261a];
   const n = Math.round(10 + r * 8);
   for (let k = 0; k < n; k++) {
     const a = hash2(k, 1, Math.round(x * 13 + z * 7)) * Math.PI * 2;
@@ -132,7 +133,8 @@ export function thornBush(vb: VoxelBuilder, col: Collision | null, x: number, z:
     const h = 0.55 + hash2(k, 3, 91) * 0.7 * (1 - d / (r * 1.3));
     const s = 0.28 + hash2(k, 4, 93) * 0.22;
     vb.box(bx, 0, bz, s, h, s, cols[k % cols.length], { tex: 'canopy', jitter: 0.08 });
-    if (k % 3 === 0) vb.box(bx + 0.1, h * 0.6, bz, 0.04, h * 0.5, 0.04, 0x8a7a50);
+    if (k % 3 === 0) vb.box(bx + 0.1, h * 0.6, bz, 0.04, h * 0.7, 0.04, 0x9a8a5c);
+    if (k % 4 === 1) vb.box(bx - 0.12, h * 0.9, bz + 0.05, 0.12, 0.04, 0.04, 0x9a8a5c);
   }
   col?.addCircle(x, z, r * 0.45);
 }
@@ -147,12 +149,201 @@ export function tallGrass(vb: VoxelBuilder, x: number, z: number, r = 0.6, h = 1
   }
 }
 
-/** 양가죽 깔개: 크림색 불규칙 판 + 갈색 가장자리 얼룩 */
-export function sheepskinRug(vb: VoxelBuilder, x: number, z: number, ry: number, s = 1, color = 0xb8a584): void {
+/** 양가죽 깔개: 작고 불규칙한 짙은 크림색 가죽 + 털결 + 갈색 얼룩 (대략 0.8m) */
+export function sheepskinRug(vb: VoxelBuilder, x: number, z: number, ry: number, s = 1, color = 0xa89870): void {
+  const sd = Math.round(x * 31 + z * 17);
   vb.at(x, 0, z, ry, () => {
-    vb.box(0, 0.03, 0, 1.3 * s, 0.07, 0.95 * s, color, { tex: 'wool', jitter: 0.03, ao: false });
-    vb.box(0.15 * s, 0.03, 0.4 * s, 0.9 * s, 0.07, 0.3 * s, tintColor(color, 0.94), { tex: 'wool', jitter: 0.03, ao: false });
-    vb.box(-0.3 * s, 0.03, -0.38 * s, 0.7 * s, 0.07, 0.3 * s, tintColor(color, 0.9), { tex: 'wool', jitter: 0.03, ao: false });
-    vb.box(-0.62 * s, 0.03, 0.12 * s, 0.22 * s, 0.07, 0.34 * s, 0x6a5238, { tex: 'wool', ao: false });
+    // 몸통 + 다리 자리 돌기 (불규칙 윤곽)
+    const parts: [number, number, number, number, number][] = [
+      [0, 0, 0.62, 0.46, 1], [0.34, 0.1, 0.3, 0.3, 0.96], [-0.34, -0.12, 0.3, 0.32, 0.92], [0.18, -0.28, 0.26, 0.2, 0.9],
+      [-0.22, 0.26, 0.28, 0.2, 0.94], [0.42, -0.2, 0.16, 0.2, 0.88], [-0.44, 0.14, 0.16, 0.22, 0.9],
+    ];
+    for (let k = 0; k < parts.length; k++) {
+      const q = parts[k];
+      vb.at(q[0] * s, 0, q[1] * s, (hash2(k, 1, sd) - 0.5) * 0.7, () => {
+        vb.box(0, 0.02, 0, q[2] * s, 0.05, q[3] * s, tintColor(color, q[4]), { tex: 'wool', jitter: 0.06, ao: false });
+      });
+    }
+    // 털 뭉치 (아주 낮은 짧은 줄)
+    for (let k = 0; k < 9; k++) {
+      const fx = (hash2(k, 2, sd) - 0.5) * 0.7 * s, fz = (hash2(k, 3, sd) - 0.5) * 0.4 * s;
+      vb.box(fx, 0.07, fz, 0.1 * s, 0.025, 0.04 * s, tintColor(color, 1.12 + hash2(k, 4, sd) * 0.12), { tex: 'wool', jitter: 0.05, ao: false });
+    }
+    vb.box(-0.3 * s, 0.07, 0.04 * s, 0.14 * s, 0.025, 0.2 * s, 0x5a4630, { tex: 'wool', ao: false });
   });
+}
+
+/** 줄무늬(검정·갈색·밝은 띠) 염소털 천 판. 길이 방향 along='x'|'z', 띠 폭 band */
+export function stripedPanel(vb: VoxelBuilder, cx: number, y: number, cz: number, w: number, h: number, d: number, along: 'x' | 'z', band = 0.55, hi = false): void {
+  const len = along === 'x' ? w : d;
+  const n = Math.max(1, Math.round(len / band));
+  const bw = len / n;
+  const cols = [0x2c2420, 0x3c2e24, 0x2c2420, 0x4a382a, 0x2c2420, 0x1e1814];
+  for (let k = 0; k < n; k++) {
+    const o = -len / 2 + bw * (k + 0.5);
+    const c = (hi && k % 5 === 3) ? 0x9a8468 : cols[k % cols.length];
+    if (along === 'x') vb.box(cx + o, y, cz, bw + 0.005, h, d, c, { tex: 'wool', jitter: 0.04, ao: false });
+    else vb.box(cx, y, cz + o, w, h, bw + 0.005, c, { tex: 'wool', jitter: 0.04, ao: false });
+  }
+}
+
+/** 밧줄: (x0,y0,z0) → (x1,y1,z1) 가는 상자. 말뚝/장대 사이 */
+export function rope(vb: VoxelBuilder, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color = 0x8a7448): void {
+  const dx = x1 - x0, dz = z1 - z0, dy = y1 - y0;
+  const hz = Math.hypot(dx, dz);
+  const len = Math.hypot(hz, dy);
+  vb.at(x0, y0, z0, Math.atan2(dx, dz), () => {
+    vb.box(0, -0.02, len / 2, 0.04, 0.04, len, color, { tex: 'plain', jitter: 0.04, ao: false });
+  }, Math.atan2(-dy, hz));
+}
+
+export function stake(vb: VoxelBuilder, x: number, z: number, h = 0.4): void {
+  vb.box(x, 0, z, 0.1, h, 0.1, 0x6a5238, { tex: 'wood', ao: false });
+}
+
+/** 멀리 보이는 검은 염소털 장막: 능선 지붕 + 줄무늬 천 + 뒷벽. 정면은 +z 쪽이 트임 */
+export function goatTent(vb: VoxelBuilder, x: number, z: number, ry: number, s = 1): void {
+  vb.at(x, 0, z, ry, () => {
+    const w = 4.2 * s, d = 3.2 * s;
+    vb.box(-w / 2, 0, 0, 0.12 * s, 2.2 * s, 0.12 * s, 0x4a3a2a, { tex: 'wood' });
+    vb.box(w / 2, 0, 0, 0.12 * s, 2.2 * s, 0.12 * s, 0x4a3a2a, { tex: 'wood' });
+    stripedPanel(vb, 0, 2.1 * s, 0, w + 0.4, 0.14 * s, 1.0 * s, 'x', 0.5);
+    for (const sg of [-1, 1]) {
+      stripedPanel(vb, 0, 1.75 * s, sg * 0.85 * s, w + 0.3, 0.14 * s, 0.8 * s, 'x', 0.5);
+      stripedPanel(vb, 0, 1.3 * s, sg * 1.45 * s, w + 0.2, 0.14 * s, 0.7 * s, 'x', 0.5);
+      stripedPanel(vb, 0, 0.7 * s, sg * 1.95 * s, w + 0.1, 0.14 * s, 0.6 * s, 'x', 0.5);
+    }
+    vb.box(0, 0, -d / 2 - 0.1 * s, w, 1.7 * s, 0.12 * s, 0x241c18, { tex: 'wool' });
+    vb.box(0, 0.8 * s, d / 2, w * 0.7, 0.08 * s, 0.06 * s, 0xc89a4c, { tex: 'wool', ao: false });
+  });
+}
+
+/** 낙타: 몸통·혹·긴 목·머리·다리 4개. 정면 +z */
+export function camelVox(vb: VoxelBuilder, x: number, z: number, ry: number, s = 1): void {
+  const hide = 0x9a7a52, dark = 0x7a5c3c;
+  vb.at(x, 0, z, ry, () => {
+    for (const lx of [-0.28, 0.28]) for (const lz of [-0.72, 0.62]) vb.box(lx * s, 0, lz * s, 0.16 * s, 1.15 * s, 0.16 * s, dark, { tex: 'wool', ao: false });
+    vb.box(0, 1.1 * s, 0, 0.85 * s, 0.7 * s, 1.9 * s, hide, { tex: 'wool' });
+    vb.box(0, 1.8 * s, -0.25 * s, 0.5 * s, 0.45 * s, 0.6 * s, tintColor(hide, 1.08), { tex: 'wool' });
+    vb.box(0, 1.8 * s, 0.55 * s, 0.4 * s, 0.35 * s, 0.4 * s, 0xb06a38, { tex: 'wool' }); // 안장 담요
+    vb.box(0, 1.5 * s, 1.0 * s, 0.28 * s, 0.9 * s, 0.3 * s, hide, { tex: 'wool' });
+    vb.box(0, 2.3 * s, 1.15 * s, 0.3 * s, 0.3 * s, 0.5 * s, tintColor(hide, 0.95), { tex: 'wool' });
+    vb.box(0, 0.4 * s, -0.98 * s, 0.07 * s, 0.7 * s, 0.07 * s, dark, { tex: 'wool', ao: false });
+  });
+}
+
+/** 양: 털북숭이 몸통 + 머리 + 다리 */
+export function sheepVox(vb: VoxelBuilder, x: number, z: number, ry: number, s = 1): void {
+  vb.at(x, 0, z, ry, () => {
+    for (const lx of [-0.12, 0.12]) for (const lz of [-0.2, 0.2]) vb.box(lx * s, 0, lz * s, 0.07 * s, 0.3 * s, 0.07 * s, 0x3a2e26, { tex: 'wool', ao: false });
+    vb.box(0, 0.25 * s, 0, 0.42 * s, 0.34 * s, 0.62 * s, 0xb8aa88, { tex: 'wool', jitter: 0.08 });
+    vb.box(0, 0.5 * s, -0.05 * s, 0.3 * s, 0.08 * s, 0.4 * s, 0xcabc9a, { tex: 'wool', ao: false });
+    vb.box(0, 0.38 * s, 0.38 * s, 0.2 * s, 0.22 * s, 0.24 * s, 0x2e241e, { tex: 'wool', ao: false });
+  });
+}
+
+/** 쌓은 항아리 (피라미드) */
+export function jarStack(vb: VoxelBuilder, x: number, z: number, rows = 3): void {
+  const cl = [0xa86a44, 0x94583a, 0xb87a50];
+  for (let r = 0; r < rows; r++) {
+    for (let k = 0; k < rows - r; k++) {
+      const jx = x + (k - (rows - r - 1) / 2) * 0.5;
+      vb.box(jx, r * 0.5, z, 0.42, 0.46, 0.42, cl[(k + r) % 3], { tex: 'soil', jitter: 0.07 });
+      vb.box(jx, r * 0.5 + 0.46, z, 0.2, 0.08, 0.2, 0x5a3a28, { tex: 'soil', ao: false });
+    }
+  }
+}
+
+/** 마른돌담: 불규칙 돌 두 단. x0→x1 (z 고정), 틈은 skip 구간 */
+export function dryStoneWall(vb: VoxelBuilder, col: Collision | null, x0: number, x1: number, z: number, skipA = 1, skipB = -1): void {
+  const sd = Math.round(x0 * 7 + z * 13);
+  let k = 0;
+  for (let x = x0; x < x1; x += 0.5, k++) {
+    if (x > skipA && x < skipB) continue;
+    const h1 = 0.22 + hash2(k, 1, sd) * 0.1;
+    vb.box(x, 0, z + (hash2(k, 2, sd) - 0.5) * 0.12, 0.55, h1, 0.5, tintColor(0x7a7068, 0.85 + hash2(k, 3, sd) * 0.35), { tex: 'stone', jitter: 0.05 });
+    if (hash2(k, 4, sd) < 0.75) vb.box(x + 0.1, h1, z, 0.4 + hash2(k, 5, sd) * 0.15, 0.18 + hash2(k, 6, sd) * 0.1, 0.42, tintColor(0x8a8078, 0.85 + hash2(k, 7, sd) * 0.3), { tex: 'stone', jitter: 0.05 });
+  }
+  if (col) {
+    const a = Math.max(x0, -1e9);
+    // 틈 양쪽 두 구간
+    const segs: [number, number][] = skipB > skipA ? [[a, Math.min(skipA, x1)], [Math.max(skipB, x0), x1]] : [[a, x1]];
+    for (const [s0, s1] of segs) if (s1 > s0) col.addBox((s0 + s1) / 2, z, s1 - s0, 0.5);
+  }
+}
+
+/** 층리가 보이는 바위 노두: 쌓인 판석 (층마다 색·돌출이 달라 실루엣이 계단식) */
+export function strataRock(vb: VoxelBuilder, x: number, z: number, rx: number, rz: number, h: number, seed = 1): void {
+  const layers = [0x8a7a64, 0x9c8a70, 0x74665a, 0xa89478, 0x6a5e52, 0x94826a];
+  const n = Math.max(3, Math.round(h / 0.45));
+  let y = 0;
+  for (let l = 0; l < n; l++) {
+    const t = 1 - l / (n + 1);
+    const lh = (h / n) * (0.8 + hash2(l, 1, seed) * 0.5);
+    const cells = 3 + Math.round(t * 3);
+    for (let k = 0; k < cells; k++) {
+      const a = hash2(l * 9 + k, 2, seed) * Math.PI * 2, d = Math.sqrt(hash2(l * 9 + k, 3, seed)) * 0.6 * t;
+      const w = rx * (0.5 + hash2(l * 9 + k, 4, seed) * 0.5) * t * 1.1, dd = rz * (0.5 + hash2(l * 9 + k, 5, seed) * 0.5) * t * 1.1;
+      vb.box(x + Math.cos(a) * d * rx, y, z + Math.sin(a) * d * rz, w, lh, dd, tintColor(layers[(l + (seed % 3)) % layers.length], 0.9 + hash2(l * 9 + k, 6, seed) * 0.2), { tex: 'cliff', jitter: 0.04 });
+    }
+    y += lh * 0.92;
+  }
+}
+
+/** 아카시아(우산형 수관) : 굽은 기둥 + 납작하고 넓은 우산 */
+export function acaciaTree(vb: VoxelBuilder, col: Collision | null, x: number, z: number, s = 1, seed = 1): void {
+  const bk = 0x4a3a2c;
+  vb.box(x, 0, z, 0.34 * s, 1.5 * s, 0.34 * s, bk, { tex: 'bark' });
+  vb.box(x + 0.18 * s, 1.5 * s, z, 0.26 * s, 0.9 * s, 0.26 * s, bk, { tex: 'bark' });
+  vb.box(x - 0.1 * s, 1.5 * s, z + 0.1 * s, 0.22 * s, 0.7 * s, 0.22 * s, bk, { tex: 'bark' });
+  const cy = 2.2 * s;
+  const gs = [0x4a5a30, 0x56683a, 0x3e4e2a, 0x5e7040];
+  const cells: [number, number, number, number][] = [[0, 0, 2.6, 0.5], [1.5, 0.3, 1.8, 0.4], [-1.4, -0.2, 1.9, 0.42], [0.2, 1.3, 1.7, 0.38], [-0.3, -1.3, 1.6, 0.4], [0.9, -0.9, 1.3, 0.34]];
+  for (let k = 0; k < cells.length; k++) {
+    const c = cells[k];
+    vb.box(x + c[0] * s + 0.15 * s, cy + (k % 2) * 0.15 * s, z + c[1] * s, c[2] * s, c[3] * s, c[2] * 0.85 * s, tintColor(gs[(k + seed) % 4], 0.9 + hash2(k, seed, 61) * 0.2), { tex: 'canopy', jitter: 0.06 });
+  }
+  col?.addCircle(x, z, 0.35 * s);
+}
+
+/** 위성류(타마리스크): 여러 갈래 줄기 위의 깃털 같은 둥근 잎 덩어리 */
+export function tamariskTree(vb: VoxelBuilder, col: Collision | null, x: number, z: number, s = 1, seed = 1): void {
+  vb.box(x, 0, z, 0.3 * s, 1.1 * s, 0.3 * s, 0x5a4838, { tex: 'bark' });
+  vb.box(x - 0.25 * s, 0.9 * s, z, 0.2 * s, 0.9 * s, 0.2 * s, 0x5a4838, { tex: 'bark' });
+  vb.box(x + 0.25 * s, 0.9 * s, z + 0.1 * s, 0.2 * s, 0.9 * s, 0.2 * s, 0x5a4838, { tex: 'bark' });
+  const gs = [0x6a7a58, 0x7a8a68, 0x586a4c];
+  const cells: [number, number, number, number, number][] = [[0, 1.7, 0, 1.8, 1.3], [-0.7, 1.5, 0.3, 1.3, 1.0], [0.7, 1.6, -0.3, 1.2, 1.1], [0, 2.4, 0.1, 1.1, 0.8]];
+  for (let k = 0; k < cells.length; k++) {
+    const c = cells[k];
+    vb.box(x + c[0] * s, c[1] * s, z + c[2] * s, c[3] * s, c[4] * s, c[3] * s, tintColor(gs[(k + seed) % 3], 0.92 + hash2(k, seed, 67) * 0.16), { tex: 'leafVine', jitter: 0.06 });
+  }
+  col?.addCircle(x, z, 0.3 * s);
+}
+
+/** 가산 합성 빛무리 (바닥 위 원판) 여러 개를 지오메트리 하나로 병합 → 드로우콜 1 */
+export function glowPatches(points: ReadonlyArray<readonly [number, number, number]>, color: number, opacity: number, y = 0.04): THREE.Mesh {
+  const geos: THREE.BufferGeometry[] = [];
+  for (const p of points) {
+    const g = new THREE.CircleGeometry(p[2], 24);
+    g.rotateX(-Math.PI / 2);
+    g.translate(p[0], y, p[1]);
+    // 중심은 밝고 가장자리로 갈수록 투명: 정점 색 (검정 = 가산에서 투명)
+    const pos = g.getAttribute('position');
+    const cols = new Float32Array(pos.count * 3);
+    const c = new THREE.Color(color);
+    for (let i = 0; i < pos.count; i++) {
+      const d = Math.hypot(pos.getX(i) - p[0], pos.getZ(i) - p[1]) / p[2];
+      const f = Math.pow(Math.max(0, 1 - d), 1.6);
+      cols[i * 3] = c.r * f; cols[i * 3 + 1] = c.g * f; cols[i * 3 + 2] = c.b * f;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.deleteAttribute('normal');
+    g.deleteAttribute('uv');
+    geos.push(g);
+  }
+  const merged = mergeGeometries(geos, false)!;
+  for (const g of geos) g.dispose();
+  const m = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  m.renderOrder = 2;
+  return m;
 }
