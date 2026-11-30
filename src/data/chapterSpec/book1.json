@@ -95,9 +95,17 @@
      "anchor": "abraham_seat",
      "lines": [
       {
+       "speaker": "아브라함",
+       "text": "야곱은 해 지기 전에 들어와 장막을 지켰다. 맏이는 늘 별을 지고 오는구나.",
+       "en": "Jacob came in before sundown and kept to the tents. The firstborn always comes home under the stars.",
+       "src": "story",
+       "cite": "창 25:27",
+       "style": "voice"
+      },
+      {
        "speaker": "에서",
-       "text": "할아버지, 갈대아 얘기 해 주세요!",
-       "en": "Grandfather, tell me about Chaldea!",
+       "text": "장막은 답답해요. 할아버지, 갈대아 얘기 해 주세요!",
+       "en": "The tents feel cramped. Grandfather, tell me about Chaldea!",
        "src": "story",
        "style": "voice"
       }
@@ -194,13 +202,6 @@
    "result": {
     "lines": [
      {
-      "text": "구스가 니므롯을 낳았다. 세상에 처음 난 용사였다.",
-      "en": "Cush fathered Nimrod, the first mighty man on earth.",
-      "src": "bible",
-      "cite": "창 10:6-8",
-      "style": "narration"
-     },
-     {
       "speaker": "니므롯",
       "text": "나면서 종이고 나면서 주인이라니. 하늘의 뜻? 제비뽑기다.",
       "en": "Born a slave, born a master? The will of heaven is a drawing of lots.",
@@ -209,13 +210,14 @@
      },
      {
       "speaker": "아브라함",
-      "text": "니므롯이다. 이 이름을 기억해 두거라.",
-      "en": "That is Nimrod. Remember the name.",
+      "text": "구스의 아들, 니므롯이다. 이 이름을 기억해 두거라.",
+      "en": "Cush's son, Nimrod. Remember the name.",
       "src": "story",
+      "cite": "창 10:8",
       "style": "voice"
      }
     ],
-    "direction": "에서가 할아버지가 건넨 작은 인형(구스의 아들)을 함의 자리 옆에 놓는다. 화로 불꽃이 확 솟고(fire_burst) 인형의 그림자가 장막 벽에 거인처럼 커진다. 카메라: 모래판 인형 클로즈 → 장막 벽 그림자로 틸트업. 동작: 아브라함이 지팡이로 인형을 가리킴, 에서가 몸을 뒤로 젖힘. 효과음: fire_burst, sand 사락(foley_cloth_rustle), 스팅어 sting_ominous. 니므롯 두 줄은 그림자만 보이는 세피아 화면에서."
+    "direction": "에서가 할아버지가 건넨 작은 인형(구스의 아들)을 함의 자리 옆에 놓는다. 화로 불꽃이 확 솟고(fire_burst) 인형의 그림자가 장막 벽에 거인처럼 커진다. 카메라: 모래판 인형 클로즈 → 장막 벽 그림자로 틸트업. 동작: 아브라함이 지팡이로 인형을 가리킴, 에서가 몸을 뒤로 젖힘. 효과음: fire_burst, sand 사락(foley_cloth_rustle), 스팅어 sting_ominous. 니므롯의 한 줄은 그림자만 보이는 세피아 화면에서, 마지막 줄에서 아브라함이 그 이름을 부른다."
    },
    "audio": {
     "bgm": "bgm_ancient_memory",
@@ -416,7 +418,7 @@
     "bgm": "bgm_nimrod_empire",
     "ambience": "amb_tent",
     "stingers": [
-     "fx_name_proclamation"
+     "sting_revelation"
     ]
    },
    "outroBridge": [
@@ -444,8 +446,8 @@
    "timeBudgetMin": 4,
    "signatureProp": "idol_crate",
    "goal": {
-    "ko": "신상 상자를 들고, 행렬의 걸음에 맞춰 왕좌 앞까지 걸어가자.",
-    "en": "Carry the idol crate and keep pace with the procession up to the throne."
+    "ko": "신상 상자를 들고, 북소리에 맞춰 한 걸음씩 왕좌 앞까지 걸어가자.",
+    "en": "Carry the idol crate and step to the drumbeat, all the way to the throne."
    },
    "introForbidden": [
     "태양",
@@ -481,7 +483,7 @@
      "id": "procession_carry",
      "kind": "carry",
      "verb": "받들다",
-     "description": "북소리에 맞춰 걸으면 상자가 바로 서고, 너무 빠르거나 멈춰 서면 기울기 게이지가 오른다. 게이지가 넘치면 상자를 내려놓고 고쳐 든다 (2초 뒤 이어 걷기).",
+     "description": "행렬 북(0.8초)이 울릴 때 E를 눌러 발을 맞춘다(앞뒤 0.17초). 맞으면 상자가 바로 서고 기울기 게이지가 내려간다. 박자 밖에서 누르거나 북을 흘려보내면 게이지가 오르고 걸음이 잠깐 처진다. 너무 빠르거나 멈춰 서도 오른다. 게이지가 넘치면 상자를 내려놓고 고쳐 든다 (2초 뒤 이어 걷기, 실패가 아닌 지연).",
      "feedback": "북 박자마다 발소리(footstep_stone), 박자를 맞추면 상자 위 금빛 반짝임; 기울면 상자가 삐걱이며 화면이 살짝 기욺."
     }
    ],
@@ -1025,7 +1027,23 @@
     "stingers": [
      "knife_raise_tension"
     ]
-   }
+   },
+   "outroBridge": [
+    {
+     "speaker": "에서",
+     "text": "할아버지도 신상을 깎았어요?",
+     "en": "You carved idols too, Grandfather?",
+     "src": "story",
+     "style": "voice"
+    },
+    {
+     "speaker": "아브라함",
+     "text": "깎았지. 내 손을 거친 얼굴이 우르 집집마다 서 있었다.",
+     "en": "I did. Faces that passed through my hands stood in every house in Ur.",
+     "src": "story",
+     "style": "voice"
+    }
+   ]
   },
   {
    "chapter": 4,
@@ -1033,7 +1051,7 @@
    "title": "제3장 · 하나님의 첫 부르심",
    "titleEn": "Chapter 3 · God's First Calling",
    "stage": "ur_workshop",
-   "stageVariant": "night_roof",
+   "stageVariant": "dusk_to_dawn",
    "hero": "abram_young",
    "frameLayer": "memory",
    "frameBadge": {
@@ -1086,8 +1104,8 @@
      "id": "gaze_heavens",
      "kind": "hold",
      "verb": "바라보다",
-     "description": "해 → 달 → 별 쪽으로 서서 길게 눌러 바라본다 (각 2초). 다 채우면 그 빛이 지고 다음 하늘로 넘어간다.",
-     "feedback": "누르는 동안 하늘이 천천히 확대되고 화음이 한 음씩 쌓임. 다 차면 해가 지평선 아래로, 달이 구름 뒤로 진다. 손을 떼면 게이지가 멈출 뿐 실패 없음.",
+     "description": "해 → 달 → 별 쪽으로 서서 길게 눌러 바라본다 (각 2.4초). 다 차기 전에 손을 떼면 빛이 흐려지며(빗맞음) 게이지가 천천히 내려가고, 다시 길게 눌러 이어 바라본다 (되돌림이 아닌 지연). 다 채우면 그 빛이 지고 시간대가 넘어간다: 해 질 녘 → 밤(달·별) → 새벽빛(결과).",
+     "feedback": "누르는 동안 하늘이 천천히 확대되고 화음이 한 음씩 쌓임. 다 차면 해가 지평선 아래로, 달이 구름 뒤로 진다. 손을 떼면 짧은 끊김 소리와 함께 빛이 흐려진다.",
      "count": 3
     }
    ],
@@ -1642,7 +1660,7 @@
       "style": "voice"
      }
     ],
-    "direction": "밤 → 아침 디졸브. 데라가 문을 열고 들어와 부서진 조각 사이에 멈춰 선다(cower), 아브람은 큰 신상 곁에 선다. 마지막 줄에서 데라가 아브람의 손목을 붙잡는다. 카메라: 도끼를 쥔 큰 신상의 그림자 → 데라 얼굴로 돌리 인. 효과음: wood_door_open, 파편 밟는 소리(footstep_stone), 손목 잡는 소리(foley_rope_tie). 스팅어 sting_ominous."
+    "direction": "발견은 한 번: 아침(morning) 상호작용에서 밤 → 아침 디졸브, 데라가 문을 열고 들어와 부서진 조각 사이에 멈춰 선다(cower) — 카메라는 도끼를 쥔 큰 신상의 그림자 → 데라 얼굴로 돌리 인, 효과음 wood_door_open·파편 밟는 소리(footstep_stone). 이어 데라의 물음과 terah_answer. 결과 장면은 데라를 다시 들이지 않고 그 자리에서 이어진다: 데라가 다가와(point_accuse) 마지막 줄에서 아브람의 손목을 붙잡는다(foley_rope_tie). 카메라는 지붕 아래 공방 안 — 선반·큰 신상·두 사람이 한 화면. 스팅어 idol_break_03."
    },
    "audio": {
     "bgm": "bgm_shadow_intrigue",
@@ -1650,7 +1668,23 @@
     "stingers": [
      "idol_break_03"
     ]
-   }
+   },
+   "outroBridge": [
+    {
+     "speaker": "에서",
+     "text": "그래서… 혼났어요?",
+     "en": "So… did you get in trouble?",
+     "src": "story",
+     "style": "voice"
+    },
+    {
+     "speaker": "아브라함",
+     "text": "혼나는 걸로 끝났으면 좋았겠지.",
+     "en": "I wish it had ended with a scolding.",
+     "src": "story",
+     "style": "voice"
+    }
+   ]
   },
   {
    "chapter": 6,
@@ -1705,7 +1739,7 @@
      "id": "element_cards",
      "kind": "cards",
      "verb": "논증하다",
-     "description": "니므롯의 물음(prompts — 카드 위젯의 물음 칸에 라운드마다 하나)이 불·물·구름·바람을 차례로 내세우면, 손에 든 카드(불·물·구름·바람·사람) 중 그것을 이기는 하나를 고른다 (4라운드). 물음은 대화창이 아니라 위젯에 뜬다. 틀리면 왕이 비웃고 같은 라운드를 다시 고른다.",
+     "description": "니므롯의 물음(prompts — 카드 위젯의 물음 칸에 라운드마다 하나)이 불·물·구름·바람을 차례로 내세우면, 손에 든 카드(불·물·구름·바람·사람) 중 그것을 이기는 하나를 고른다 (4라운드). 카드 순서는 라운드마다 섞인다 (고정된 순서 — ch06 ROUND_ORDERS). 물음은 대화창이 아니라 위젯에 뜬다. 틀리면 왕이 비웃고 같은 라운드를 다시 고른다.",
      "feedback": "맞으면 카드가 금빛으로 뒤집히고 대신들 술렁임(crowd_murmur), 틀리면 카드가 잿빛으로 바래고 니므롯 웃음, 즉시 재선택.",
      "items": [
       "불",
@@ -2028,15 +2062,15 @@
      "id": "bound_walk",
      "kind": "carry",
      "verb": "걷다",
-     "description": "결박된 걸음: 이동 속도 35%. 가마에 가까울수록 열기 왜곡과 화면 흔들림이 커진다. 멈춰 설 수는 있어도 뒤로 물러설 수는 없다.",
+     "description": "결박된 걸음: 이동 속도 35%. 가마에 가까울수록 열기 왜곡과 화면 흔들림이 커진다. 멈춰 설 수는 있어도 스스로 뒤로 물러설 수는 없다. 가마 열기가 숨처럼 몰아친다(가까울수록 잦게): 붉은 경고(「열기! 멈춰라」) 뒤 열기가 덮치는 순간 걷고 있으면 가마 반대쪽으로 약 1.3m 밀려나고, 멈춰 서서 버티면 그대로 (실패가 아닌 지연).",
      "feedback": "발걸음마다 밧줄 스치는 소리(foley_rope_tie), 가까워질수록 amb_furnace 음량과 붉은 비네트가 커짐."
     },
     {
      "id": "pray_hold",
      "kind": "hold",
      "verb": "기도하다",
-     "description": "가마로 가는 길의 세 지점에서 길게 눌러 기도한다 (각 1.5초). 누르는 동안 열기 흔들림이 잦아들고 군중 소리가 멀어진다.",
-     "feedback": "누르는 동안 화면 흔들림 감소·소리 저역 통과, 다 차면 짧은 화음. 손을 떼면 다시 열기가 돌아올 뿐 실패 없음.",
+     "description": "가마로 가는 길의 세 지점에서 길게 눌러 기도한다 (각 1.5초). 열기가 덮치는 순간 누르고 있으면 기도가 끊긴다(게이지 40%로, 빗맞음) — 경고를 보고 손을 뗐다가 열기 사이에 기도한다. 두 번 끊긴 뒤에는 조금 빨리 찬다.",
+     "feedback": "누르는 동안 화면 흔들림 감소·소리 저역 통과, 다 차면 짧은 화음. 끊기면 불길 소리와 흔들림·불똥, 다시 누르면 이어 찬다.",
      "count": 3
     }
    ],
@@ -2185,7 +2219,7 @@
       "style": "voice"
      }
     ],
-    "direction": "장미 동산·넷째 사람 없음. 던져지는 순간 화면이 하얗게 타고(flash) 던진 병사 둘이 불길에 휩싸여 쓰러진다(실루엣). 사흘 경과는 하늘색 3단 디졸브 — 바람 소리와 함께 불 소리가 잦아든다(amb_fire_aftermath). 노인(3장 손님)은 던지기 전 군중 속 한 줄. 불 속 그림자 하나가 걷다 걸어 나오고, 끊어진 밧줄이 땅에 떨어지는 클로즈업(시그니처 소품 burned_cords). 니므롯은 뒷걸음질(cower), 하란은 끌려 나와 가마 앞에서 머뭇거린다. 하란의 장면은 불길 쪽을 보지 않고 데라의 얼굴에 머무는 카메라로 처리(비명 녹음 쓰지 않음). 효과음: fire_burst(아브람), fire_ignite(하란 — 같은 소리를 두 번 쓰지 않는다), fire_protection, body_fall, crowd_murmur, 스팅어 sting_grief. 데라의 마지막 줄 뒤 3초 정적."
+    "direction": "장미 동산·넷째 사람 없음. 던져지는 순간 화면이 하얗게 타고(flash) 던진 병사 둘이 불길에 휩싸여 쓰러진다(실루엣). 사흘 경과는 하늘색 3단 디졸브 — 바람 소리와 함께 불 소리가 잦아든다(amb_fire_aftermath). 노인(3장 손님)은 던지기 전 군중 속 한 줄. 불 속 그림자 하나가 걷다 걸어 나오고, 끊어진 밧줄이 땅에 떨어지는 클로즈업(시그니처 소품 burned_cords). 니므롯은 뒷걸음질(cower), 하란은 끌려 나와 가마 앞에서 머뭇거린다. 하란의 장면은 불길 쪽을 보지 않고 데라의 얼굴에 머무는 카메라로 처리(비명 녹음 쓰지 않음). 효과음: fire_burst(아브람), fire_ignite(하란 — 같은 소리를 두 번 쓰지 않는다), fire_protection, body_fall, crowd_murmur, 스팅어 sting_grief. 하란이 끌려 나오는 순간부터 bgm_judgment_fire 를 거두고 환경음(amb_furnace)과 fire_ignite 만 남긴다. 카메라: 던짐·불 속·걸어 나옴은 아브람이 화면 가운데 60% 안에 크게, 하란의 죽음은 데라 한 사람의 얼굴 단독 샷. 데라의 마지막 줄 뒤 3초 정적."
    },
    "audio": {
     "bgm": "bgm_judgment_fire",
@@ -2288,7 +2322,7 @@
      "id": "pack_slots",
      "kind": "slots",
      "verb": "꾸리다",
-     "description": "아홉 가지 물건 중 여섯 칸을 골라 봇짐을 꾸린다. 물·먹을거리·장막천을 빼면 데라가 한 번 다시 물어본다. 가족의 물건 셋 중 하나만 들어갈 자리가 남는다 (pack_keepsake).",
+     "description": "아홉 가지 물건 중 여섯 칸을 골라 봇짐을 꾸린다. 물·먹을거리·장막천을 빼면 데라가 한 번 다시 물어본다. 남은 세 칸이 유품을 정한다 (pack_keepsake): 가족의 물건을 하나 넣었으면 그것이 유품(묻지 않음), 둘 이상이면 넣은 것 중에서 하나, 하나도 없으면 셋 중에서 하나. 왕의 신상을 넣으면 데라가 놀라고 순찰 시야가 빨리 찬다 (금빛이 횃불에 번쩍인다).",
      "feedback": "칸에 넣을 때 천 스치는 소리, 칸이 다 차면 봇짐 묶는 소리(foley_rope_tie). 다시 빼기 자유.",
      "items": [
       "물가죽",
@@ -2737,7 +2771,7 @@
      "id": "cairn_stones",
      "kind": "carry",
      "verb": "쌓다",
-     "description": "언덕에서 돌 일곱 개를 하나씩 날라 무덤 터에 쌓는다 (운반·배치).",
+     "description": "언덕의 돌 일곱 개를 세 번에 나눠(3·2·2) 한 아름씩 날라, 무덤 터에서 금빛에 맞춰 하나씩 맞물려 쌓는다 (운반·타이밍 — 빗맞으면 돌이 미끄러져 그 돌을 다시).",
      "feedback": "돌을 내려놓을 때마다 stone_altar_stack, 돌무지가 한 단씩 높아짐.",
      "count": 7
     }
@@ -2939,6 +2973,32 @@
         ]
        },
        "implementedIn": "src/systems/actions/book2Actions.ts:197-199"
+      },
+      {
+       "book": 1,
+       "chapter": 10,
+       "kind": "line",
+       "description": "10장 장막: 불을 다시 살린 뒤 늙은 아브라함이 하란을 떠나던 날을 돌아본다 (ch10.ts).",
+       "lines": {
+        "아버지를 기리며": [
+         {
+          "speaker": "아브라함",
+          "text": "하란을 떠나던 날, 아버지 곁에 오래 서 있었다. 오늘 밤엔 내 곁에 네가 있구나.",
+          "en": "The day I left Haran, I stood a long while by my father. Tonight, you are the one beside me.",
+          "src": "story",
+          "style": "voice"
+         }
+        ],
+        "새벽에 서둘러": [
+         {
+          "speaker": "아브라함",
+          "text": "하란은 동트기 전에 떠났다. 아버지께 작별도 못 했지. 그래서 이 밤에 이리 말이 긴가 보다.",
+          "en": "I left Haran before dawn, without a proper farewell to my father. Perhaps that is why I talk so long tonight.",
+          "src": "story",
+          "style": "voice"
+         }
+        ]
+       }
       }
      ]
     }
@@ -3231,6 +3291,13 @@
       "en": "…Esau? Go carefully, and come back.",
       "src": "story",
       "style": "voice"
+     },
+     {
+      "speaker": "아브라함",
+      "text": "저녁엔 동생과 함께 들르거라. 맏이 몫의 이야기가 아직 남았다.",
+      "en": "Come by this evening, with your brother. There is a story yet that belongs to the firstborn.",
+      "src": "story",
+      "style": "voice"
      }
     ],
     "direction": "밤 → 새벽 색 전환. 에서가 활을 메고 장막 입구에서 한 번 돌아본다. 아브라함은 화로 앞에 앉은 채 눈을 감고 있다(rest). 마지막 줄은 아브라함이 눈을 뜨지 않은 채. 카메라: 화로 앞 아브라함 투샷 → 장막 밖으로 천천히 멀어지는 롱테이크 (아브라함을 보는 마지막 화면). 효과음: kindling_fire(잦아듦), wood_door_close(천막 자락), 새벽 새소리 없음. 스팅어 sting_grief(아주 낮게)."
@@ -3239,7 +3306,7 @@
     "bgm": "bgm_ancient_memory",
     "ambience": "amb_tent",
     "stingers": [
-     "isaac_rebekah_meet"
+     "sting_grief"
     ]
    }
   },
@@ -3272,8 +3339,8 @@
    ],
    "intro": [
     {
-     "text": "그날 에서는 해가 기울도록 짐승 하나 잡지 못했다.",
-     "en": "That day Esau caught nothing, all the way until the sun was sinking.",
+     "text": "그날 에서는 해가 기울도록 짐승 하나 잡지 못했다. 빈손으로는 야곱의 장막 앞을 지나고 싶지 않았다.",
+     "en": "That day Esau caught nothing, all the way until the sun was sinking. He did not want to pass Jacob's tent empty-handed.",
      "src": "story",
      "style": "narration"
     },
@@ -3685,7 +3752,7 @@
      "id": "four_verbs",
      "kind": "sequence",
      "verb": "먹고 마시고 일어나 갔다",
-     "description": "창 25:34의 네 동사 「먹고 / 마시고 / 일어나 / 갔다」를 E로 하나씩 실행한다. 한 동사마다 에서의 동작이 하나씩. 「먹고」 뒤에 11장 nimrod_strike 회수, 「마시고」 뒤에 10장 esau_heart_2 회수 한 줄씩(afterStep).",
+     "description": "창 25:34의 네 동사 「먹고 / 마시고 / 일어나 / 갔다」가 뒤섞여 놓인다(일어나·먹고·갔다·마시고). 성경의 순서대로 골라 하나씩 한다 (숫자·탭, 또는 ←→로 옮긴 뒤 E — 틀리면 그 동사만 다시). 한 동사마다 에서의 동작이 하나씩. 「먹고」 뒤에 11장 nimrod_strike 회수, 「마시고」 뒤에 10장 esau_heart_2 회수 한 줄씩(afterStep).",
      "feedback": "동사마다 stew_eat / 물 마시는 소리 / 천막 자락 소리 / 발소리, 화면 아래 동사가 하나씩 금빛으로 채워짐.",
      "items": [
       "먹고",
@@ -3855,13 +3922,47 @@
       "style": "narration"
      }
     ],
-    "direction": "네 동사를 마치면 에서가 장막 입구에 서서 언덕을 본다. 야곱은 솥 곁에서 남은 죽을 그릇에 덜어 덮는다(stir_pot→offer). 카메라: 장막 안 두 형제 → 에서 어깨 너머 → 언덕 위 불 꺼진 아브라함의 장막 원경으로 천천히 줌 (5초 이상 정지 — 원경 장막 곁에는 불빛이 없고, 화면 안의 불은 야곱의 솥 곁 화톳불뿐). 효과음: stew_bowl, horse_gallop(멀어짐), 바람. 스팅어 sting_grief 대신 무음 2초 후 bgm_hope_legacy 한 소절. 마지막 줄은 검은 화면 자막 → 2권."
+    "byChoice": {
+     "choice": "esau_oath",
+     "after": 0,
+     "description": "12장 esau_oath 는 권의 마지막 장 선택이라 뒤 장 회수(payoffs)가 없다 — 결과 장면에서 「장자의 명분을 가볍게 여겼더라」(0번 줄) 바로 뒤, 맹세한 방식에 따라 한 줄이 다르다 (results.ts ch12).",
+     "lines": {
+      "성경대로": [
+       {
+        "speaker": "야곱",
+        "text": "형이 한 맹세, 나는 잊지 않겠소.",
+        "en": "The oath you swore, brother — I won't forget it.",
+        "src": "story",
+        "style": "voice"
+       }
+      ],
+      "머뭇거림": [
+       {
+        "speaker": "야곱",
+        "text": "아까 언덕은 왜 돌아봤소, 형?",
+        "en": "Why did you look back at the hill just now, brother?",
+        "src": "story",
+        "style": "voice"
+       }
+      ],
+      "니므롯의 옷": [
+       {
+        "text": "야곱은 그 가죽옷을 개어 어머니 리브가의 장막에 들였다.",
+        "en": "Jacob folded the skin garment and carried it into their mother Rebekah's tent.",
+        "src": "tradition",
+        "cite": "창 27:15; 피르케 드 랍비 엘리에제르 24",
+        "style": "narration"
+       }
+      ]
+     }
+    },
+    "direction": "네 동사를 마치면 에서가 장막 입구에 서서 언덕을 본다. 야곱은 솥 곁에서 남은 죽을 그릇에 덜어 덮는다(stir_pot→offer). 카메라: 장막 안 두 형제 → 에서 어깨 너머 → 언덕 위 불 꺼진 아브라함의 장막 원경으로 천천히 줌 (5초 이상 정지 — 원경 장막 곁에는 불빛이 없고, 화면 안의 불은 야곱의 솥 곁 화톳불뿐). 효과음: stew_bowl, 바람. 본편은 음악 없이 숨소리·솥 불·바람만(지친 몸의 정적). 원경에서 멈춘 끝에 스팅어 fx_divine_presence(슬픔의 스팅어가 아니라 고요한 임재), 무음 2초 후 bgm_hope_legacy 한 소절. 마지막 줄은 검은 화면 자막 → 2권."
    },
    "audio": {
     "bgm": null,
     "ambience": "amb_desert_night",
     "stingers": [
-     "sting_revelation"
+     "fx_divine_presence"
     ],
     "cues": [
      {

@@ -5,14 +5,15 @@ import { Collision } from '../collision';
 import { PAL, PAL_REGION } from '../palette';
 import { VoxelBuilder } from '../voxel';
 import * as P from '../props';
-import { buildZiggurat, buildWorkshopDetails, buildRooftopTerrace } from '../props/urProps';
+import { buildZiggurat } from '../props/urProps';
 import { buildIdols } from '../props/biblicalProps';
 import { LAMPS } from '../../systems/lighting';
+import { chapterTimeFor } from '../../game/atmosphere';
 import { Actor } from '../../entities/actor';
 import { Pigeon, KidGoat, Camel } from '../../entities/animals';
 import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
-import { buildStars, nightGlow, pathOf, pt, type Path, type Pt } from '../props/book1Props';
+import { buildStars, glowPatches, nightGlow, pathOf, pt, type Path, type Pt } from '../props/book1Props';
 
 export interface UrAnimal {
   root: THREE.Group;
@@ -35,6 +36,18 @@ export interface UrStage {
   actors: Actor[];
   animals: UrAnimal[];
   anchors: UrAnchors;
+  /**
+   * 1권 장별 무대 구성 (docs/BOOK1_SHOTS.md). 같은 우르 무대를 장마다 다른 장소로 쓴다:
+   * 3장 공방 안(낮, 지붕 걷음) · 4장 밤 옥상 지붕들 · 5장 부서진 신상의 공방(밤, 지붕 걷음) · 8장 동쪽 밤 골목.
+   * 신상 자리·앵커·스폰을 그 장에 맞게 옮기고 새 스폰을 돌려준다 (장 행동을 걸기 전에 부른다).
+   */
+  applyChapter(book: number, chapter: number): { x: number; z: number };
+  /**
+   * 공방 지붕(슬래브·난간·옥상 살림·앞벽 윗부분)을 걷는다/덮는다. 결과 장면이 공방 안을 비스듬히 잡을 때 지붕이 화면을 덮지 않게.
+   * 3·5장은 applyChapter 가 걷어 둔다. 장면이 끝나도 되돌릴 필요 없음 (무대는 장마다 새로 지어진다)
+   */
+  setRoofCut(cut: boolean): void;
+  readonly roofCut: boolean;
 }
 
 /** 우르 밤거리 (8장 탈출): 동문까지의 길, 두 순찰 경로(왕복 폴리라인), 그늘 숨는 자리 + 공방(3·4·5장) 자리 */
@@ -59,13 +72,16 @@ export interface UrAnchors {
   workshopDoor: Pt;
   /** 가게 앞 손님이 서는 자리 (3장) */
   customerSpot: Pt;
-  /** 4장 옥상 자리. 옥상은 계단·벽이 충돌이라 걸어 오를 수 없다 — 하늘이 트인, 닿을 수 있는 가장 가까운 공방 앞마당 */
+  /**
+   * 4장 옥상 자리: 북서쪽 '지붕 동네'(땅 높이에 지은 평지붕들 — 난간으로 둘러싼 데라 집 옥상, 둘레는 이웃 지붕과 어두운 골목 틈).
+   * 플레이어는 늘 땅 높이(y=0)라 공방 지붕에는 오를 수 없어, 옥상을 따로 지었다
+   */
   rooftop: Pt;
-  /** 4장 해·달·별 바라보는 자리 (rooftop 둘레 좌·우·중앙) */
+  /** 4장 해·달·별 바라보는 자리 (옥상 서·동·북 가운데) */
   rooftopSun: Pt;
   rooftopMoon: Pt;
   rooftopStar: Pt;
-  /** 실제 옥상 테라스 중심 (연출·카메라용, 걸을 수 없음) */
+  /** 옥상 테라스 중심 (결과 장면의 빛기둥 자리 = rooftopSpot) */
   rooftopTerrace: Pt;
   /** 탈출 시작점 (공방 앞) */
   streetStart: Pt;
@@ -78,6 +94,40 @@ export interface UrAnchors {
   patrolB: Path;
   /** 그림자 숨는 자리 (r 안쪽은 시야에서 가려짐) */
   hideSpots: { x: number; z: number; r: number }[];
+}
+
+// ─────────────────────────────────────────────────────────────
+// 장별 전용 구역 배치 (docs/BOOK1_SHOTS.md)
+// ─────────────────────────────────────────────────────────────
+/** 4장 지붕 동네: [x0, x1, z0, z1, 높이] — 높이 0 은 땅에 칠한 평지붕(걸을 수 있음), 그 밖은 한 층 높은 이웃집 지붕(상자) */
+const ROOFS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [-21.0, -13.0, -20.0, -12.0, 0],    // 0 데라 집 옥상 (플레이어)
+  [-24.5, -21.6, -23.5, -15.4, 1.2],  // 1 서북
+  [-24.5, -21.6, -14.8, -8.6, 0.5],   // 2 서남
+  [-21.0, -13.0, -23.5, -20.7, 1.6],  // 3 북 (2층)
+  [-12.4, -8.5, -23.5, -16.6, 0.9],   // 4 동북
+  [-12.4, -8.5, -16.0, -11.4, 0],     // 5 동 (빨래 널린 이웃 옥상)
+  [-21.0, -16.8, -11.3, -8.6, 0.6],   // 6 남서
+  [-16.2, -8.5, -10.8, -8.6, 0],      // 7 남동
+];
+function roofCellAt(x: number, z: number): number {
+  for (let k = 0; k < ROOFS.length; k++) { const r = ROOFS[k]; if (x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) return k; }
+  return -1;
+}
+const ROOF_C = { x: -17.0, z: -16.0 };
+
+/** 8장 밤 골목: 길 세 갈래 [x0, x1, z0, z1] — 1 서쪽 남북길 · 2 동서길 · 3 동쪽 남북길(큰길로) */
+const LANES: ReadonlyArray<readonly [number, number, number, number]> = [
+  [6.4, 9.8, -15.9, -4.6],
+  [6.4, 22.6, -7.6, -4.6],
+  [18.7, 22.6, -7.6, 1.6],
+];
+function isAlleyLane(x: number, z: number): boolean {
+  for (let k = 0; k < LANES.length; k++) { const l = LANES[k]; if (x >= l[0] && x <= l[1] && z >= l[2] && z <= l[3]) return true; }
+  return false;
+}
+function alleyGutter(x: number, z: number): boolean {
+  return (Math.abs(x - 8.1) < 0.12 && z < -6.2) || (Math.abs(z + 6.1) < 0.12 && x > 8.0 && x < 20.6) || (Math.abs(x - 20.6) < 0.12 && z > -6.1);
 }
 
 const UR_HALF = 40; // 80x80 메인 시가지 고해상도 지면 (TD=16 기준 1280x1280 노아 정통 고해상도 픽셀 지면!)
@@ -105,7 +155,7 @@ function buildUrGround(): THREE.Mesh {
 
       // 2. 동서 대로 (z: 1.5 ~ 6.0, |x| < 26) 및 공방 진입로 (|x| < 2.6, z: -8.0 ~ 1.5)
       const isEastWestRoad = z >= 1.5 && z <= 5.8 && Math.abs(x) < 25.5;
-      const isWorkshopPath = Math.abs(x) < 2.5 && z >= -7.5 && z <= 1.5;
+      const isWorkshopPath = Math.abs(x) < 2.5 && z >= -3.2 && z <= 1.5;
       const isRoadArea = isEastWestRoad || isWorkshopPath;
 
       if (isRoadArea) {
@@ -182,6 +232,32 @@ function buildUrGround(): THREE.Mesh {
         }
       }
 
+      // 5. 공방 안 바닥 (3·5장): 회반죽 바닥 타일 + 가운데 갈대 깔개 + 작업대 둘레 점토 부스러기
+      if (Math.abs(x) < 5.45 && z > -10.0 && z < -3.55) {
+        const tI = Math.floor((x + 6) / 0.75), tJ = Math.floor((z + 11) / 0.75);
+        const edge = Math.min(((x + 6) % 0.75), ((z + 11) % 0.75));
+        c = edge < 0.05 ? 0x6e5236 : ditherPick([0xa8885e, 0x9c7c54, 0xb0906a], hash2(tI, tJ, 701) * 0.7 + hash2(i, j, 702) * 0.3, i, j, 0.25);
+        if (x > -0.6 && x < 3.4 && z > -7.0 && z < -4.6) c = (Math.floor(i / 3) + Math.floor(j / 3)) % 2 ? 0xc8a860 : 0xb89650; // 갈대 깔개
+        if (Math.hypot(x + 3.0, z + 7.7) < 1.9 && hash2(i, j, 703) < 0.18) c = 0x8a6a48; // 깎아 낸 점토 부스러기
+      }
+      // 6. 북서쪽 지붕 동네 (4장): 평지붕 회반죽 + 지붕 사이 어두운 골목 틈
+      if (x > -24.5 && x < -8.5 && z > -23.5 && z < -8.6) {
+        const r = roofCellAt(x, z);
+        if (r < 0) c = ditherPick([0x2a1e16, 0x34261a, 0x221810], hash2(i, j, 711), i, j); // 지붕 사이 틈 (아래 골목의 그늘)
+        else {
+          const n = fbm(x / 3, z / 3, 712 + r, 2) * 0.6 + hash2(i, j, 713) * 0.4;
+          c = ditherPick([0xc8a878, 0xbe9c6c, 0xd2b486, 0xb09062], n, i, j, 0.3);
+          if (valueNoise(x * 1.7, z * 1.7, 714 + r) > 0.82) c = 0xa08058; // 덧바른 자국
+          if (hash2(i, j, 715) < 0.01) c = 0x8a6c4a;
+        }
+      }
+      // 7. 동쪽 밤 골목 (8장): 다져진 흙길 + 가운데 낮은 배수 골
+      if (isAlleyLane(x, z)) {
+        c = ditherPick([0x8c6c48, 0x7e6040, 0x947452, 0x86664a], fbm(x * 1.2, z * 1.2, 721, 2) * 0.6 + hash2(i, j, 722) * 0.4, i, j, 0.35);
+        if (alleyGutter(x, z)) c = hash2(i, j, 723) < 0.5 ? 0x5a4430 : 0x644a34;
+        if (hash2(i, j, 724) < 0.015) c = 0xa88a60;
+      }
+
       px.set(i, j, groundVariation(c, x, z, 3, 0.8));
     }
   }
@@ -206,12 +282,100 @@ function buildGateTrim(b: VoxelBuilder): void {
   for (let k = 0; k < 8; k++) b.box(28.5 + k * 0.95, 0, 3.0, 0.9, 0.04, 2.6 - (k % 2) * 0.3, k % 2 ? 0xb08a5c : 0xa07c52, { tex: 'stone', ao: false });
 }
 
+const UR_BRICK = PAL_REGION.MESOPOTAMIA.brick;
+const GOLD = 0xd4af37;
+const LAPIS = 0x2c4c9a;
+
+/** 진열용 신상 하나 (선반 위, 얼굴이 카메라 쪽 +z). 흰자·검은 눈동자로 멀리서도 '신상'으로 읽히게 */
+function shelfIdol(b: VoxelBuilder, x: number, y: number, z: number, s: number, body: number, head: number, crown: number, kind: number): void {
+  const bw = 0.34 * s, bh = 0.42 * s, hw = 0.26 * s, hh = 0.24 * s;
+  b.box(x, y, z, bw + 0.06 * s, 0.06 * s, bw * 0.9, 0x5a3b22, { tex: 'wood', ao: false }); // 받침
+  b.box(x, y + 0.06 * s, z, bw, bh, bw * 0.75, body, { tex: kind === 2 ? 'stone' : kind === 1 ? 'metal' : 'wood', ao: false });
+  b.box(x, y + 0.06 * s + bh, z, hw, hh, hw * 0.9, head, { tex: 'plain', ao: false });
+  // 크게 뜬 눈 (수메르 기도상처럼)
+  const ey = y + 0.06 * s + bh + hh * 0.45, ez = z + hw * 0.46;
+  for (const sx of [-1, 1]) {
+    b.box(x + sx * hw * 0.24, ey, ez, hw * 0.3, hh * 0.3, 0.02, 0xf4ecd8, { tex: 'plain', jitter: 0, ao: false });
+    b.box(x + sx * hw * 0.24, ey + hh * 0.04, ez + 0.012, hw * 0.13, hh * 0.18, 0.02, 0x141008, { tex: 'plain', jitter: 0, ao: false });
+  }
+  if (kind === 0) b.box(x, y + 0.06 * s + bh + hh, z, hw * 1.25, 0.08 * s, hw, crown, { tex: 'plain', ao: false }); // 납작 관
+  else if (kind === 1) { b.box(x, y + 0.06 * s + bh + hh, z, hw * 1.7, 0.06 * s, 0.06 * s, crown, { tex: 'metal', ao: false }); } // 뿔
+  else b.box(x, y + 0.06 * s + bh + hh, z, hw * 0.6, 0.14 * s, hw * 0.6, crown, { tex: 'plain', ao: false }); // 높은 관
+  b.box(x, y + 0.06 * s + bh * 0.55, z + bw * 0.38, bw * 0.8, 0.05 * s, 0.02, crown, { tex: 'plain', jitter: 0, ao: false }); // 허리띠
+}
+
+/** 쓰러진·목이 부러진 신상 (5장 뒤·8장) */
+function brokenShelfIdol(b: VoxelBuilder, x: number, y: number, z: number, s: number, body: number, head: number, seed: number): void {
+  b.box(x, y, z, 0.4 * s, 0.06 * s, 0.32 * s, 0x5a3b22, { tex: 'wood', ao: false });
+  b.at(x, y + 0.06 * s, z, hash2(seed, 1, 731) * 0.8 - 0.4, () => b.box(0, 0, 0, 0.42 * s, 0.3 * s, 0.26 * s, body, { tex: 'stone', ao: false }), 0, Math.PI / 2 * (hash2(seed, 2, 731) > 0.5 ? 1 : -1) * 0.92);
+  b.box(x + (hash2(seed, 3, 731) - 0.5) * 0.4 * s, y + 0.02, z + 0.12 * s, 0.24 * s, 0.22 * s, 0.22 * s, head, { tex: 'plain', ao: false });
+}
+
+/** 작은 신상 넷째·다섯째 (3장 완성품 / 5장 도끼에 깨지는 다섯) */
+function extraIdol(kind: number): THREE.Group {
+  const b = new VoxelBuilder(90 + kind, false);
+  if (kind === 0) { // 금칠한 수호신 (청금석 눈)
+    b.box(0, 0, 0, 0.38, 0.52, 0.32, 0xb08a3a, { tex: 'metal' });
+    b.box(0, 0.52, 0, 0.28, 0.3, 0.28, GOLD);
+    b.box(0, 0.82, 0, 0.34, 0.08, 0.3, LAPIS);
+    for (const sx of [-0.07, 0.07]) b.box(sx, 0.64, 0.145, 0.07, 0.07, 0.02, LAPIS, { jitter: 0 });
+  } else { // 붉은 진흙 여신
+    b.box(0, 0, 0, 0.42, 0.48, 0.34, 0xa4482c, { tex: 'soil' });
+    b.box(0, 0.48, 0, 0.3, 0.3, 0.28, 0xb85a38, { tex: 'soil' });
+    b.box(0, 0.78, 0, 0.16, 0.16, 0.16, 0xe8d8b0);
+    for (const sx of [-0.07, 0.07]) b.box(sx, 0.6, 0.145, 0.07, 0.07, 0.02, 0x141008, { jitter: 0 });
+  }
+  return b.build();
+}
+
+/** 깨진 신상 조각 (5장: 신상이 깨진 자리마다 드러난다) */
+function idolDebris(seed: number): THREE.Group {
+  const b = new VoxelBuilder(140 + seed, false);
+  const tones = [0x6e4a2e, 0x8c7853, PAL.stone[2], 0xb08a3a, 0xa4482c];
+  const tone = tones[seed % tones.length];
+  for (let k = 0; k < 6; k++) {
+    const a = hash2(seed, k, 741) * Math.PI * 2, r = 0.15 + hash2(seed, k, 742) * 0.55;
+    b.box(Math.cos(a) * r, 0, Math.sin(a) * r, 0.1 + hash2(seed, k, 743) * 0.14, 0.06 + hash2(seed, k, 744) * 0.08, 0.1 + hash2(seed, k, 745) * 0.12, k % 2 ? tone : tintColor(tone, 0.8), { tex: 'stone', ao: false });
+  }
+  b.box(0.32, 0, 0.18, 0.26, 0.24, 0.24, tintColor(tone, 1.15), { tex: 'plain', ao: false }); // 떨어진 머리
+  b.box(0.32, 0.12, 0.31, 0.06, 0.05, 0.01, 0x141008, { jitter: 0, ao: false });
+  b.box(-0.2, 0, -0.1, 0.36, 0.2, 0.28, tone, { tex: 'stone', ao: false }); // 몸통 밑동
+  return b.build();
+}
+
+/** 8장 골목의 집: 흙벽돌 상자 + 지붕 테 + 길 쪽 문·창 + (선택) 벽 등잔 */
+function alleyHouse(b: VoxelBuilder, col: Collision, x0: number, x1: number, z0: number, z1: number, h: number, seed: number, doors: ReadonlyArray<readonly [number, number, 'n' | 's' | 'e' | 'w']> = []): void {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const plaster = hash2(seed, 1, 751) > 0.45;
+  const wall = plaster ? ditherPick([0xa8845a, 0x9c7a52, 0xb08c62], hash2(seed, 2, 751), seed, 1) : tintColor(UR_BRICK, 0.82 + hash2(seed, 3, 751) * 0.2);
+  b.box(cx, 0, cz, w, h, d, wall, { tex: plaster ? 'plaster' : 'brick', jitter: 0.03 });
+  b.box(cx, h, cz, w + 0.08, 0.1, d + 0.08, 0xb8986c, { tex: 'mudRoof', ao: false });
+  // 지붕 테 (위에서 내려다보면 지붕마다 테두리가 보여 집 단위로 읽힌다)
+  b.box(cx, h + 0.1, z0 + 0.06, w, 0.22, 0.12, tintColor(wall, 0.9), { tex: 'brick', ao: false });
+  b.box(x0 + 0.06, h + 0.1, cz, 0.12, 0.22, d, tintColor(wall, 0.9), { tex: 'brick', ao: false });
+  b.box(x1 - 0.06, h + 0.1, cz, 0.12, 0.22, d, tintColor(wall, 0.9), { tex: 'brick', ao: false });
+  b.box(cx, h + 0.1, z1 - 0.06, w, 0.22, 0.12, tintColor(wall, 0.9), { tex: 'brick', ao: false });
+  // 지붕 위 살림 한두 개
+  if (hash2(seed, 4, 751) > 0.4) b.box(cx + (hash2(seed, 5, 751) - 0.5) * w * 0.5, h + 0.1, cz, 0.9, 0.04, 0.7, 0xc8a860, { tex: 'reed', ao: false });
+  if (hash2(seed, 6, 751) > 0.5) b.box(x0 + 0.5, h + 0.1, z0 + 0.5, 0.34, 0.42, 0.34, PAL.clay[2], { tex: 'soil', ao: false });
+  for (const [px, pz, side] of doors) {
+    const along = side === 'n' || side === 's';
+    const fx = along ? px : side === 'e' ? x1 + 0.03 : x0 - 0.03;
+    const fz = along ? (side === 's' ? z1 + 0.03 : z0 - 0.03) : pz;
+    b.box(fx, 0, fz, along ? 0.8 : 0.08, 1.7, along ? 0.08 : 0.8, 0x24180f, { tex: 'wood', ao: false });
+    b.box(fx, 1.7, fz, along ? 1.0 : 0.1, 0.14, along ? 0.1 : 1.0, 0x5a3b22, { tex: 'wood', ao: false }); // 문 인방
+  }
+  col.addBox(cx, cz, w, d);
+}
+
 export function buildUrStage(): UrStage {
   const root = new THREE.Group();
   const col = new Collision();
   col.bounds = { minX: -UR_HALF + 4, maxX: UR_HALF - 4, minZ: -UR_HALF + 4, maxZ: UR_HALF - 4 };
 
   const b = new VoxelBuilder(777, false);
+  /** 공방 지붕 묶음 (3·5장·결과 장면에서 걷는다) */
+  const rb = new VoxelBuilder(778, false);
   const reg = PAL_REGION.MESOPOTAMIA;
 
   // 1. 대형 지면 텍스처 평면 + 광활한 사막 지평선 바닥 (원경 컷신에서도 단색 틈새 완전 차단)
@@ -227,10 +391,11 @@ export function buildUrStage(): UrStage {
   // ─────────────────────────────────────────────────────────────
   // 2. 외곽을 감싸는 메소포타미아 계단식 점토 언덕과 사구 (바깥이 뚝 끊기지 않게 둘러쌈!)
   // ─────────────────────────────────────────────────────────────
-  // 북쪽 외곽 고원 (z: -26 ~ -44)
+  // 북쪽 외곽 고원 (z: -26 ~ -44). 북서쪽은 지구라트 자리라 벽돌 단을 비운다
   for (let x = -44; x <= 44; x += 1.6) {
     const h1 = 2.0 + Math.sin(x * 0.2) * 0.8 + Math.sin(x * 0.9) * 0.15; // 잔물결로 계단 느낌을 줄인다
     ridgeMound(b, x, -28, 1.8, 8.0, h1, reg.ground, 0xb89258, 'dune');
+    if (x < -27) continue;
     const h2 = 4.2 + Math.cos(x * 0.15) * 1.2;
     b.box(x, 0, -36, 3.4, h2, 9.0, 0x8a5e38, { tex: 'brick', jitter: 0.05 });
   }
@@ -252,38 +417,45 @@ export function buildUrStage(): UrStage {
   buildGateTrim(b);
 
   // ─────────────────────────────────────────────────────────────
-  // 3. 데라의 우상 공방 본채 (북쪽 중앙: x: 0, z: -7)
+  // 3. 데라의 우상 공방 (북쪽 중앙: x 0, z -7). 3·5장은 지붕을 걷어 안을 비스듬히 내려다본다
   // ─────────────────────────────────────────────────────────────
   const WX = 0, WZ = -7;
-  // 본채 외벽 (가로 12, 세로 7, 높이 3.4)
   b.box(WX, 0, WZ - 3.4, 12.4, 3.4, 0.8, reg.brick, { tex: 'brick' });
   col.addBox(WX, WZ - 3.4, 12.5, 0.9);
   b.box(WX - 5.8, 0, WZ, 0.8, 3.4, 7.0, reg.brick, { tex: 'brick' });
   col.addBox(WX - 5.8, WZ, 0.9, 7.1);
   b.box(WX + 5.8, 0, WZ, 0.8, 3.4, 7.0, reg.brick, { tex: 'brick' });
   col.addBox(WX + 5.8, WZ, 0.9, 7.1);
-  // 전면 기둥 2개와 아치 개방 입구
-  b.box(WX - 4.2, 0, WZ + 3.4, 3.2, 3.4, 0.8, reg.brick, { tex: 'brick' });
-  col.addBox(WX - 4.2, WZ + 3.4, 3.3, 0.9);
-  b.box(WX + 4.2, 0, WZ + 3.4, 3.2, 3.4, 0.8, reg.brick, { tex: 'brick' });
-  col.addBox(WX + 4.2, WZ + 3.4, 3.3, 0.9);
-  b.box(WX, 2.8, WZ + 3.4, 5.4, 0.6, 0.85, 0x4a3222, { tex: 'brick' });
+  // 앞벽 두 덩이: 아랫부분(1.3)은 늘, 윗부분은 지붕 묶음 (걷으면 낮은 담 너머로 공방 안이 보인다)
+  for (const sx of [-1, 1]) {
+    b.box(WX + sx * 4.2, 0, WZ + 3.4, 3.2, 1.3, 0.8, reg.brick, { tex: 'brick' });
+    b.box(WX + sx * 4.2, 1.3, WZ + 3.4, 3.3, 0.12, 0.9, 0x8a5e38, { tex: 'brick', ao: false });
+    rb.box(WX + sx * 4.2, 1.42, WZ + 3.4, 3.2, 1.98, 0.8, reg.brick, { tex: 'brick' });
+    col.addBox(WX + sx * 4.2, WZ + 3.4, 3.3, 0.9);
+  }
+  rb.box(WX, 2.8, WZ + 3.4, 5.4, 0.6, 0.85, 0x4a3222, { tex: 'brick' });
 
-  // 공방 전면 직물 차양막 (줄무늬 샤프란)
-  b.box(WX, 3.0, WZ + 4.8, 5.8, 0.1, 2.0, 0xd4a040, { tex: 'stripeSaffron' });
-  b.box(WX - 2.8, 0, WZ + 5.7, 0.15, 3.0, 0.15, PAL.wood[3], { tex: 'wood' });
-  b.box(WX + 2.8, 0, WZ + 5.7, 0.15, 3.0, 0.15, PAL.wood[3], { tex: 'wood' });
+  // 공방 전면 직물 차양막 (줄무늬 샤프란) — 3장 낮 가게 앞
+  // (지붕 묶음: 3·5장 공방 안을 비스듬히 볼 때 차양이 바닥을 가리지 않게 같이 걷는다. 기둥은 낮게 남긴다)
+  rb.box(WX, 3.0, WZ + 4.8, 5.8, 0.1, 2.0, 0xd4a040, { tex: 'stripeSaffron' });
+  rb.box(WX - 2.8, 1.2, WZ + 5.7, 0.15, 1.8, 0.15, PAL.wood[3], { tex: 'wood' });
+  rb.box(WX + 2.8, 1.2, WZ + 5.7, 0.15, 1.8, 0.15, PAL.wood[3], { tex: 'wood' });
+  b.box(WX - 2.8, 0, WZ + 5.7, 0.15, 1.2, 0.15, PAL.wood[3], { tex: 'wood' });
+  b.box(WX + 2.8, 0, WZ + 5.7, 0.15, 1.2, 0.15, PAL.wood[3], { tex: 'wood' });
   col.addBox(WX - 2.8, WZ + 5.7, 0.3, 0.3);
   col.addBox(WX + 2.8, WZ + 5.7, 0.3, 0.3);
 
-  // 공방 평지붕 (옥상 테라스 y: 3.4)
-  b.box(WX, 3.4, WZ, 12.0, 0.3, 7.2, 0xd6b894, { tex: 'mudRoof' });
-  b.box(WX, 3.7, WZ - 3.4, 12.4, 0.35, 0.3, reg.brick, { tex: 'brick' });
-  b.box(WX - 5.8, 3.7, WZ, 0.3, 0.35, 7.0, reg.brick, { tex: 'brick' });
-  b.box(WX + 5.8, 3.7, WZ, 0.3, 0.35, 7.0, reg.brick, { tex: 'brick' });
-  b.box(WX, 3.7, WZ + 3.4, 12.4, 0.35, 0.3, reg.brick, { tex: 'brick' });
+  // 공방 평지붕·난간·옥상 살림 (지붕 묶음)
+  rb.box(WX, 3.4, WZ, 12.0, 0.3, 7.2, 0xd6b894, { tex: 'mudRoof' });
+  rb.box(WX, 3.7, WZ - 3.4, 12.4, 0.35, 0.3, reg.brick, { tex: 'brick' });
+  rb.box(WX - 5.8, 3.7, WZ, 0.3, 0.35, 7.0, reg.brick, { tex: 'brick' });
+  rb.box(WX + 5.8, 3.7, WZ, 0.3, 0.35, 7.0, reg.brick, { tex: 'brick' });
+  rb.box(WX, 3.7, WZ + 3.4, 12.4, 0.35, 0.3, reg.brick, { tex: 'brick' });
+  rb.box(WX + 2.4, 3.7, WZ - 1.0, 2.2, 0.04, 2.2, 0xd8c28a, { tex: 'reed' });
+  rb.box(WX - 3.0, 3.7, WZ + 1.2, 0.34, 0.5, 0.34, 0xa8693c, { tex: 'plain' });
+  rb.box(WX - 2.5, 3.7, WZ + 1.35, 0.28, 0.38, 0.28, 0xb87848, { tex: 'plain' });
 
-  // 옥상 테라스 계단
+  // 옥상 계단 (공방 서쪽 바깥)
   for (let s = 0; s < 10; s++) {
     const sy = s * 0.34;
     const sz = WZ + 3.0 - s * 0.65;
@@ -291,86 +463,126 @@ export function buildUrStage(): UrStage {
     col.addBox(WX - 6.8, sz, 1.3, 0.7);
   }
 
-  buildRooftopTerrace(b, WX, 3.7, WZ);
-  buildWorkshopDetails(b, col, WX, WZ);
-
   LAMPS.push({ x: WX, y: 2.2, z: WZ, kind: 'torch' });
-  LAMPS.push({ x: WX, y: 4.2, z: WZ, kind: 'torch' });
+
+  // ── 공방 안 (3장 낮 · 5장 밤) ──
+  // 뒷벽 서쪽: 3단 신상 선반 — 3장의 대표 소품 (진열 신상 아홉, 얼굴이 카메라 쪽)
+  const SHX = WX - 3.2, SHZ = WZ - 2.75;
+  b.box(SHX, 0, SHZ - 0.12, 3.8, 2.9, 0.12, 0xc8a878, { tex: 'plaster' }); // 뒤판 (밝은 회벽 — 신상 윤곽이 서게)
+  for (const sx of [-1.85, 1.85]) b.box(SHX + sx, 0, SHZ, 0.14, 2.9, 0.6, PAL.wood[2], { tex: 'wood' });
+  const tiers = [0.5, 1.3, 2.1];
+  for (const ty of tiers) b.box(SHX, ty - 0.06, SHZ, 3.7, 0.08, 0.6, PAL.wood[3], { tex: 'wood', ao: false });
+  b.box(SHX, 2.9, SHZ, 3.9, 0.1, 0.66, PAL.wood[2], { tex: 'wood', ao: false });
+  col.addBox(SHX, SHZ, 3.9, 0.7);
+  const shelfWhole = new VoxelBuilder(779, false);
+  const shelfBroken = new VoxelBuilder(780, false);
+  const bodyTones = [0x6e4a2e, 0x8c7853, 0x8a8478, 0xb08a3a, 0xa4482c, 0x5a6a8a];
+  const headTones = [0x7a5a3a, 0xa38c62, 0x9a948a, GOLD, 0xb85a38, 0xd8c8a8];
+  for (let t = 0; t < 3; t++) for (let k = 0; k < 3; k++) {
+    const n = t * 3 + k, s = 1.55 - t * 0.1;
+    const ix = SHX - 1.2 + k * 1.2, iy = tiers[t] - 0.02, iz = SHZ + 0.02;
+    shelfIdol(shelfWhole, ix, iy, iz, s, bodyTones[n % 6], headTones[(n + 2) % 6], n % 2 ? GOLD : LAPIS, n % 3);
+    brokenShelfIdol(shelfBroken, ix, iy, iz, s, bodyTones[n % 6], headTones[(n + 2) % 6], n);
+  }
+  const shelfWholeG = shelfWhole.build();
+  const shelfBrokenG = shelfBroken.build();
+  shelfBrokenG.visible = false;
+  root.add(shelfWholeG, shelfBrokenG);
+
+  // 작업대 (3장 눈 깎기): 신상 셋을 올려 두고 깎는다
+  const BNX = WX - 3.0, BNZ = WZ - 0.7;
+  b.box(BNX, 0, BNZ, 2.9, 0.85, 1.0, PAL.wood[2], { tex: 'wood' });
+  b.box(BNX, 0.85, BNZ, 3.0, 0.06, 1.08, PAL.wood[3], { tex: 'wood', ao: false });
+  col.addBox(BNX, BNZ, 3.0, 1.1);
+  b.box(BNX + 1.25, 0.91, BNZ + 0.25, 0.1, 0.08, 0.35, PAL.wood[4]);           // 망치 자루
+  b.box(BNX + 1.25, 0.91, BNZ + 0.05, 0.22, 0.12, 0.12, 0x7a8288, { tex: 'metal' });
+  b.box(BNX - 1.25, 0.91, BNZ + 0.3, 0.05, 0.06, 0.3, 0x9aa2aa, { tex: 'metal' }); // 끌
+  b.box(BNX - 1.2, 0.91, BNZ - 0.25, 0.35, 0.18, 0.35, 0x9c7a52, { tex: 'soil' });  // 점토 덩어리
+  // 바닥 점토 반죽통
+  b.box(WX - 4.8, 0, WZ + 1.4, 0.9, 0.5, 0.9, 0x5a3b22, { tex: 'wood' });
+  b.box(WX - 4.8, 0.3, WZ + 1.4, 0.76, 0.2, 0.76, 0x8a6242, { tex: 'soil' });
+  col.addBox(WX - 4.8, WZ + 1.4, 1.0, 1.0);
+
+  // 큰 신상 자리 (가운데 뒤) + 신상 다섯이 둘러서는 낮은 받침 + 제물 놓는 단
+  const BIX = WX + 1.4, BIZ = WZ - 2.2;
+  const ARC = 1.3;
+  const arcPt = (k: number): Pt => { const a = (k - 2) * (33 * Math.PI / 180); return pt(BIX + Math.sin(a) * ARC, BIZ + Math.cos(a) * ARC); };
+  for (let k = 0; k < 5; k++) { const p = arcPt(k); b.box(p.x, 0, p.z, 0.5, 0.28, 0.46, k % 2 ? 0x8a6a4a : 0x7a5a3e, { tex: 'brick', ao: false }); }
+  b.box(BIX, 0, BIZ + 1.85, 0.9, 0.4, 0.5, 0x8a5e38, { tex: 'brick' }); // 제물 단
+  b.box(BIX, 0.4, BIZ + 1.85, 0.96, 0.05, 0.56, 0xb08a5c, { tex: 'stone', ao: false });
+
+  // 동쪽: 제물 탁자 (5장 밀가루 그릇) + 도끼·연장 걸이 + 작은 가마
+  const OTX = WX + 3.9, OTZ = WZ - 1.6;
+  b.box(OTX, 0, OTZ, 1.4, 0.8, 0.8, PAL.wood[1], { tex: 'wood' });
+  b.box(OTX, 0.8, OTZ, 1.5, 0.05, 0.9, 0xa8723c, { tex: 'wool', ao: false }); // 탁자보
+  col.addBox(OTX, OTZ, 1.5, 0.9);
+  const AXX = WX + 5.05, AXZ = WZ + 1.6;
+  b.box(AXX, 0, AXZ, 0.35, 1.5, 1.3, PAL.wood[3], { tex: 'wood' });
+  b.box(AXX - 0.22, 0.9, AXZ - 0.3, 0.06, 0.06, 0.7, PAL.wood[4]);
+  b.box(AXX - 0.24, 1.2, AXZ - 0.4, 0.06, 0.3, 0.06, 0x8a9298, { tex: 'metal' });
+  b.box(AXX - 0.24, 1.2, AXZ + 0.2, 0.06, 0.24, 0.06, 0x8a9298, { tex: 'metal' });
+  col.addBox(AXX, AXZ, 0.45, 1.4);
+  b.box(WX + 4.4, 0, WZ - 2.75, 1.3, 1.2, 1.0, 0x7a4a2c, { tex: 'brick' }); // 신상 굽는 작은 가마
+  b.box(WX + 4.4, 0.3, WZ - 2.23, 0.5, 0.4, 0.04, 0x2a1408, { ao: false });
+  b.box(WX + 4.4, 0.32, WZ - 2.21, 0.36, 0.24, 0.03, 0xd8601c, { tex: 'flame', jitter: 0, ao: false });
+  col.addBox(WX + 4.4, WZ - 2.75, 1.4, 1.0);
+  // 가게 앞 판매대 (3장 손님)
+  b.box(WX - 2.0, 0, WZ + 2.7, 1.6, 0.8, 0.6, PAL.wood[1], { tex: 'wood' });
+  b.box(WX - 2.0, 0.8, WZ + 2.7, 1.7, 0.05, 0.7, 0xd4a040, { tex: 'stripeSaffron', ao: false });
+  col.addBox(WX - 2.0, WZ + 2.7, 1.7, 0.7);
+  for (let k = 0; k < 3; k++) shelfIdol(b, WX - 2.55 + k * 0.55, 0.85, WZ + 2.7, 0.7, bodyTones[k + 2], headTones[k], GOLD, k);
+
+  // 벽 등잔 (밤에 공방 안을 밝힌다)
+  const lampXZ: [number, number][] = [[WX - 5.3, WZ - 1.2], [WX + 5.3, WZ - 0.6], [WX - 0.8, WZ - 2.95], [WX + 3.4, WZ - 2.95]];
+  for (const [lx, lz] of lampXZ) {
+    b.box(lx, 1.7, lz, 0.3, 0.1, 0.22, 0x8a5a38, { tex: 'soil', ao: false });
+    b.box(lx, 1.8, lz, 0.12, 0.14, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+    LAMPS.push({ x: lx, y: 1.85, z: lz, kind: 'torch' });
+  }
 
   // ─────────────────────────────────────────────────────────────
-  // 4. 우상들 배치 (공방 내부)
+  // 4. 신상 (3장: 작업대 셋 + 받침 둘 / 5장: 큰 신상을 둘러선 다섯)
   // ─────────────────────────────────────────────────────────────
   const idols = buildIdols();
-  idols.smallIdols[0].position.set(WX - 4.5, 0.9, WZ - 2.5);
-  idols.smallIdols[1].position.set(WX - 3.5, 0.9, WZ - 2.5);
-  idols.smallIdols[2].position.set(WX - 2.5, 0.9, WZ - 2.5);
-  root.add(idols.smallIdols[0], idols.smallIdols[1], idols.smallIdols[2]);
+  idols.smallIdols.push(extraIdol(0), extraIdol(1));
+  const IDOL_S = 1.6;
+  for (const g of idols.smallIdols) { g.scale.setScalar(IDOL_S); root.add(g); }
+  const benchSpots = [pt(BNX - 0.95, BNZ), pt(BNX, BNZ), pt(BNX + 0.95, BNZ)];
+  const debris: THREE.Group[] = [];
+  for (let k = 0; k < 5; k++) { const g = idolDebris(k); g.scale.setScalar(1.3); g.visible = false; debris.push(g); root.add(g); }
 
-  idols.largeIdol.position.set(WX, 0, WZ - 2.2);
+  idols.largeIdol.position.set(BIX, 0, BIZ);
   root.add(idols.largeIdol);
-  col.addBox(WX, WZ - 2.2, 1.6, 1.4);
-
-  // 미드라시 제물 그릇 (공방 우측 선반에 진열)
-  idols.offeringBowl.position.set(WX + 3.8, 0.82, WZ - 1.5);
+  col.addBox(BIX, BIZ, 2.0, 1.7);
+  idols.offeringBowl.position.set(OTX, 0.85, OTZ);
   root.add(idols.offeringBowl);
+  idols.brokenRubble.visible = false;
 
   // ─────────────────────────────────────────────────────────────
-  // 5. 이웃 가옥들 및 골목길 (밀도 높은 고대 도시감, 가옥-NPC 충분한 간격 확보)
+  // 5. 이웃 가옥들 (서쪽·남쪽) — 동쪽은 8장 골목 동네(아래 9절)
   // ─────────────────────────────────────────────────────────────
-  // 동쪽 이웃집 1 (데라 가족 안채: x: 14.5, z: -8.0, 앞마당을 넉넉히 비워 사래 배치)
-  P.house(b, col, 14.5, -8.0, {
-    w: 6.2, d: 5.0, h: 3.0,
-    style: 'brick',
-    awning: 'stripeRed',
-    stairs: 1,
-  });
-  P.oven(b, col, 10.2, -6.5);
-  P.woodpile(b, col, 18.5, -6.5, Math.PI / 2);
-  P.pot(b, 10.5, -4.8, 0.9);
-  P.pot(b, 11.0, -4.9, 0.7, PAL.clay[1]);
-
-  // 서쪽 가옥 (x: -17.5, z: -5.5)
-  P.house(b, col, -17.5, -5.5, {
-    w: 5.8, d: 4.8, h: 2.8,
-    style: 'brick',
-    awning: 'stripeIndigo',
-  });
+  P.house(b, col, -22.0, 10.5, { w: 5.8, d: 4.8, h: 2.8, style: 'brick', awning: 'stripeIndigo' });
   P.bench(b, col, -14.2, -2.4);
-
-  // 남서쪽 가옥 (x: -15.0, z: 13.0)
-  P.house(b, col, -15.0, 13.0, {
-    w: 5.4, d: 4.2, h: 2.7,
-    style: 'brick',
-    roofProps: true,
-  });
-
-  // 남동쪽 상인 주택 (x: 14.5, z: 14.0)
-  P.house(b, col, 14.5, 14.0, {
-    w: 5.0, d: 4.0, h: 2.6,
-    style: 'brick',
-  });
-
-  // 건물 사이 바위와 풀포기 흩뿌리기
+  P.house(b, col, -15.0, 13.0, { w: 5.4, d: 4.2, h: 2.7, style: 'brick', roofProps: true });
+  P.house(b, col, 14.5, 14.0, { w: 5.0, d: 4.0, h: 2.6, style: 'brick' });
   P.rock(b, col, -7.5, 1.2, 0.7);
-  P.rock(b, col, 8.2, -2.5, 0.8);
   P.rock(b, col, -18.2, 4.5, 0.6);
   P.tuft(b, -7.0, 2.2);
-  P.tuft(b, 7.8, -1.8);
 
   // ─────────────────────────────────────────────────────────────
-  // 6. 서쪽 광장: 우물과 종려나무(대추야자) 쉼터 (중앙 마당을 넓혀 롯이 시원하게 보이도록 배치)
+  // 6. 서쪽 광장: 우물과 종려나무(대추야자) 쉼터
   // ─────────────────────────────────────────────────────────────
   P.well(b, col, -12.5, 3.5);
-  P.palmTree(b, col, -16.5, 1.0);
+  // (서쪽 두 그루는 남쪽으로 물려 심는다 — 4장 옥상을 낮은 각도로 볼 때 앞을 가리지 않게)
+  P.palmTree(b, col, -26.5, 6.5);
   P.palmTree(b, col, -6.5, 0.5);
-  P.palmTree(b, col, -16.5, 6.0);
+  P.palmTree(b, col, -9.0, 8.6);
   P.palmTree(b, col, -6.5, 6.5);
   P.bench(b, col, -12.5, 6.0);
   P.bench(b, col, -12.5, 1.0);
   P.pot(b, -14.5, 2.0, 0.95);
   P.pot(b, -14.5, 5.0, 0.8, PAL.clay[2]);
   P.torchPost(b, col, -14.5, 3.5);
-  LAMPS.push({ x: -14.5, y: 1.8, z: 3.5, kind: 'torch' });
 
   // ─────────────────────────────────────────────────────────────
   // 7. 남쪽 장터: 활기찬 수메르 장터 (과일, 토기, 양탄자 가판대)
@@ -378,22 +590,17 @@ export function buildUrStage(): UrStage {
   P.stall(b, col, -1.0, 10.5, 'stripeRed', 'fruit');
   P.stall(b, col, 4.5, 10.5, 'stripeIndigo', 'pots');
   P.stall(b, col, 10.0, 10.5, 'stripeSaffron', 'cloth');
-
   P.cart(b, col, 15.0, 11.2);
   P.crate(b, -3.2, 0, 10.8);
   P.crate(b, -3.2, 0.5, 10.8, 0.3, 0.4);
   col.addBox(-3.2, 10.8, 0.6, 0.6);
-
   P.sack(b, 2.0, 11.2, 0.4);
   P.sack(b, 2.4, 11.0, 0.8);
   P.basket(b, -2.4, 0, 11.8, PAL.produce.fig);
   P.basket(b, -1.8, 0, 11.9, PAL.produce.pomegranate);
   P.basket(b, 6.2, 0, 11.5, PAL.produce.melon);
-
   P.torchPost(b, col, 1.5, 8.8);
   P.torchPost(b, col, 7.5, 8.8);
-  LAMPS.push({ x: 1.5, y: 1.8, z: 8.8, kind: 'torch' });
-  LAMPS.push({ x: 7.5, y: 1.8, z: 8.8, kind: 'torch' });
 
   // ─────────────────────────────────────────────────────────────
   // 8. 남동쪽 우르 성문 회랑 (x: 22, z: 3.5)
@@ -404,49 +611,167 @@ export function buildUrStage(): UrStage {
   col.addBox(23.5, 12.0, 1.9, 12.1);
   b.box(23.5, 3.6, 3.5, 2.2, 1.4, 5.0, reg.brick, { tex: 'brick' });
   b.box(23.5, 5.0, 3.5, 2.4, 0.4, 5.4, 0x4a3222, { tex: 'brick' });
-
-  P.torchPost(b, col, 22.2, 1.5);
   P.torchPost(b, col, 22.2, 5.5);
-  LAMPS.push({ x: 22.2, y: 1.8, z: 1.5, kind: 'torch' });
-  LAMPS.push({ x: 22.2, y: 1.8, z: 5.5, kind: 'torch' });
 
   // ─────────────────────────────────────────────────────────────
-  // 9. 원경 복셀 지구라트 & 고원 배치
+  // 9. 동쪽 밤 골목 동네 (8장): 북쪽은 높은 집(2.6~3.2), 동서길 남쪽은 낮은 안뜰 담(1.5) — 위에서 내려다봐도 길이 보이게.
+  //    서쪽 남북길(공방 동쪽 벽) → 동서길 → 동쪽 남북길 → 큰길 → 회랑 → 동문
+  // ─────────────────────────────────────────────────────────────
+  // 북쪽 막음 (서쪽 남북길 끝) + 공방 뒤 집
+  alleyHouse(b, col, 2.0, 6.3, -16.2, -10.6, 2.8, 1);
+  b.box(8.1, 0, -16.1, 3.6, 2.4, 0.4, tintColor(UR_BRICK, 0.85), { tex: 'brick' });
+  col.addBox(8.1, -16.1, 3.6, 0.4);
+  // 북쪽 집들 (동서길 북쪽 면에 문)
+  alleyHouse(b, col, 9.8, 13.6, -11.2, -7.6, 3.0, 2, [[11.6, 0, 's']]);
+  alleyHouse(b, col, 13.8, 17.6, -10.6, -7.6, 2.6, 3, [[15.4, 0, 's']]);
+  alleyHouse(b, col, 17.8, 22.6, -11.4, -7.6, 3.2, 4, [[19.4, 0, 's']]);
+  alleyHouse(b, col, 9.8, 14.2, -16.2, -11.4, 2.8, 5, [[0, -13.6, 'w']]);
+  alleyHouse(b, col, 14.4, 22.6, -16.2, -11.6, 3.0, 6);
+  alleyHouse(b, col, 13.8, 17.6, -11.4, -10.6, 2.6, 7);
+  // 남쪽: 낮은 안뜰 담 (안에 대추야자·가축 우리·항아리)
+  const yardWall = (x0: number, x1: number, z0: number, z1: number, seed: number): void => {
+    const h = 1.45, t = 0.3, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, tone = tintColor(UR_BRICK, 0.8 + hash2(seed, 1, 761) * 0.15);
+    b.box(cx, 0, z0 + t / 2, x1 - x0, h, t, tone, { tex: 'brick' }); col.addBox(cx, z0 + t / 2, x1 - x0, t);
+    b.box(cx, 0, z1 - t / 2, x1 - x0, h, t, tone, { tex: 'brick' }); col.addBox(cx, z1 - t / 2, x1 - x0, t);
+    b.box(x0 + t / 2, 0, cz, t, h, z1 - z0, tone, { tex: 'brick' }); col.addBox(x0 + t / 2, cz, t, z1 - z0);
+    b.box(x1 - t / 2, 0, cz, t, h, z1 - z0, tone, { tex: 'brick' }); col.addBox(x1 - t / 2, cz, t, z1 - z0);
+    b.box(cx, h, z0 + t / 2, x1 - x0 + 0.06, 0.08, t + 0.06, 0xb8986c, { tex: 'mudRoof', ao: false });
+  };
+  yardWall(6.3, 9.7, -4.6, 0.6, 11);
+  yardWall(9.8, 13.6, -4.6, 0.9, 12);
+  yardWall(13.8, 18.6, -4.6, 0.9, 13);
+  P.palmTree(b, col, 11.6, 0.0);
+  for (let k = 0; k < 3; k++) P.pot(b, 7.2 + k * 0.6, -0.6, 0.9 - k * 0.1, PAL.clay[k % 3]);
+  b.box(16.2, 0, -1.4, 2.6, 0.9, 1.6, 0x6a4a30, { tex: 'wood' }); // 우리 지붕 낮은 헛간
+  b.box(16.2, 0.9, -1.4, 2.8, 0.1, 1.8, 0xc8a860, { tex: 'reed', ao: false });
+  // 골목 소품: 빨래줄(길 위를 가로지름), 차양, 항아리 무더기, 수레 — 그늘(숨는 자리)
+  const line = (x0: number, z0: number, x1: number, z1: number, y: number, cloths: ReadonlyArray<number>): void => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(-(z1 - z0), x1 - x0);
+    b.at(cx, y, cz, ry, () => {
+      b.box(0, 0, 0, L, 0.03, 0.03, 0x8a7448, { ao: false });
+      for (let k = 0; k < cloths.length; k++) b.box(-L / 2 + (k + 1) * L / (cloths.length + 1), -0.55, 0, 0.5, 0.55, 0.03, cloths[k], { tex: 'wool', ao: false });
+    });
+  };
+  line(6.3, -9.0, 9.8, -9.6, 2.5, [0x9a3a28, 0xd8c8a8]);
+  line(13.6, -7.6, 13.8, -4.6, 2.3, [0x2c4c9a, 0xc89a4c, 0xd8c8a8]);
+  line(18.6, -2.8, 22.6, -2.4, 2.6, [0xd8c8a8, 0x7a2418]);
+  // 그늘 1: 서쪽 길 공방 벽 쪽 — 항아리 무더기와 기댄 거적
+  P.pot(b, 6.7, -11.9, 1.1, PAL.clay[2]); P.pot(b, 6.75, -10.1, 1.0, PAL.clay[1]);
+  b.box(6.75, 0, -11.0, 0.5, 1.6, 1.4, 0x5a3a2c, { tex: 'reed' });
+  col.addBox(6.75, -11.0, 0.5, 1.4);
+  // 그늘 2: 동서길 남쪽 담에 덧댄 차양 (아래가 깊은 그늘)
+  b.box(16.5, 1.9, -5.1, 2.4, 0.08, 1.1, 0x5a3a2c, { tex: 'wool', ao: false });
+  for (const sx of [-1.1, 1.1]) { b.box(16.5 + sx, 0, -5.55, 0.1, 1.9, 0.1, PAL.wood[1], { tex: 'wood' }); col.addCircle(16.5 + sx, -5.55, 0.1); }
+  P.sack(b, 15.7, -4.95, 0.3); P.sack(b, 17.3, -4.95, 1.2);
+  // 그늘 3: 동쪽 길 회랑 벽 쪽 — 쌓은 궤짝
+  P.crate(b, 22.15, 0, -1.6, 0.2, 0.6); P.crate(b, 22.15, 0.6, -1.6, 0.5, 0.45); P.crate(b, 22.2, 0, -3.6, 0.1, 0.55);
+  col.addBox(22.2, -1.6, 0.6, 0.6); col.addBox(22.2, -3.6, 0.6, 0.6);
+  // 그늘 4: 동문 앞 항아리 군 (예전 자리)
+  P.pot(b, 26.2, 6.6, 1.2, PAL.clay[2]); P.pot(b, 26.9, 7.0, 1.0, PAL.clay[1]); P.pot(b, 26.4, 7.5, 0.9, PAL.clay[2]);
+  P.sack(b, 27.4, 6.9, 0.4);
+  // 골목 등불: 벽에 박은 등잔 (점광원 + 후광). 등불 사이는 어둡게 남는다
+  const alleyLamps: [number, number, number][] = [[9.75, 2.0, -13.0], [11.6, 2.1, -7.55], [19.4, 2.2, -7.55], [18.65, 1.6, -2.0], [6.35, 2.0, -7.0]];
+  for (const [lx, ly, lz] of alleyLamps) {
+    b.box(lx, ly - 0.1, lz, 0.26, 0.1, 0.26, 0x6a4a30, { tex: 'soil', ao: false });
+    b.box(lx, ly, lz, 0.12, 0.16, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+    LAMPS.push({ x: lx, y: ly, z: lz, kind: 'torch' });
+  }
+  P.torchPost(b, col, 22.2, -0.3);
+
+  // ─────────────────────────────────────────────────────────────
+  // 10. 북서쪽 지붕 동네 (4장): 난간으로 둘러싼 데라 집 옥상 + 둘레 이웃 지붕(한 층 높은 상자) — 하늘을 보는 자리
+  // ─────────────────────────────────────────────────────────────
+  const parapet = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, withCol: boolean): void => {
+    const t = 0.28, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, tone = 0xa07850;
+    b.box(cx, y, z0 + t / 2, x1 - x0, h, t, tone, { tex: 'brick', ao: false });
+    b.box(cx, y, z1 - t / 2, x1 - x0, h, t, tone, { tex: 'brick', ao: false });
+    b.box(x0 + t / 2, y, cz, t, h, z1 - z0 - t * 2, tone, { tex: 'brick', ao: false });
+    b.box(x1 - t / 2, y, cz, t, h, z1 - z0 - t * 2, tone, { tex: 'brick', ao: false });
+    if (withCol) {
+      col.addBox(cx, z0 + t / 2, x1 - x0, t); col.addBox(cx, z1 - t / 2, x1 - x0, t);
+      col.addBox(x0 + t / 2, cz, t, z1 - z0); col.addBox(x1 - t / 2, cz, t, z1 - z0);
+    }
+  };
+  for (let k = 0; k < ROOFS.length; k++) {
+    const [x0, x1, z0, z1, h] = ROOFS[k];
+    if (h > 0) {
+      b.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, ditherPick([0xb89868, 0xa88a5e, 0xc0a072], hash2(k, 1, 771), k, 2), { tex: 'mudRoof' });
+      col.addBox((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0);
+    }
+    parapet(x0, x1, z0, z1, h, k === 0 ? 0.6 : 0.4, k === 0 || h === 0);
+  }
+  // 지붕 동네 바깥 둘레: 더 먼 지붕들 (서쪽·북쪽으로 도시가 이어지게, 충돌 없음 — 걸어 닿지 않는 곳)
+  const farRoofs: [number, number, number, number, number][] = [
+    [-31, -25.2, -24, -18.6, 1.0], [-31, -25.2, -18.0, -12.4, 1.6], [-31, -25.2, -11.8, -6.4, 0.7],
+    [-24.5, -16.6, -29, -24.2, 2.2], [-16.0, -9.0, -29, -24.2, 1.3], [-8.4, -3.5, -24, -17.2, 0.8],
+  ];
+  for (let k = 0; k < farRoofs.length; k++) {
+    const [x0, x1, z0, z1, h] = farRoofs[k];
+    b.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, ditherPick([0xa88a5e, 0x9c7e54, 0xb09068], hash2(k, 5, 771), k, 3), { tex: 'mudRoof' });
+    parapet(x0, x1, z0, z1, h, 0.35, false);
+    if (k % 2 === 0) b.box(x0 + 1.2, h, z0 + 1.2, 0.34, 0.45, 0.34, PAL.clay[k % 3], { tex: 'soil', ao: false });
+  }
+
+  // 데라 집 옥상 살림: 갈대 자리·물항아리·빨래 널이·등잔·낮은 걸상, 아래층으로 내려가는 사다리 구멍
+  const RX = ROOF_C.x, RZ = ROOF_C.z;
+  b.box(RX, 0.01, RZ + 0.6, 2.6, 0.04, 1.8, 0xd8c28a, { tex: 'reed', ao: false });
+  b.box(RX + 0.6, 0.05, RZ + 0.6, 0.9, 0.12, 0.5, 0x92301f, { tex: 'wool', ao: false }); // 접은 담요
+  b.box(RX - 3.0, 0, RZ - 2.8, 1.0, 0.05, 1.0, 0x1a120c, { ao: false }); // 사다리 구멍
+  for (const sx of [-0.35, 0.35]) b.box(RX - 3.0 + sx, 0, RZ - 2.8, 0.08, 1.1, 0.08, PAL.wood[1], { tex: 'wood' });
+  col.addBox(RX - 3.0, RZ - 2.8, 1.0, 1.0);
+  P.pot(b, RX + 3.2, RZ - 3.0, 1.1, PAL.clay[2]); P.pot(b, RX + 2.6, RZ - 3.3, 0.85, PAL.clay[1]);
+  col.addBox(RX + 2.9, RZ - 3.1, 1.2, 0.9);
+  for (const sx of [-1.4, 1.4]) b.box(RX + sx, 0, RZ - 3.4, 0.08, 1.4, 0.08, PAL.wood[1], { tex: 'wood' });
+  b.box(RX, 1.36, RZ - 3.4, 2.9, 0.05, 0.05, 0x8a7448, { ao: false });
+  b.box(RX - 0.6, 0.8, RZ - 3.4, 0.7, 0.56, 0.03, 0x2c4c9a, { tex: 'wool', ao: false });
+  b.box(RX + 0.5, 0.86, RZ - 3.4, 0.6, 0.5, 0.03, 0xd8c8a8, { tex: 'wool', ao: false });
+  b.box(RX - 3.4, 0, RZ + 2.6, 0.32, 0.7, 0.32, UR_BRICK, { tex: 'brick' });
+  b.box(RX - 3.4, 0.7, RZ + 2.6, 0.12, 0.14, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  col.addCircle(RX - 3.4, RZ + 2.6, 0.2);
+  LAMPS.push({ x: RX - 3.4, y: 0.8, z: RZ + 2.6, kind: 'torch' });
+  // 이웃 지붕 살림: 빨래, 대추 말리는 자리, 항아리, 다른 집 등불 (밤 지붕 동네가 사는 곳으로 읽히게)
+  b.box(-10.4, 0.01, -13.6, 2.4, 0.04, 1.6, 0x7a2418, { tex: 'wool', ao: false });
+  for (let k = 0; k < 10; k++) b.box(-11.2 + (k % 5) * 0.4, 0.05, -14.0 + Math.floor(k / 5) * 0.6, 0.18, 0.06, 0.18, 0x5a2a1a, { ao: false });
+  for (const sx of [-1.2, 1.2]) b.box(-12.2 + sx, 0, -9.6, 0.08, 1.3, 0.08, PAL.wood[1], { tex: 'wood' });
+  b.box(-12.2, 1.26, -9.6, 2.5, 0.04, 0.04, 0x8a7448, { ao: false });
+  b.box(-12.6, 0.78, -9.6, 0.6, 0.5, 0.03, 0xc89a4c, { tex: 'wool', ao: false });
+  P.pot(b, -23.0, -13.2, 1.0, PAL.clay[1]);
+  P.pot(b, -10.0, -20.0, 0.9, PAL.clay[2]);
+  const roofLamps: [number, number, number][] = [[-22.9, 1.6, -19.0], [-10.2, 1.3, -18.2], [-19.0, 2.0, -21.6]];
+  for (const [lx, ly, lz] of roofLamps) {
+    b.box(lx, ly - 0.08, lz, 0.22, 0.08, 0.22, 0x6a4a30, { tex: 'soil', ao: false });
+    b.box(lx, ly, lz, 0.1, 0.14, 0.1, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 11. 원경 복셀 지구라트 (북서쪽 멀리 — 4장 옥상에서 고개를 들면 보이는 자리)
   // ─────────────────────────────────────────────────────────────
   const ziggurat = buildZiggurat();
-  ziggurat.position.set(-36, 0, -28); // 북서쪽 고원 지면에 완벽히 밀착
+  ziggurat.position.set(-42, 0, -40);
   root.add(ziggurat);
 
   // ─────────────────────────────────────────────────────────────
-  // 10. 주요 3D 복셀 NPC들 (건물·소품과 겹치지 않는 탁 트인 마당에 배치)
+  // 12. 낮의 사람들 (3장 낮에만 보인다 — 밤 장에서는 숨김)
   // ─────────────────────────────────────────────────────────────
   const actors: Actor[] = [];
-
-  // 아버지 데라: 공방 앞마당 (차양 기둥과 2m 이상 떨어진 넓은 공방 마당)
   const terahActor = new Actor('terah', 'terah');
   terahActor.root.position.set(-2.5, 0, 0.8);
   terahActor.face(Math.PI * 0.25);
   root.add(terahActor.root);
   col.addCircle(-2.5, 0.8, 0.45);
   actors.push(terahActor);
-
-  // 조카 어린 롯: 우물가 동쪽 잔디 쉼터 (우물·종려나무와 3.5m 이상 떨어진 햇살 드는 잔디밭)
   const lotActor = new Actor('lot', 'lot');
   lotActor.root.position.set(-8.5, 0, 3.5);
   lotActor.face(Math.PI * 0.5);
   root.add(lotActor.root);
   col.addCircle(-8.5, 3.5, 0.45);
   actors.push(lotActor);
-
-  // 아내 사래: 안채 앞 넓은 마당 (가옥 외벽·차양과 4m 이상 떨어진 탁 트인 마당)
   const saraiActor = new Actor('sarai', 'sarai');
-  saraiActor.root.position.set(12.0, 0, -1.5);
-  saraiActor.face(-Math.PI * 0.25);
+  saraiActor.root.position.set(11.5, 0, 6.9);
+  saraiActor.face(Math.PI);
   root.add(saraiActor.root);
-  col.addCircle(12.0, -1.5, 0.45);
+  col.addCircle(11.5, 6.9, 0.45);
   actors.push(saraiActor);
-
-  // 수메르 장터 상인: 장터 광장 북쪽 (가판대 차양 밖, 도로에서 내려오는 손님을 맞는 탁 트인 자리)
   const merchantActor = new Actor('merchant', 'citizen');
   merchantActor.root.position.set(4.0, 0, 7.8);
   merchantActor.face(0);
@@ -455,93 +780,198 @@ export function buildUrStage(): UrStage {
   actors.push(merchantActor);
 
   // ─────────────────────────────────────────────────────────────
-  // 11. 생동감 넘치는 고대 도시 동물들 (우물가 비둘기 무리, 장터 낙타, 안채 아기 염소)
+  // 13. 동물 (우물가 비둘기, 장터 낙타, 아기 염소) + 5장 깨진 신상 조각 지킴이
   // ─────────────────────────────────────────────────────────────
   const animals: UrAnimal[] = [];
-
-  // 우물가 비둘기 3마리 (플레이어가 다가가면 푸드덕 날아올라 선회)
   const p1 = new Pigeon(-12.0, 3.2, 0);
   const p2 = new Pigeon(-13.4, 4.0, 1);
   const p3 = new Pigeon(-11.2, 2.7, 2);
   animals.push(p1, p2, p3);
   root.add(p1.root, p2.root, p3.root);
-
-  // 남쪽 장터 대상의 짐실은 낙타 (한가로운 고개 끄덕임과 되새김질)
   const marketCamel = new Camel(5.5, 12.0, false);
   marketCamel.root.rotation.y = -Math.PI * 0.4;
-  animals.push({
-    root: marketCamel.root,
-    update: (dt, time) => marketCamel.update(dt, time),
-  });
+  animals.push({ root: marketCamel.root, update: (dt, time) => marketCamel.update(dt, time) });
   root.add(marketCamel.root);
   col.addCircle(5.5, 12.0, 0.75);
-
-  // 안채 앞마당 귀여운 아기 염소 (꼬리 살랑거리며 아브람을 쳐다봄)
-  const yardGoat = new KidGoat(9.8, -4.8);
+  const yardGoat = new KidGoat(12.6, 7.4);
   animals.push(yardGoat);
   root.add(yardGoat.root);
-  col.addCircle(9.8, -4.8, 0.45);
+  col.addCircle(12.6, 7.4, 0.45);
 
-  scatterGroundCover(b, col, { seed: 777, half: 40, count: 520, flowers: [0xe8d070, 0xd8d0c0], tufts: [0x7a8a48, 0x8a9250, 0x6a7a3c], pebbles: [0xb09068, 0xc8a878, 0x8a6a48] });
-  // ── 밤거리 은신처 (동문으로 가는 길 옆의 그늘): 수레·장작 더미·가림막·항아리 군 ──
-  P.cart(b, col, 8.5, 6.2, 0.2);
-  P.woodpile(b, col, 16.5, -2.4, 0);
-  b.box(18.6, 0, 7.4, 0.15, 2.2, 0.15, PAL.wood[1], { tex: 'wood' });
-  b.box(21.2, 0, 7.4, 0.15, 2.2, 0.15, PAL.wood[1], { tex: 'wood' });
-  b.box(19.9, 2.0, 7.4, 2.9, 0.1, 1.3, 0x5a3a2c, { tex: 'wool' }); // 가림막
-  col.addCircle(18.6, 7.4, 0.2); col.addCircle(21.2, 7.4, 0.2);
-  P.pot(b, 26.2, 6.6, 1.2, PAL.clay[2]); P.pot(b, 26.9, 7.0, 1.0, PAL.clay[1]); P.pot(b, 26.4, 7.5, 0.9, PAL.clay[2]);
-  P.sack(b, 27.4, 6.9, 0.4);
+  /** 5장: 신상이 사라진(깨진) 자리마다 조각을 드러내고, 다섯이 다 깨지면 선반 신상도 쓰러진다. 할당 없음 */
+  let watchBreaks = false;
+  /** applyChapter 를 아무도 부르지 않았을 때(시간대로 고른 기본 구성) 첫 프레임에 8장·4장을 알아챈다 */
+  let autoPending = false;
+  let stageRef: UrStage | null = null;
+  const watcher: UrAnimal = {
+    root: new THREE.Group(),
+    update: (_dt, _time, px, pz) => {
+      if (autoPending && stageRef) {
+        autoPending = false;
+        // 8장 장 논리는 시작하자마자 작은 신상을 모두 숨기고 큰 신상 손에 도끼를 쥐여 둔다 (이미 깨진 뒤)
+        let allHidden = true;
+        for (let k = 0; k < idols.smallIdols.length; k++) if (idols.smallIdols[k].visible) { allHidden = false; break; }
+        // (스폰은 이미 지난 뒤라 주인공이 공방 안에 서 있을 수 있다 — 지붕은 걷은 채로 둔다. 장 흐름이 applyChapter 를 부르면 골목에서 시작)
+        if (allHidden && idols.axeMesh.visible) { stageRef.applyChapter(1, 8); setRoofCut(true); }
+      }
+      if (!roofCut && !watchBreaks) return;
+      // 4장: 옥상 동네에 올라서면 공방 지붕을 덮어 둔다 (도시의 지붕 선이 이어지게)
+      if (roofCut && px < -8 && pz < -8 && px > -25) setRoofCut(false);
+      if (!watchBreaks) return;
+      let all = true;
+      const list = idols.smallIdols;
+      for (let k = 0; k < debris.length && k < list.length; k++) {
+        const gone = !list[k].visible;
+        if (gone && !debris[k].visible) { debris[k].position.set(list[k].position.x, 0, list[k].position.z + 0.15); debris[k].visible = true; }
+        if (!gone) all = false;
+      }
+      if (all && !shelfBrokenG.visible) { shelfBrokenG.visible = true; shelfWholeG.visible = false; }
+    },
+  };
+  animals.push(watcher);
+
+  // 풀포기·자갈은 길과 맨땅에만 (공방 바닥·지붕·골목에는 없다)
+  const coverCol = { blocked: (x: number, z: number, r: number): boolean => col.blocked(x, z, r) || (Math.abs(x) < 6.5 && z > -11 && z < -2.8) || roofCellAt(x, z) >= 0 || (x > -25 && x < -8 && z > -24 && z < -8) || isAlleyLane(x, z) || (x > 6 && x < 23 && z > -17 && z < 1.5) } as unknown as Collision;
+  scatterGroundCover(b, coverCol, { seed: 777, half: 40, count: 420, flowers: [0xe8d070, 0xd8d0c0], tufts: [0x7a8a48, 0x8a9250, 0x6a7a3c], pebbles: [0xb09068, 0xc8a878, 0x8a6a48] });
   buildSky(root);
 
-  // 밤 전용 불빛: 순찰 길 횃불 + 동문 횃불 + 공방 안 기름 등잔 (후광은 하늘이 어두울 때만 보임, StageManager 별 처리와 같은 방식)
-  P.torchPost(b, col, 9.0, -0.9);
-  P.torchPost(b, col, 15.0, 8.2);
-  LAMPS.push({ x: 9.0, y: 1.8, z: -0.9, kind: 'torch' }, { x: 15.0, y: 1.8, z: 8.2, kind: 'torch' });
-  const lampXZ: [number, number][] = [[WX - 3.2, WZ - 2.95], [WX + 3.2, WZ - 2.95], [WX - 5.3, WZ - 0.8], [WX + 5.3, WZ - 0.8]];
-  for (const [lx, lz] of lampXZ) {
-    b.box(lx, 1.5, lz, 0.3, 0.1, 0.22, 0x8a5a38, { tex: 'soil', ao: false });
-    b.box(lx, 1.6, lz, 0.12, 0.14, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
-  }
+  // 밤 후광 (하늘이 어두울 때만 보임): 성문·광장·장터·회랑·골목·지붕 동네·공방 등잔
   const glowPts: [number, number, number][] = [
-    [29.0, 2.1, 0.5], [29.0, 2.1, 5.6], [-14.5, 2.1, 3.5], [1.5, 2.1, 8.8], [7.5, 2.1, 8.8], [22.2, 2.1, 1.5], [22.2, 2.1, 5.5], [9.0, 2.1, -0.9], [15.0, 2.1, 8.2],
+    [29.0, 2.1, 0.5], [29.0, 2.1, 5.6], [-14.5, 2.1, 3.5], [1.5, 2.1, 8.8], [7.5, 2.1, 8.8], [22.2, 2.1, 5.5], [22.2, 2.1, -0.3],
+    [RX - 3.4, 0.95, RZ + 2.6],
   ];
-  for (const [lx, lz] of lampXZ) glowPts.push([lx, 1.7, lz]);
+  for (const [lx, ly, lz] of alleyLamps) glowPts.push([lx, ly + 0.1, lz]);
+  for (const [lx, ly, lz] of roofLamps) glowPts.push([lx, ly + 0.1, lz]);
+  for (const [lx, lz] of lampXZ) glowPts.push([lx, 1.9, lz]);
   root.add(nightGlow(glowPts, 0xffa848, 40));
 
   root.add(b.build());
+  const roofG = rb.build();
+  root.add(roofG);
 
-  return {
+  // ── 앵커 (기본 = 3장 구성. applyChapter 가 장마다 자리를 옮긴다 — 객체는 그대로 두고 값만 바꾼다) ──
+  const anchors: UrAnchors = {
+    workbench: pt(BNX + 0.6, BNZ + 1.0),
+    idolShelf: pt(BNX - 1.4, BNZ + 1.0),
+    idols: [pt(0, 0), pt(0, 0), pt(0, 0), pt(0, 0), pt(0, 0)],
+    idolRow: pt(BIX - 1.2, BIZ + 2.3),
+    bigIdolPedestal: pt(BIX, BIZ),
+    bigIdolFront: pt(BIX, BIZ + 2.25),
+    flourBowl: pt(OTX, OTZ + 1.2),
+    axeRack: pt(AXX - 0.75, AXZ),
+    workshopDoor: pt(WX, WZ + 3.8),
+    customerSpot: pt(WX - 0.4, WZ + 4.6),
+    rooftop: pt(RX, RZ + 1.6),
+    rooftopSun: pt(RX - 2.6, RZ + 0.6),
+    rooftopMoon: pt(RX + 2.6, RZ + 0.6),
+    rooftopStar: pt(RX, RZ - 1.6),
+    rooftopTerrace: pt(RX, RZ),
+    streetStart: pt(8.1, -13.4),
+    eastGate: pt(31.5, 3.0),
+    streetRoute: pathOf(8.1, -13.4, 8.1, -6.1, 14.2, -6.1, 20.6, -6.1, 20.6, 0.8, 21.2, 3.4, 25.0, 3.5, 31.5, 3.0),
+    patrolA: pathOf(12.0, -6.1, 20.6, -6.1, 20.6, 1.8, 20.0, 3.6),
+    patrolB: pathOf(24.8, 1.4, 26.6, 0.6, 28.4, 0.2, 28.6, -0.4),
+    hideSpots: [{ x: 7.2, z: -12.6, r: 1.0 }, { x: 16.5, z: -5.0, r: 0.9 }, { x: 21.5, z: -2.6, r: 1.0 }, { x: 26.4, z: 5.8, r: 1.3 }],
+  };
+  const spawn = { x: WX + 0.6, z: WZ + 2.6 };
+
+  const placeIdols = (layout: 'workbench' | 'circle'): void => {
+    const list = idols.smallIdols;
+    for (let k = 0; k < list.length; k++) {
+      const p = layout === 'circle' || k >= 3 ? arcPt(layout === 'circle' ? k : k === 3 ? 1 : 3) : benchSpots[k];
+      const y = layout === 'circle' || k >= 3 ? 0.28 : 0.91;
+      list[k].position.set(p.x, y, p.z);
+      list[k].visible = true;
+      anchors.idols[k].x = p.x; anchors.idols[k].z = p.z;
+    }
+  };
+  placeIdols('workbench');
+  let roofCut = false;
+  const setRoofCut = (cut: boolean): void => { roofCut = cut; roofG.visible = !cut; };
+  setRoofCut(true);
+  idols.axeMesh.visible = false;
+  idols.largeIdol.scale.setScalar(1.3);
+
+  const showActors = (on: boolean): void => {
+    for (let k = 0; k < actors.length; k++) actors[k].root.visible = on && actors[k] !== terahActor;
+  };
+  showActors(true);
+
+  // 5장 밤: 큰 신상 발치의 기름 등잔과 바닥 불빛 (신상들이 어둠 속 윤곽으로 읽히게) — 5장에만
+  const nb = new VoxelBuilder(781, false);
+  for (const [lx, lz] of [[BIX - 1.6, BIZ + 0.2], [BIX + 1.6, BIZ + 0.2]] as const) {
+    nb.box(lx, 0, lz, 0.3, 0.7, 0.3, 0x6a4a30, { tex: 'wood' });
+    nb.box(lx, 0.7, lz, 0.26, 0.08, 0.26, 0xa8723c, { tex: 'soil', ao: false });
+    nb.box(lx, 0.78, lz, 0.12, 0.16, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
+  const nightSet = nb.build();
+  const nightGlowFloor = glowPatches([[BIX, BIZ + 1.2, 2.6], [BIX - 1.6, BIZ + 0.4, 1.2], [BIX + 1.6, BIZ + 0.4, 1.2], [OTX, OTZ + 0.6, 1.4], [BNX, BNZ + 0.5, 1.6]], 0xffa050, 0.5, 0.03);
+  nightSet.visible = nightGlowFloor.visible = false;
+  root.add(nightSet, nightGlowFloor);
+  LAMPS.push({ x: BIX - 1.6, y: 0.85, z: BIZ + 0.2, kind: 'torch' }, { x: BIX + 1.6, y: 0.85, z: BIZ + 0.2, kind: 'torch' });
+
+  const stage: UrStage = {
     root,
     col,
-    anchors: {
-      workbench: pt(WX - 2.4, WZ - 1.3),
-      idolShelf: pt(WX - 4.4, WZ - 1.3),
-      idols: [pt(WX - 4.5, WZ - 2.5), pt(WX - 3.5, WZ - 2.5), pt(WX - 2.5, WZ - 2.5)],
-      idolRow: pt(WX - 3.5, WZ - 1.3),
-      bigIdolPedestal: pt(WX, WZ - 2.2),
-      bigIdolFront: pt(WX, WZ - 1.0),
-      flourBowl: pt(WX + 3.2, WZ - 0.5),
-      axeRack: pt(WX + 2.0, WZ),
-      workshopDoor: pt(WX, WZ + 4.0),
-      customerSpot: pt(WX, WZ + 5.2),
-      rooftop: pt(WX, WZ + 6.2),
-      rooftopSun: pt(WX - 2.4, WZ + 6.2),
-      rooftopMoon: pt(WX + 2.4, WZ + 6.2),
-      rooftopStar: pt(WX, WZ + 6.2),
-      rooftopTerrace: pt(WX, WZ),
-      streetStart: pt(0, -2.2),
-      eastGate: pt(31.5, 3.0),
-      streetRoute: pathOf(0, -2.2, 4, 1.5, 12, 3.4, 20, 4, 23.5, 4, 27, 3.6, 31.5, 3.0),
-      patrolA: pathOf(6, 2.4, 14, 3.6, 21, 4.2, 26, 3.8),
-      patrolB: pathOf(11, 0.3, 17, 0.3, 20.5, 1.6, 20.5, 6.4, 14, 6.4),
-      hideSpots: [{ x: 8.5, z: 5.0, r: 1.2 }, { x: 16.5, z: -0.9, r: 1.2 }, { x: 19.9, z: 6.4, r: 1.3 }, { x: 26.4, z: 5.8, r: 1.3 }],
-    },
-    spawn: { x: WX, z: 3.2 },
+    anchors,
+    spawn,
     bounds: col.bounds,
     idols,
-    rooftopSpot: { x: WX, y: 3.7, z: WZ },
+    rooftopSpot: { x: RX, y: 0, z: RZ },
     actors,
     animals,
+    get roofCut() { return roofCut; },
+    setRoofCut,
+    applyChapter(book: number, chapter: number) {
+      if (book !== 1) return spawn;
+      watchBreaks = false;
+      nightSet.visible = nightGlowFloor.visible = chapter === 5;
+      for (const g of debris) g.visible = false;
+      shelfWholeG.visible = true; shelfBrokenG.visible = false;
+      if (chapter === 4) {
+        // 밤 옥상: 공방은 화면 밖, 낮의 사람들은 집에 들었다
+        showActors(false);
+        setRoofCut(false);
+        idols.largeIdol.scale.setScalar(1.0);
+        spawn.x = RX; spawn.z = RZ + 2.4;
+      } else if (chapter === 5) {
+        // 부서진 신상의 공방: 신상 다섯이 큰 신상을 둘러서 있고, 깨질 때마다 조각이 남는다
+        showActors(false);
+        setRoofCut(true);
+        idols.largeIdol.scale.setScalar(1.3);
+        idols.axeMesh.visible = false;
+        placeIdols('circle');
+        watchBreaks = true;
+        spawn.x = BIX - 0.4; spawn.z = WZ + 3.0;
+      } else if (chapter === 8) {
+        // 밤 골목: 공방은 지붕을 덮은 채 골목 서쪽 끝 벽으로만 보인다 (안은 이미 깨진 뒤)
+        showActors(false);
+        setRoofCut(false);
+        idols.largeIdol.scale.setScalar(1.0);
+        idols.axeMesh.visible = true;
+        placeIdols('circle');
+        for (let k = 0; k < debris.length; k++) { const p = anchors.idols[k]; debris[k].position.set(p.x, 0, p.z + 0.15); debris[k].visible = true; }
+        shelfWholeG.visible = false; shelfBrokenG.visible = true;
+        spawn.x = anchors.streetStart.x; spawn.z = anchors.streetStart.z;
+      } else {
+        // 3장(기본): 낮의 공방 — 작업대 위 신상 셋, 받침 위 완성품 둘, 가게 앞 손님
+        showActors(true);
+        setRoofCut(true);
+        idols.largeIdol.scale.setScalar(1.3);
+        idols.axeMesh.visible = false;
+        placeIdols('workbench');
+        spawn.x = WX + 0.6; spawn.z = WZ + 2.6;
+      }
+      return spawn;
+    },
   };
+  stageRef = stage;
+  // 장 시간대(장 명세 stageVariant — 무대를 짓기 전에 정해진다)로 기본 구성을 고른다: 낮 = 3장 공방, 밤 = 5장 공방.
+  // 4·8장은 첫 프레임 감지(위 watcher)로 바로잡는다. 장 흐름이 applyChapter 를 직접 부르면 그것이 우선한다
+  const tod = chapterTimeFor('ur_workshop');
+  if (tod && tod !== 'day') { stage.applyChapter(1, 5); autoPending = true; }
+  else stage.applyChapter(1, 3);
+  const explicit = stage.applyChapter;
+  stage.applyChapter = (book, chapter) => { autoPending = false; return explicit(book, chapter); };
+  return stage;
 }

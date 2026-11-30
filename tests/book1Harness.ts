@@ -149,7 +149,11 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false)
       }
       case 'hold': kitKey('KeyE', true); break;
       case 'sequence':
-        if (st.items.length > 0) kitKey(`Digit${Math.min(9, st.cursor + 1)}`, true);
+        // 뒤섞인 낱말 kit(12장 네 동사)는 지금 차례의 자리(correctIndex)를, 아니면 커서 자리를 누른다
+        if (st.items.length > 0) {
+          const ci = (kit as unknown as { correctIndex?: number }).correctIndex;
+          kitKey(`Digit${Math.min(9, (typeof ci === 'number' ? ci : st.cursor) + 1)}`, true);
+        }
         else { kitKey('KeyE', true); kitKey('KeyE', false); }
         break;
       case 'slots':

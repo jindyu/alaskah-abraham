@@ -392,7 +392,11 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
     // 시간층: 색 보정은 늘, 배지는 층이 앞 장과 달라졌을 때만. 전환 연출은 판을 연 첫 불러오기가 아닐 때만
     const fr = frame.enterChapter(state.book, state.chapter, { instant: boot, layer: spec && !prelude ? spec.frameLayer : undefined });
-    const transition: Step[] = !boot && fr.changed && fr.to ? createFrameTransition(sceneCtx, fr.from, fr.to, { title: layerBadge(fr.to, spec).ko }) : [];
+    // 층이 바뀌면 배지(왼쪽 위)가 층을 알리고, 장 도입 연출(staging)이 장 제목 카드를 띄운다 — 그럴 때 전환에는 카드를 따로 두지 않는다
+    const introStaging = state.book === 1 ? stagingFor(1, state.chapter) : null;
+    const introCard = !!introStaging && introStaging.stage === stage.id;
+    const transition: Step[] = !boot && fr.changed && fr.to
+      ? createFrameTransition(sceneCtx, fr.from, fr.to, { title: introCard ? '' : layerBadge(fr.to, spec).ko }) : [];
     // 대사 기록 화면의 장 머리글
     hud.backlogHeader(bData.chapters[state.chapter]?.title ?? spec?.title ?? '');
 
@@ -418,7 +422,8 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
         const steps: Step[] = [
           ...transition,
           ...createPreludeSteps(sceneCtx, spec),
-          ...createFrameTransition(sceneCtx, entryLayer(spec), spec.frameLayer, { title: spec.frameBadge.ko }),
+          // 본 무대 도입이 장 제목 카드를 띄우면 전환은 디졸브만 (층은 toMain 의 배지가 알린다)
+          ...createFrameTransition(sceneCtx, entryLayer(spec), spec.frameLayer, { title: main && main.stage === ctx.stageId ? '' : spec.frameBadge.ko }),
           { do: toMain },
         ];
         if (main && main.stage === ctx.stageId) for (const st of createStagingSteps(sceneCtx, specBgm(main), getPick)) steps.push(st);

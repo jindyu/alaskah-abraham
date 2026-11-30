@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Step } from '../../cutscene/cutscene';
+import { afterCutsceneEnds, type Step } from '../../cutscene/cutscene';
 import { Actor, type ActorPose, type EmoteType } from '../../../entities/actor';
 import type { Beat } from '../../../data/chapterSpec/schema';
 import type { StageId } from '../../../world/stageManager';
@@ -85,7 +85,7 @@ export class SceneCast {
 }
 
 /** 남아 있는 연출 인물을 모두 치운다 (장 선택 등으로 장면이 끊긴 뒤) */
-export function clearSceneCast(): void { live?.clear(); }
+export function clearSceneCast(): void { live?.clear(); restoreRoof(); }
 
 /** 자세를 바꾸되 서 있는 높이는 지킨다 (Actor.setPose 는 root.y 를 0 으로 되돌린다) */
 export function pose(actor: Actor | undefined, p: ActorPose): void {
@@ -212,6 +212,85 @@ export function closeScene(c: SceneContext, cast: SceneCast): void {
   c.hud.cinematicTitle = null;
   if (c.beam) c.beam.strength = 0;
   c.player.root.visible = true;
+}
+
+/** 지금 장면이 건 확대 배율 (1 = 평소) */
+const zoomState = new Uint8Array(1);
+/**
+ * 근접 컷: 정수 배율 확대(픽셀이 반듯하게 유지됨). 화각(framing)은 1 아래로 내려가지 않으므로 인물 단독·근접 샷은 이것으로.
+ * 컷신이 끝나면(정상·건너뛰기) 1 로 되돌린다.
+ */
+export function zoomTo(c: SceneContext, z: number): void {
+  const r = c.renderer as { setZoom?: (z: number) => void };
+  if (typeof r.setZoom !== 'function') return;
+  if (zoomState[0] === 0 && z > 1) afterCutsceneEnds(() => { zoomState[0] = 0; r.setZoom?.(1); });
+  zoomState[0] = z > 1 ? z : 0;
+  r.setZoom(z);
+}
+
+// ─────────────────────────────────────────────────────────────
+// 지붕 걷어 내기 (공방 안 장면)
+// ─────────────────────────────────────────────────────────────
+/** 걷어 낸 재질과 원래 값 (컷신이 끝나면 되돌린다) */
+const cutMats: Array<{ m: THREE.Material; planes: THREE.Plane[] | null; inter: boolean }> = [];
+let cutRenderer: THREE.WebGLRenderer | null = null;
+let cutLocalWas = false;
+/** 무대가 제공한 지붕 끄기를 쓴 경우 되돌리는 함수 */
+let ownRoofOff: (() => void) | null = null;
+
+/** 지붕 걷기를 되돌린다 (컷신이 끝날 때 저절로 — 건너뛰어도) */
+export function restoreRoof(): void {
+  if (ownRoofOff) { const f = ownRoofOff; ownRoofOff = null; f(); }
+  for (const e of cutMats) { e.m.clippingPlanes = e.planes; e.m.clipIntersection = e.inter; e.m.needsUpdate = true; }
+  cutMats.length = 0;
+  if (cutRenderer) { cutRenderer.localClippingEnabled = cutLocalWas; cutRenderer = null; }
+}
+
+/**
+ * 상자(x0..x1, z0..z1) 안에서 높이 y 위를 잘라 낸다 — 공방 지붕을 걷고 안을 위에서 들여다보는 컷.
+ * 무대가 지붕 걷기를 제공하면(urDetails.setRoofCut) 그것을 쓰고, 없으면 무대 재질에 교집합 절단면을 건다.
+ * 상자 밖(이웃집·종려나무)은 그대로다. 컷신이 끝나면(정상·건너뛰기) 되돌린다 — hold=true 면 다음 장면·장 이동까지 둔다
+ * (5장 아침 장면 → 선택 → 결과 장면이 같은 걷힌 공방을 본다).
+ */
+export function cutRoof(c: SceneContext, x0: number, x1: number, z0: number, z1: number, y: number, hold = false): void {
+  const st = c.stageManager?.stage as { root?: THREE.Object3D; urDetails?: { setRoofCut?: (cut: boolean) => void; roofCut?: boolean } } | null | undefined;
+  const ur = st?.urDetails;
+  restoreRoof();
+  if (ur && typeof ur.setRoofCut === 'function') {
+    // 무대가 지붕 걷기를 제공한다 (ur.ts setRoofCut — 3·5장은 applyChapter 가 이미 걷어 둔다): 원래 상태로 되돌린다
+    const was = !!ur.roofCut;
+    ur.setRoofCut(true);
+    ownRoofOff = () => ur.setRoofCut?.(was);
+    if (!hold) afterCutsceneEnds(restoreRoof);
+    return;
+  }
+  const gl = (c.renderer as { renderer?: THREE.WebGLRenderer }).renderer;
+  if (!st?.root || !gl) return;
+  const planes = [
+    new THREE.Plane(new THREE.Vector3(0, -1, 0), y),
+    new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0),
+    new THREE.Plane(new THREE.Vector3(1, 0, 0), -x1),
+    new THREE.Plane(new THREE.Vector3(0, 0, -1), z0),
+    new THREE.Plane(new THREE.Vector3(0, 0, 1), -z1),
+  ];
+  const seen = new Set<THREE.Material>();
+  st.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || o.userData.b1Temp) return;
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of list) {
+      if (!m || seen.has(m)) continue;
+      seen.add(m);
+      cutMats.push({ m, planes: m.clippingPlanes, inter: m.clipIntersection });
+      m.clippingPlanes = planes;
+      m.clipIntersection = true;
+      m.needsUpdate = true;
+    }
+  });
+  cutRenderer = gl;
+  cutLocalWas = gl.localClippingEnabled;
+  gl.localClippingEnabled = true;
+  if (!hold) afterCutsceneEnds(restoreRoof);
 }
 
 // ─────────────────────────────────────────────────────────────

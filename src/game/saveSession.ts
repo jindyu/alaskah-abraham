@@ -14,7 +14,6 @@ import { sessionGet, sessionSet } from './safeStorage';
 import { tr } from '../i18n/tr';
 import type { GameState } from './gameState';
 import { BOOKS } from '../data/books';
-import { holdKitsForCard } from '../systems/actions/book1/kitDriver';
 
 /** 저장에 (권, 장)의 진행 기록(chlog, 항목 1개 이상)이 있나 — 있으면 이어하기가 장 도입을 건너뛴다 (S8) */
 export function hasChapterProgress(loaded: SaveData | null | undefined, book: number, chapter: number): boolean {
@@ -36,14 +35,19 @@ export function currentTask(goal: string | null | undefined): string {
   return lines.length > 0 ? lines[lines.length - 1] : '';
 }
 
-/** 「이어서 — 장 제목 / 지금 할 일」 카드 문구 */
+/** 이어하기 카드 첫 줄 「이어서 — 장 제목」 (옮긴 글) */
+export function resumeCardTitle(title: string): string {
+  return `${tr('이어서')} — ${tr(title)}`;
+}
+
+/** 「이어서 — 장 제목 / 지금 할 일」 카드 문구 (두 줄을 \n 으로 — 기록·테스트용. 화면은 hud.showResumeCard 가 두 줄로 따로 그린다) */
 export function resumeCardText(title: string, task: string): string {
-  const head = `${tr('이어서')} — ${tr(title)}`;
+  const head = resumeCardTitle(title);
   return task ? `${head}\n${tr(task)}` : head;
 }
 
-/** 이어하기 카드가 머무는 시간 (초) */
-export const RESUME_CARD_SEC = 2;
+/** 이어하기 카드가 머무는 시간 (초) — 두 줄을 읽을 만큼 */
+export const RESUME_CARD_SEC = 4.5;
 
 /** 저장 데이터로 만든 스냅샷 (버전·시각은 save.ts 가 붙인다) */
 export function buildSnapshot(
@@ -230,8 +234,9 @@ export function resumeFromSave(
   // 장 중간 이어하기(S8): 도입은 건너뛰었으니 짧은 카드로 어느 장의 무엇을 하던 중인지 알린다 (목표 핀은 프레임 루프가 곧바로 잡는다)
   if (hasChapterProgress(loaded, state.book, state.chapter)) {
     const title = BOOKS[state.book]?.chapters[state.chapter]?.title ?? '';
-    hud.toast('resume-card', null, resumeCardText(title, currentTask(hud.goal)), 0, RESUME_CARD_SEC);
-    holdKitsForCard(); // 되살린 kit 의 위젯이 카드를 가리지 않게 카드가 끝날 때까지 내려 둔다
+    // 대사 패널(아래 띠)이 아니라 화면 위쪽 가운데의 두 줄 카드 — kit 위젯 자리를 덮지 않으므로 되살린 kit 은 그대로 둔다
+    const task = currentTask(hud.goal);
+    hud.showResumeCard(resumeCardTitle(title), task ? tr(task) : '', RESUME_CARD_SEC);
     return;
   }
   if (replayed > 0) hud.toast('load', null, `${tr('이어서 시작한다')} ${pos} · ${tr('이 장의 진행을 되살렸다')}`, 0, 6);

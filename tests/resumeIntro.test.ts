@@ -1,9 +1,16 @@
 /**
  * 이어하기(S8, WP1): 장 진행 기록이 있으면 장 도입(연출·막간·인트로)을 건너뛰고
- * 「이어서 — 장 제목 / 지금 할 일」 카드(2초, 기존 대사 토스트)를 띄운다. 기록이 없으면 예전처럼.
+ * 「이어서 — 장 제목 / 지금 할 일」 두 줄 카드(4초 넘게, 화면 위쪽 — kit 위젯 자리를 덮지 않음)를 띄운다. 기록이 없으면 예전처럼.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.hoisted(() => {
+  const g = globalThis as Record<string, unknown>;
+  if (!g.document) {
+    const noop: unknown = new Proxy(function () { /* 빈 함수 */ }, { get: (_t, p) => (p === Symbol.toPrimitive ? () => 0 : noop), apply: () => noop });
+    g.document = { documentElement: {}, createElement: () => ({ getContext: () => noop, width: 0, height: 0, style: {} }) };
+  }
+});
 vi.setConfig({ testTimeout: 180000 });
 import * as THREE from 'three';
 import { StageManager } from '../src/world/stageManager';
@@ -12,6 +19,7 @@ import { createChapterFlow } from '../src/game/chapterFlow';
 import { createGameState } from '../src/game/gameState';
 import { ChapterLog, serializeLog, type LogEntry } from '../src/game/chapterLog';
 import { currentTask, hasChapterProgress, resumeCardText, resumeFromSave, RESUME_CARD_SEC } from '../src/game/saveSession';
+import { resumeCardLayout } from '../src/ui/hudMinigame';
 import { runKit, activeKits, stopAllKits, tickBook1Kits } from '../src/systems/actions/book1/kitDriver';
 import { cancelTimers } from '../src/game/timers';
 import { BOOKS } from '../src/data/books';
@@ -26,6 +34,8 @@ function makeHud(): any {
   const store: Record<string | symbol, unknown> = {
     toasts,
     toast: (key: string, _i: unknown, text: string, _c?: number, life?: number) => { toasts.push({ key, text, life }); },
+    // 이어하기 카드는 대사 토스트가 아니라 hud.showResumeCard — 기록은 같은 목록에 key 'resume-card' 로
+    showResumeCard: (title: string, task: string, life: number) => { toasts.push({ key: 'resume-card', text: task ? `${title}\n${task}` : title, life }); },
     codex: { open: false, entries: [] }, chapterSelect: { open: false, bookIndex: 0, chapterIndex: 0 },
     pauseMenu: { open: false }, help: { open: false }, choice: null,
   };
@@ -76,7 +86,7 @@ describe('이어하기: 진행 기록 판별과 카드 문구', () => {
 });
 
 describe('이어하기: 장 도입을 건너뛴다', () => {
-  it('1권 4장(우상 공방) 진행 기록이 있으면 연출 없이 곧바로 행동이 걸리고, 「이어서」 카드가 2초 뜬다', () => {
+  it('1권 4장(우상 공방) 진행 기록이 있으면 연출 없이 곧바로 행동이 걸리고, 「이어서」 두 줄 카드가 4초 넘게 뜬다', () => {
     const saved = saveWith(1, 3, [{ k: 'a', id: 'npc_terah' }]);
     const b = boot(saved, true);
     expect(b.played, '도입 연출이 재생되지 않는다').toEqual([]);
@@ -85,6 +95,8 @@ describe('이어하기: 장 도입을 건너뛴다', () => {
     const card = b.hud.toasts.find((t: { key: string }) => t.key === 'resume-card');
     expect(card).toBeTruthy();
     expect(card.life).toBe(RESUME_CARD_SEC);
+    expect(RESUME_CARD_SEC).toBeGreaterThanOrEqual(4);
+    expect(card.text.split('\n').length, '제목과 지금 할 일이 두 줄').toBe(2);
     expect(card.text.startsWith(`이어서 — ${BOOKS[1].chapters[3].title}`)).toBe(true);
     expect(b.hud.toasts.some((t: { key: string }) => t.key === 'load'), '예전 이어하기 토스트와 겹치지 않는다').toBe(false);
     expect([b.player.root.position.x, b.player.root.position.z]).toEqual([1, 2]);
@@ -115,8 +127,8 @@ describe('이어하기: 장 도입을 건너뛴다', () => {
   });
 });
 
-describe('이어하기: 카드가 kit 위젯에 가리지 않는다', () => {
-  it('카드가 떠 있는 동안 hud.minigame 은 null, 카드가 끝나면 위젯이 나타난다', () => {
+describe('이어하기: 카드와 kit 위젯이 서로 가리지 않는다', () => {
+  it('되살린 kit 의 위젯은 카드가 떠 있어도 그대로, 카드 자리는 위젯 위로 비킨다', () => {
     stopAllKits();
     const saved = saveWith(1, 3, [{ k: 'a', id: 'npc_terah' }]);
     const b = boot(saved, true);
@@ -127,18 +139,21 @@ describe('이어하기: 카드가 kit 위젯에 가리지 않는다', () => {
     const kit: any = { running: false, done: false, state: { kind: 'hold' }, start() { this.running = true; }, update() {} };
     runKit(kit, {}, { hud, player: null, owner, sentinel });
     expect(hud.minigame).toBe(kit.state);
-    hud.activeDialogue = { text: 'card' }; // resumeFromSave 의 카드
-    const rh: any = b.hud; // 카드 토스트는 makeHud 가 기록
+    const rh: any = b.hud;
     resumeFromSave(saved, b.state, b.player as any, b.interactions, b.log, rh);
     expect(rh.toasts.some((t: { key: string }) => t.key === 'resume-card')).toBe(true);
-    expect(hud.minigame, '카드 직후 위젯은 내려간다').toBeNull();
-    tickBook1Kits(0.016, 0, 0, false);
-    tickBook1Kits(0.016, 0, 0, false);
-    expect(hud.minigame, '카드가 떠 있는 동안 계속 숨김').toBeNull();
-    hud.activeDialogue = null; // 카드 끝
     tickBook1Kits(0.016, 0, 0, false);
     expect(hud.minigame).toBe(kit.state);
     expect(activeKits().focus).toBe(kit);
     stopAllKits();
+    // 자리: 가로·세로 화면 모두 위젯 윗변보다 위, 화면 안
+    const out = { x: 0, y: 0, w: 0, h: 0 };
+    for (const [w, h, widgetTop] of [[960, 540, 300], [360, 640, 380], [960, 540, 200], [360, 640, null]] as Array<[number, number, number | null]>) {
+      resumeCardLayout(w, h, 0, 76, widgetTop, out);
+      expect(out.y).toBeGreaterThanOrEqual(8);
+      expect(out.x).toBeGreaterThanOrEqual(0);
+      expect(out.x + out.w).toBeLessThanOrEqual(w);
+      expect(out.y + out.h, `${w}x${h}`).toBeLessThanOrEqual((widgetTop ?? Math.round(h * 0.7)) - 8);
+    }
   });
 });

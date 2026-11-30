@@ -4,7 +4,7 @@ import type { Interactable } from '../systems/interaction';
 import type { PanelStack } from './panels';
 import { toUiCoords, type PointerEv } from './pointer';
 import { toggleBacklog } from './panelToggles';
-import { focusBusy } from '../systems/actions/book1/kitDriver';
+import { focusBusy, kitActive, kitWidgetAt, swallowKitPress } from '../systems/actions/book1/kitDriver';
 
 export interface InputContext {
   hud: Hud;
@@ -80,8 +80,13 @@ export function bindInput(target: Window, c: InputContext) {
     if (e.code === 'KeyC') { c.openCodex?.(); return; }
     if (e.code === 'KeyL') { if (c.openBacklog) c.openBacklog(); else toggleBacklog(hud); return; }
     // E·Space: 화자 있는 대사가 떠 있으면 먼저 그것을 넘긴다 (행동은 그 다음 누름부터).
-    // 단, 멈춰 서서 하는 kit 가 도는 동안은 E 가 kit 몫이다 — 대사(선택의 회수 줄 등)를 넘겨 버리지 않는다 (대사는 읽기 시간 뒤 저절로 넘어간다)
-    if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && !focusBusy() && hud.advanceDialogue?.()) { e.preventDefault(); return; }
+    // 대사가 떠 있는 동안의 누름(넘겼든, 막 떠서 아직 넘길 수 없든)은 kit 판정으로 가지 않는다 — 대사를 넘기려던 E 가 타이밍 빗맞음·카드 오답이 되지 않게
+    if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat) {
+      const talking = !!hud.activeDialogue?.speaker;
+      if (talking && kitActive()) swallowKitPress();
+      if (hud.advanceDialogue?.()) { e.preventDefault(); return; }
+      if (talking && focusBusy()) { e.preventDefault(); return; }
+    }
     keys.add(e.code);
     // 상호작용 (누른 순간만)
     const a = (e.code === 'KeyE' || e.code === 'Space') && !e.repeat ? c.aim() : null;
@@ -139,6 +144,9 @@ export function bindInput(target: Window, c: InputContext) {
       if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h && hud.advanceDialogue()) return;
     }
     if (c.panelOpen() || ev.button !== 0) return; // 우클릭·가운데 클릭은 월드에서 아무 것도 하지 않음
+    // 손맛 kit 위젯 위의 누름은 kit 몫 (kitDriver 가 판정한다) — 월드로 새어 주인공이 걸어가지 않게.
+    // 멈춰 서서 하는 kit 중에는 위젯 밖을 눌러도 걷지 않는다 (그동안 걸음은 0)
+    if (kitWidgetAt(ev.x, ev.y) || focusBusy()) return;
     const click = c.click;
     if (!click) return;
     const g = click.ground(e.clientX, e.clientY);
@@ -170,6 +178,7 @@ export function bindInput(target: Window, c: InputContext) {
     if (!ev) return;
     // 창이 열려 있으면 호버만 전달하고 기본 커서
     if (c.panels.routePointer(ev) || c.panelOpen()) { setCursor(''); return; }
+    if (kitWidgetAt(ev.x, ev.y)) { setCursor('pointer'); return; }
     const g = c.click?.ground(e.clientX, e.clientY);
     setCursor(g && c.click!.pick(g.x, g.z) ? 'pointer' : '');
   }, { passive: true });

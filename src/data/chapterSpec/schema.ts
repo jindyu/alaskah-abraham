@@ -133,7 +133,13 @@ export interface ChapterSpec {
   kit: KitSpec[];
   interactions: InteractionSpec[];
   choices: ChoiceSpec[];
-  result: { lines: Beat[]; endLines?: Beat[]; direction: string };
+  result: {
+    lines: Beat[];
+    endLines?: Beat[];
+    direction: string;
+    /** 그 장에서 한 선택의 갈래에 따라 결과 장면에 끼우는 한 줄 (권의 마지막 장처럼 뒤 장 회수가 없는 선택용). after = 이 번호의 결과 줄 바로 뒤 */
+    byChoice?: { choice: string; after: number; description?: string; lines: Record<string, Beat[]> };
+  };
   /**
    * 소리 (1권은 이것이 기준 — chapterFlow 가 깐다). bgm=null 은 침묵(환경음만).
    * cues = 장 안의 순간에 바뀌는 음악 (결과 장면·장면 함수가 그 순간에 튼다).
@@ -188,6 +194,8 @@ export function chapterBeats(c: ChapterSpec): Array<{ where: string; beat: Beat 
   }
   push('result', c.result.lines);
   push('resultEnd', c.result.endLines);
+  const bc = c.result.byChoice;
+  if (bc) for (const [tag, l] of Object.entries(bc.lines)) push(`result:choice:${bc.choice}:${tag}`, l);
   push('outro', c.outroBridge);
   return out;
 }

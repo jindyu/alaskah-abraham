@@ -54,6 +54,10 @@ export function wireChapterActions(d: WireDeps): void {
   if (d.book === 1) {
     const st = d.stage;
     if (st) {
+      // 1권: 같은 무대라도 장마다 전용 구역(우르: 공방 안·옥상·밤 골목 / 장막: 밤·모래판·새벽) — 장 논리보다 먼저 배치해 앵커가 맞게
+      const det = st.urDetails ?? st.tentDetails;
+      const sp = det?.applyChapter(d.book, d.chapter);
+      if (sp) d.sceneCtx.player?.root.position.set(sp.x, 0, sp.z);
       // 1권: 장마다 그 장의 장 논리(명세 — 상호작용·kit·선택·회수)만 건다. 장을 마치면 다음 장, 마지막 장이면 2권으로
       setupBook1Actions({
         interactions: d.interactions,

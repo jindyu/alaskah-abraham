@@ -76,7 +76,7 @@ function replayChoice(log: ChapterLog): number | null {
 /**
  * 기록 형식·장 콘텐츠 판 번호. 단계 id·선택지 순서를 바꾸는 수정을 하면 올린다 — 옛 기록은 다시 재생하지 않고 버려(장 처음부터), 어긋난 상태로 복원되는 것을 막는다.
  */
-export const CHAPTER_LOG_VERSION = 2; // 2: 직접 연 선택지(hud.choice = …)도 기록. v1 기록은 그 선택이 빠져 있어 버린다
+export const CHAPTER_LOG_VERSION = 3; // 3: 1권 3차 — 8장 유품 선택이 봇짐에 따라 걸러짐, 9장 kit 바뀜, 12장 순서 고르기. 2: 2: 직접 연 선택지(hud.choice = …)도 기록. v1 기록은 그 선택이 빠져 있어 버린다
 const MAX_ENTRIES = 1000;
 
 /** "권:장|a:id|c:1|…" (순수) */

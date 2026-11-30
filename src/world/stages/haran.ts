@@ -281,7 +281,13 @@ export function buildHaranStage(): HaranStage {
   moundVox(vb, HX, HZ, 4.2, 3.3, 0.45, [0xb89a6a, 0xa88a5c, 0xc4a674], 0.5, 'dune');
   vb.box(GX, 0.3, GZ, 1.9, 0.18, 0.9, 0x8a7a68, { tex: 'stone', jitter: 0.05 });
   vb.box(GX, 0.48, GZ, 1.5, 0.14, 0.7, 0x9a8a76, { tex: 'stone', jitter: 0.05 });
-  vb.box(GX + 1.25, 0.3, GZ, 0.2, 0.9, 0.5, 0xb8a888, { tex: 'stone' }); // 머리돌
+  vb.box(GX + 1.25, 0.3, GZ, 0.32, 1.5, 0.7, 0xc8b898, { tex: 'stone' }); // 머리돌 (9장 대표 소품 — 멀리서도 무덤으로 읽히게 높게)
+  vb.box(GX + 1.25, 1.8, GZ, 0.42, 0.12, 0.8, 0xb0a080, { tex: 'stone' });
+  vb.box(GX - 0.2, 0.62, GZ, 1.2, 0.05, 0.5, 0xd8ccb0, { tex: 'wool', ao: false }); // 덮은 흰 천
+  for (const dz of [-0.75, 0.75]) { // 무덤 머리맡 기름 등잔 둘
+    vb.box(GX + 1.25, 0.3, GZ + dz, 0.22, 0.22, 0.22, PAL.clay[1], { tex: 'soil' });
+    vb.box(GX + 1.25, 0.52, GZ + dz, 0.1, 0.12, 0.1, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
   const cairnSlots: Pt[] = [];
   for (let k = 0; k < 7; k++) {
     const th = Math.PI + (k * Math.PI) / 6;

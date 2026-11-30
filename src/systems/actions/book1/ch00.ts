@@ -96,7 +96,7 @@ export function setupCh0(r: Rig): void {
 
   // 모래판: 여기서 전설층으로 (명세 layerShift.at = sand_table)
   r.add(table.id, TABLE, {
-    label: () => (stage === 4 ? table.label : null), goal: () => stage === 4, r: 1.9,
+    label: () => (stage === 4 ? table.label : null), goal: () => stage === 4, r: 2.3, // 모래판 반지름 1.8 (3차) — 테 밖에서 닿게
     act: () => {
       if (stage !== 4) return;
       stage = 5;
@@ -112,7 +112,7 @@ export function setupCh0(r: Rig): void {
     const spec = r.interaction(son.id);
     const at = r.at(son.anchor);
     r.add(son.id, at, {
-      label: () => (stage === 5 && !placed[i] ? spec.label : null), goal: () => stage === 5 && !placed[i], r: 1.9, height: 0.6,
+      label: () => (stage === 5 && !placed[i] ? spec.label : null), goal: () => stage === 5 && !placed[i], r: 2.3, height: 0.6,
       act: () => {
         if (stage !== 5 || placed[i]) return;
         placed[i] = true;
@@ -129,7 +129,7 @@ export function setupCh0(r: Rig): void {
 
   // +1: 할아버지가 건넨 작은 인형(구스의 아들)을 함의 자리 옆에 → 결과 장면
   r.add('place_sons', CUSH, {
-    label: () => (stage === 6 ? place.verb : null), goal: () => stage === 6, r: 1.9, height: 0.6,
+    label: () => (stage === 6 ? place.verb : null), goal: () => stage === 6, r: 2.3, height: 0.6,
     act: () => {
       if (stage !== 6) return;
       stage = 7;

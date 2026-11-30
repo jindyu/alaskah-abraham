@@ -13,7 +13,7 @@ import { createGameState } from '../src/game/gameState';
 import { ChapterLog } from '../src/game/chapterLog';
 import { cancelTimers } from '../src/game/timers';
 import { createAtmosphere, setChapterTime, setChapterTimeOfDay, chapterTimeFor } from '../src/game/atmosphere';
-import { book1ChapterTime, chapterTimePreset, variantEndTime, variantStartTime } from '../src/game/timeOfDay';
+import { book1ChapterTime, ch4GazeTime, chapterNight, chapterTimePreset, variantEndTime, variantStartTime } from '../src/game/timeOfDay';
 import { getBook1Spec, getChapterSpec } from '../src/data/chapterSpec/schema';
 import { STAGING } from '../src/systems/scenes/staging/chapterStaging';
 import { AudioManager } from '../src/audio/audioManager';
@@ -98,16 +98,51 @@ describe('장 시간대: stageVariant → 시간대', () => {
     expect(variantStartTime(undefined)).toBeNull();
   });
 
-  it('1권 장마다 의도한 시간: 4·5·8 밤, 12 저녁, 나머지는 무대 기본(낮·장막 밤·들판 해 질 녘)', () => {
-    const want: Record<number, string | null> = { 0: null, 1: null, 2: null, 3: null, 4: 'night', 5: 'night', 6: null, 7: null, 8: 'night', 9: null, 10: null, 11: null, 12: 'dusk' };
+  it('1권 장마다 의도한 시간: 4 저녁(→ 밤 → 새벽), 5·8 밤, 12 저녁, 나머지는 무대 기본(낮·장막 밤·들판 해 질 녘)', () => {
+    const want: Record<number, string | null> = { 0: null, 1: null, 2: null, 3: null, 4: 'dusk', 5: 'night', 6: null, 7: null, 8: 'night', 9: null, 10: null, 11: null, 12: 'dusk' };
     for (const c of getBook1Spec().chapters) expect(book1ChapterTime(c.chapter, c.stageVariant), `${c.chapter}장`).toBe(want[c.chapter]);
   });
 
-  it('1권 밤은 칠흑이 아니다 (하늘이 보이고 반구광이 지면을 읽히게 한다)', () => {
+  it('1권 밤은 어둡되 칠흑은 아니다: 하늘은 보이고, 반구광·달빛은 낮보다 확실히 낮으며, 밤 보정이 가장 세다', () => {
     const n = chapterTimePreset('night')!;
     expect(lum(n.sky)).toBeGreaterThan(0.12);
-    expect(n.hemiIntensity).toBeGreaterThanOrEqual(1.2);
-    expect(n.sunIntensity).toBeGreaterThan(1);
+    expect(lum(n.sky)).toBeLessThan(0.2);
+    // 흐린 낮처럼 보이지 않게: 반구광·달빛을 낮(1.3·2.4)의 절반 아래로
+    expect(n.hemiIntensity).toBeGreaterThan(0.3);
+    expect(n.hemiIntensity).toBeLessThanOrEqual(0.65);
+    expect(n.sunIntensity).toBeGreaterThan(0.5);
+    expect(n.sunIntensity).toBeLessThanOrEqual(1.2);
+    expect(n.night).toBe(1);
+    // 저녁(12장)도 예전처럼 밝지 않게
+    const d = chapterTimePreset('dusk')!;
+    expect(d.hemiIntensity).toBeLessThan(1);
+    expect(d.sunIntensity).toBeLessThan(2);
+  });
+
+  it('4장 응시 단계마다 시간대: 저녁 → 밤 → 새벽, 셋은 하늘·빛·밤 보정이 서로 다르다', () => {
+    expect([0, 1, 2].map(ch4GazeTime)).toEqual(['dusk', 'night', 'dawn']);
+    const ps = (['dusk', 'night', 'dawn'] as const).map((t) => chapterTimePreset(t)!);
+    expect(new Set(ps.map((p) => p.sky)).size).toBe(3);
+    expect(new Set(ps.map((p) => p.night)).size).toBe(3);
+    // 밤이 가장 어둡고, 새벽은 밤보다 밝다
+    expect(ps[1].hemiIntensity).toBeLessThan(ps[0].hemiIntensity);
+    expect(ps[2].hemiIntensity).toBeGreaterThan(ps[1].hemiIntensity);
+    expect(chapterNight('night')).toBeGreaterThan(chapterNight('dusk'));
+    expect(chapterNight('dusk')).toBeGreaterThan(chapterNight('dawn'));
+    expect(chapterNight('day')).toBe(0);
+  });
+
+  it('밤 보정 세기가 scene.userData.night 로 전해지고 setChapterTimeOfDay 로 함께 옮겨 간다', () => {
+    const L = lights();
+    setChapterTime('night', 'ur_workshop');
+    const apply = createAtmosphere({ ...L, setMinimapLabel: () => undefined, currentBook: () => 1 });
+    apply('MESOPOTAMIA', 'ur_workshop');
+    expect(L.scene.userData.night).toBe(1);
+    setChapterTimeOfDay('dawn', 0);
+    expect(L.scene.userData.night).toBeCloseTo(chapterNight('dawn'), 5);
+    setChapterTime(null, 'ur_workshop');
+    apply('MESOPOTAMIA', 'ur_workshop');
+    expect(L.scene.userData.night).toBe(0);
   });
 
   it('같은 무대(우르 공방)도 낮과 밤의 하늘·빛·안개가 다르고, 시간대는 지정한 무대에만 입힌다', () => {
@@ -151,12 +186,12 @@ describe('장 시간대: stageVariant → 시간대', () => {
 });
 
 describe('장 흐름이 장 시간대를 입힌다', () => {
-  it('4장 밤 옥상·12장 저녁은 밤/저녁 하늘, 3장 공방은 낮 하늘', () => {
+  it('4장 옥상(해 질 녘에서 시작)·12장 저녁은 저녁 하늘, 3장 공방은 낮 하늘', () => {
     const h = harness();
     h.flow.loadChapter(1, 3);
     const day = bgHex(h.scene);
     h.flow.loadChapter(1, 4);
-    expect(bgHex(h.scene)).toBe(chapterTimePreset('night')!.sky);
+    expect(bgHex(h.scene)).toBe(chapterTimePreset('dusk')!.sky);
     expect(bgHex(h.scene)).not.toBe(day);
     h.flow.loadChapter(1, 12);
     expect(bgHex(h.scene)).toBe(chapterTimePreset('dusk')!.sky);

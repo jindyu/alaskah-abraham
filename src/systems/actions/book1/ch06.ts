@@ -10,8 +10,27 @@ import type { Beat } from '../../../data/chapterSpec/schema';
 const ROUNDS = ['round_fire', 'round_water', 'round_cloud', 'round_wind'];
 
 /**
+ * 라운드마다 카드 순서 (명세 items 의 번호 — 불·물·구름·바람·사람). 정답이 늘 「다음 카드」 자리에 있지 않게 라운드마다 섞되,
+ * 고정된 순서라 이어하기 재생(결과만 기록)이 같은 라운드를 같은 카드로 되살린다. 정답 자리: 2 · 4 · 0 · 1.
+ */
+export const ROUND_ORDERS: ReadonlyArray<readonly number[]> = [
+  [2, 4, 1, 0, 3], // 불에 절하라 → 물(1)
+  [3, 0, 4, 1, 2], // 물에 절하라 → 구름(2)
+  [3, 1, 0, 4, 2], // 구름에 절하라 → 바람(3)
+  [1, 4, 3, 2, 0], // 바람에 절하라 → 사람(4)
+];
+
+/** i 라운드의 카드와 정답 자리 (명세 카드 수가 다르면 섞지 않고 원래 순서) */
+export function roundCards(items: readonly string[], i: number): { cards: string[]; correct: number } {
+  const want = Math.min(items.length - 1, i + 1);
+  const order = ROUND_ORDERS[i];
+  if (!order || order.length !== items.length) return { cards: items.slice(), correct: want };
+  return { cards: order.map((k) => items[k]), correct: order.indexOf(want) };
+}
+
+/**
  * 2장 bow_nimrod 에서 고개를 들었다면(둘째 갈래) 니므롯이 아브람을 콕 집어 한 번 더 묻는다 — 다섯째 라운드,
- * 카드 순서가 뒤섞여 있어 더 어렵다 (정답: 바람). 새 문자열 (명세에 없음 — 번역 추가 필요).
+ * 카드 순서가 또 바뀐다 (정답: 바람). 새 문자열 (명세에 없음 — 번역 추가 필요).
  */
 export const SINGLED_OUT = {
   ask: { speaker: '니므롯', text: '고개 들던 놈, 다시 묻는다. 구름을 흩는 것은?', en: 'You, the one who raised his head — again: what scatters the clouds?', src: 'story', style: 'voice' },
@@ -48,10 +67,11 @@ export function setupCh6(r: Rig): void {
   }
   r.add(wrong.id, STEPS, { label: () => null, goal: () => false, act: () => r.say(wrong.lines) });
 
-  // 불·물·구름·바람·사람 — 라운드마다 앞 것을 이기는 카드가 정답 (불→물, 물→구름, 구름→바람, 바람→사람)
+  // 불·물·구름·바람·사람 — 라운드마다 앞 것을 이기는 카드가 정답 (불→물, 물→구름, 구름→바람, 바람→사람). 카드 순서는 라운드마다 섞인다
   const rounds: DebateRound[] = ROUNDS.map((id, i) => {
     const q = prompts[i] ?? r.interaction(id).lines[0];
-    return { cards: items, correct: Math.min(items.length - 1, i + 1), prompt: q?.text, asker: q?.speaker };
+    const { cards: c, correct } = roundCards(items, i);
+    return { cards: c, correct, prompt: q?.text, asker: q?.speaker };
   });
   // 고개 든 갈래만: 니므롯이 콕 집어 다시 묻는다 (물음은 위젯에, 아브람의 대답은 맞혔을 때 한 줄)
   if (singled) rounds.push({ cards: SINGLED_OUT.order.map((k) => items[k]), correct: SINGLED_OUT.correct, prompt: SINGLED_OUT.ask.text, asker: SINGLED_OUT.ask.speaker });

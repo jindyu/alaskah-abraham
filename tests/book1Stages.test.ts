@@ -4,7 +4,8 @@ import { StageManager } from '../src/world/stageManager';
 import type { Pt } from '../src/world/props/book1Props';
 import { MINIMAP_LABELS } from '../src/game/atmosphere';
 import { PatrolStealth, type VisionCone } from '../src/systems/actions/kit/patrolStealth';
-import { ch8Cones } from '../src/systems/actions/book1/ch08';
+import { ch8Cones, terahShade } from '../src/systems/actions/book1/ch08';
+import { createKitInput } from '../src/systems/actions/kit/types';
 import { ch11Cones } from '../src/systems/actions/book1/ch11';
 
 const scene = new THREE.Scene();
@@ -158,9 +159,9 @@ describe('색 보정 프리셋', () => {
     const src = (await import('node:fs')).readFileSync('src/renderer/pixelRenderer.ts', 'utf8');
     expect(src).toContain('setGradePreset(name: GradePreset');
     for (const k of ['present', 'legend', 'memory']) expect(src).toContain(`${k}:`);
-    expect(src).toMatch(/legend: \{ tint: \[1\.0, 0\.8, 0\.54\], [^}]*sat: 0\.34/);
-    expect(src).toMatch(/memory: \{[^}]*sat: 0\.85/);
-    expect(src).toMatch(/present: \{[^}]*vignette: 0\.35/);
+    // 프리셋 값 자체의 구분(세피아·바램·채도 순서)은 tests/lightFraming.test.ts 가 검사한다
+    expect(src).toMatch(/legend: \{[^}]*sepia: 0\.[5-9]/);
+    expect(src).toMatch(/memory: \{[^}]*edgeFade: 0\.[4-9]/);
   });
 });
 
@@ -210,6 +211,26 @@ function walkSeen(route: Pt[], cones: VisionCone[], speed: number, t0: number): 
   }
   return false;
 }
+/** 길을 따라 멈추지 않고 걸을 때 실제 순찰 kit(경계 게이지)가 한 번이라도 넘치나 */
+function walkCaught(route: Pt[], cones: VisionCone[], hide: Hide[], speed: number, t0: number): boolean {
+  const end = route[route.length - 1];
+  let caught = false;
+  const k = new PatrolStealth({ label: 'x', cones, goalX: end.x, goalZ: end.z, goalRadius: 2, resetX: 0, resetZ: 0, onReset: () => undefined });
+  k.onFeedback = (o) => { if (o === 'miss') caught = true; };
+  k.start();
+  const inp = createKitInput(), dt = 1 / 30;
+  inp.px = route[0].x; inp.pz = route[0].z;
+  for (let t = 0; t < t0; t += dt) k.update(dt, inp);
+  for (let i = 0; i + 1 < route.length && !k.done && !caught; i++) {
+    const a = route[i], b = route[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (speed * dt)));
+    for (let s = 1; s <= n && !k.done && !caught; s++) {
+      inp.px = a.x + (b.x - a.x) * s / n; inp.pz = a.z + (b.z - a.z) * s / n;
+      inp.hidden = hide.some((h) => (inp.px - h.x) ** 2 + (inp.pz - h.z) ** 2 <= h.r * h.r);
+      k.update(dt, inp);
+    }
+  }
+  return caught;
+}
 /** 그늘이 어떤 시각에도 시야 밖인가 (그늘에서는 늘 쉬어 갈 수 있다) */
 function hidesAlwaysClear(cones: VisionCone[], hide: Hide[]): boolean {
   for (const h of hide) for (let t = 0; t < 80; t += 0.2) for (const c of cones) if (PatrolStealth.inCone(c, h.x, h.z, t)) return false;
@@ -220,47 +241,77 @@ function everyConeHasShade(cones: VisionCone[], hide: Hide[]): boolean {
   return cones.every((c) => hide.some((h) => Math.hypot(h.x - c.x, h.z - c.z) <= c.range + 2.5));
 }
 
-describe('1권 무대: ur 공방 앵커 (3·4·5장)', () => {
+describe('1권 무대: ur 공방 앵커 (3·4·5·8장 — 장마다 다른 구역)', () => {
   const st = sm.loadStage('ur_workshop');
   const d = st.urDetails!;
   const a = d.anchors;
-  it('작은 신상 3개·큰 신상 앵커가 실제로 지은 자리와 같다', () => {
-    expect(a.idols).toHaveLength(3);
-    for (let i = 0; i < 3; i++) {
-      expect(a.idols[i].x).toBeCloseTo(d.idols.smallIdols[i].position.x, 3);
-      expect(a.idols[i].z).toBeCloseTo(d.idols.smallIdols[i].position.z, 3);
+  it('작은 신상 다섯·큰 신상 앵커가 실제로 지은 자리와 같다 (3장: 작업대 셋 + 받침 둘 / 5장: 큰 신상을 둘러섬)', () => {
+    for (const ch of [3, 5]) {
+      d.applyChapter(1, ch);
+      expect(a.idols).toHaveLength(d.idols.smallIdols.length);
+      expect(a.idols.length).toBeGreaterThanOrEqual(5); // 5장 도끼가 다섯 번 내려친다
+      for (let i = 0; i < a.idols.length; i++) {
+        expect(a.idols[i].x).toBeCloseTo(d.idols.smallIdols[i].position.x, 3);
+        expect(a.idols[i].z).toBeCloseTo(d.idols.smallIdols[i].position.z, 3);
+      }
     }
     expect(a.bigIdolPedestal.x).toBeCloseTo(d.idols.largeIdol.position.x, 3);
     expect(a.bigIdolPedestal.z).toBeCloseTo(d.idols.largeIdol.position.z, 3);
   });
-  it('서는 자리는 모두 닿을 수 있고, 해당 물건 가까이다 (1.8m 이내)', () => {
-    const stand: Array<[string, Pt, Pt]> = [
-      ['workbench', a.workbench, a.idols[1]], ['idolShelf', a.idolShelf, a.idols[0]], ['idolRow', a.idolRow, a.idols[1]],
-      ['bigIdolFront', a.bigIdolFront, a.bigIdolPedestal], ['flourBowl', a.flourBowl, { x: d.idols.offeringBowl.position.x, z: d.idols.offeringBowl.position.z }],
-    ];
-    for (const [name, p, target] of stand) {
+  it('서는 자리는 모두 닿을 수 있고, 해당 물건 가까이다 (큰 신상은 받침이 커서 2.4m 이내)', () => {
+    d.applyChapter(1, 3);
+    const ch3: Array<[string, Pt, Pt]> = [['workbench', a.workbench, a.idols[1]], ['idolShelf', a.idolShelf, a.idols[0]]];
+    for (const [name, p, target] of ch3) {
       expect(standable(st.col!, p), `${name} ${p.x},${p.z}`).toBe(true);
       expect(Math.hypot(p.x - target.x, p.z - target.z), name).toBeLessThanOrEqual(1.8);
     }
-    for (const p of [a.axeRack, a.workshopDoor, a.customerSpot, a.rooftop, a.rooftopSun, a.rooftopMoon, a.rooftopStar]) expect(standable(st.col!, p), `${p.x},${p.z}`).toBe(true);
+    d.applyChapter(1, 5);
+    const ch5: Array<[string, Pt, Pt, number]> = [
+      ['idolRow', a.idolRow, a.idols[1], 1.8], ['bigIdolFront', a.bigIdolFront, a.bigIdolPedestal, 2.4],
+      ['flourBowl', a.flourBowl, { x: d.idols.offeringBowl.position.x, z: d.idols.offeringBowl.position.z }, 1.8],
+    ];
+    for (const [name, p, target, r] of ch5) {
+      expect(standable(st.col!, p), `${name} ${p.x},${p.z}`).toBe(true);
+      expect(Math.hypot(p.x - target.x, p.z - target.z), name).toBeLessThanOrEqual(r);
+    }
+    for (const p of [a.axeRack, a.workshopDoor, a.customerSpot, a.rooftop, a.rooftopSun, a.rooftopMoon, a.rooftopStar, st.spawn]) expect(standable(st.col!, p), `${p.x},${p.z}`).toBe(true);
   });
-  it('옥상은 걸어 오를 수 없어, 하늘이 트인 공방 앞마당이 4장 자리다', () => {
-    expect(a.rooftop.z).toBeGreaterThan(a.rooftopTerrace.z + 3.6); // 옥상 중심은 지붕 슬래브 아래(2D 로는 안쪽) — 지붕 밖 남쪽 앞마당을 쓴다
-    expect(a.rooftop.z).toBeGreaterThan(a.workshopDoor.z); // 건물(지붕) 밖 남쪽
+  it('4장 옥상은 공방과 떨어진 지붕 동네: 난간 안에 갇혀 있고 해·달·별 자리가 서로 겹치지 않는다', () => {
+    const sp = d.applyChapter(1, 4);
+    expect(Math.hypot(a.rooftop.x - a.workshopDoor.x, a.rooftop.z - a.workshopDoor.z)).toBeGreaterThan(14); // 공방 화면과 다른 곳
+    expect(Math.hypot(sp.x - a.rooftopTerrace.x, sp.z - a.rooftopTerrace.z)).toBeLessThan(4);
+    expect(d.rooftopSpot.x).toBeCloseTo(a.rooftopTerrace.x, 3);
+    // 난간: 옥상 중심에서 사방 5m 밖으로는 걸어 나갈 수 없다
+    for (const [dx, dz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) expect(st.col!.blocked(a.rooftopTerrace.x + dx * 0.85, a.rooftopTerrace.z + dz * 0.85, 0.3) || st.col!.blocked(a.rooftopTerrace.x + dx, a.rooftopTerrace.z + dz, 0.3), `${dx},${dz}`).toBe(true);
     expect(a.rooftopSun.x).toBeLessThan(a.rooftopStar.x);
     expect(a.rooftopMoon.x).toBeGreaterThan(a.rooftopStar.x);
     expect(Math.hypot(a.rooftopSun.x - a.rooftopMoon.x, a.rooftopSun.z - a.rooftopMoon.z)).toBeGreaterThan(3.2); // 상호작용 반경(1.6) 두 개 이상 떨어져 서로 안 겹침
+  });
+  it('3·5장은 지붕을 걷고, 4·8장은 덮는다. 8장 스폰은 골목 출발점', () => {
+    d.applyChapter(1, 3); expect(d.roofCut).toBe(true);
+    d.applyChapter(1, 5); expect(d.roofCut).toBe(true);
+    d.applyChapter(1, 4); expect(d.roofCut).toBe(false);
+    const sp = d.applyChapter(1, 8); expect(d.roofCut).toBe(false);
+    expect(sp).toMatchObject({ x: a.streetStart.x, z: a.streetStart.z });
+    d.setRoofCut(true); expect(d.roofCut).toBe(true);
+    d.applyChapter(1, 3);
   });
 });
 
 describe('1권 시야 공정성: 8장 우르 밤거리', () => {
   const st = sm.loadStage('ur_workshop');
   const a = st.urDetails!.anchors;
-  const cones = ch8Cones(a.patrolA[1], a.patrolB[2], a.patrolA[a.patrolA.length - 1]);
+  const cones = ch8Cones(a.streetRoute, a.hideSpots);
   const speed = 3.6 * 0.8; // 8장 speedMul
-  it('시야 원점이 순찰 경로 위 앵커이고, 그늘은 어느 시각에도 시야 밖이며 시야마다 가까운 그늘이 있다', () => {
-    expect(cones[0]).toMatchObject({ x: a.patrolA[1].x, z: a.patrolA[1].z });
-    expect(cones[1]).toMatchObject({ x: a.patrolB[2].x, z: a.patrolB[2].z });
+  it('시야 원점이 동문까지의 길 위 꺾인 점이고 들어오는 길을 본다, 그늘은 어느 시각에도 시야 밖이며 시야마다 가까운 그늘이 있다', () => {
+    expect(cones.length).toBe(3);
+    for (const c of cones) {
+      const j = a.streetRoute.findIndex((p) => p.x === c.x && p.z === c.z);
+      expect(j, `${c.x},${c.z}`).toBeGreaterThan(0);
+      const q = a.streetRoute[j - 1];
+      const f = Math.min(0.5, (c.range * 0.8) / Math.hypot(q.x - c.x, q.z - c.z)); // 들어오는 길 위, 사거리 안쪽 한 점
+      expect(PatrolStealth.inCone({ ...c, sweep: 0 }, c.x + (q.x - c.x) * f, c.z + (q.z - c.z) * f, 0)).toBe(true);
+    }
     expect(hidesAlwaysClear(cones, a.hideSpots)).toBe(true);
     expect(everyConeHasShade(cones, a.hideSpots)).toBe(true);
   });
@@ -269,6 +320,19 @@ describe('1권 시야 공정성: 8장 우르 밤거리', () => {
   });
   it('멈추지 않고 곧장 걸으면 (어느 출발 박자든) 들킨다 — 열린 길이 아니다', () => {
     for (let t0 = 0; t0 < 12; t0++) expect(walkSeen(a.streetRoute, cones, speed, t0), `t0=${t0}`).toBe(true);
+  });
+  it('길만 따라 멈추지 않고 걸으면 (어느 출발 박자든) 경계 게이지가 넘쳐 붙잡힌다 — 실제 kit 로', () => {
+    for (let t0 = 0; t0 < 14; t0 += 0.25) expect(walkCaught(a.streetRoute, cones, a.hideSpots, speed, t0), `t0=${t0}`).toBe(true);
+  });
+  it('데라와 이야기하는 자리는 그늘이라, 거기 서서 두 줄(~10초)을 읽어도 들키지 않는다', () => {
+    const talk = terahShade(a.streetRoute[2], a.hideSpots);
+    expect(a.hideSpots).toContain(talk);
+    const k = new PatrolStealth({ label: 'x', cones, goalX: a.eastGate.x, goalZ: a.eastGate.z, goalRadius: 2, resetX: 0, resetZ: 0, onReset: () => undefined });
+    k.start();
+    const inp = createKitInput(); inp.px = talk.x; inp.pz = talk.z; inp.hidden = true;
+    for (let f = 0; f < 30 * 12; f++) k.update(1 / 30, inp);
+    expect(k.state.step).toBe(0);
+    expect(k.state.progress).toBe(0);
   });
   it('시야를 한 번도 밟지 않고 (그늘에서 쉬며) 동문에 닿는 길이 있다', () => {
     const t = earliestSafeArrival(st.col!, st.bounds, a.streetStart, a.eastGate, 2.0, cones, a.hideSpots, speed);

@@ -1,4 +1,5 @@
 import { SlotPicker } from '../kit/slotPicker';
+import type { KitInput } from '../kit/types';
 import { PatrolStealth, type VisionCone } from '../kit/patrolStealth';
 import type { Step } from '../../cutscene/cutscene';
 import type { SceneContext } from '../../scenes/book1/book1Scenes';
@@ -11,7 +12,8 @@ import { withConeDecals } from './coneDecal';
 
 /**
  * 8장 · 밤중의 탈출. 막간(장막·에서, 현재층): esau_heart_1 선택 — 막간 컷신 안에서 고른다 (registerPreludeHook).
- * 본 무대(우르 밤거리, 아브람): 봇짐 꾸리기(9개 중 6칸 — 물·보리·장막천을 빼면 데라가 다시 묻는다) → pack_keepsake 선택 →
+ * 본 무대(우르 밤거리, 아브람): 봇짐 꾸리기(9개 중 6칸 — 물·보리·장막천을 빼면 데라가 다시 묻는다) → 유품(pack_keepsake)은 봇짐에 넣은
+ * 가족의 물건에서 (하나면 그것, 둘 이상이면 그중 고르기, 없으면 셋 중 고르기) · 왕의 신상을 넣으면 데라가 놀라고 시야가 빨리 찬다 →
  * 순찰 시야를 피해 그늘에서 그늘로 동문까지 (들키면 직전 그늘로). 아버지 곁에 걷기 — 5장 terah_answer 회수. 동문 → 결과 장면.
  */
 
@@ -87,19 +89,71 @@ export function missingPackItem(selected: readonly boolean[]): number {
 }
 
 /**
- * 순찰 시야 (우르 밤거리). 세 병사의 자리는 무대 앵커(patrolA/patrolB 폴리라인 위의 점)이고, 시야는 길을 향한다:
- *  1) patrolA[1] 큰길 한가운데에서 시작점 쪽(서)을 본다 — 수레 그늘(hideSpots[0])은 시야 밖
- *  2) patrolB[2] 우물 모퉁이에서 큰길(남)을 훑는다 — 장작더미·가림막 그늘은 시야 밖
- *  3) patrolA 끝에서 동문(동)을 훑는다 — 항아리 그늘은 시야 밖
- * 그늘 네 곳은 어떤 시각에도 시야 밖이고, 세 시야가 번갈아 훑으므로 멈춰 서서 틈을 기다려야 지난다 (tests/book1Stages 가 검증).
+ * 순찰 시야 (우르 밤거리) — 무대 앵커(동문까지의 길 streetRoute·그늘 hideSpots)에서 만든다 (무대 배치가 바뀌어도 따라간다):
+ *  파수꾼은 길 위의 꺾인 점에 서서, 들어오는 길(앞 구간)을 거꾸로 내려다본다 — 들어오는 구간이 긴 꺾인 점 셋 (동률이면 뒤쪽).
+ *  훑기(sweep)가 반각보다 작아 길 한가운데는 늘 시야 안 → 길만 따라 걸으면 반드시 들킨다.
+ *  사거리는 앞 구간 길이(+0.5, 최대 CONE_MAX_RANGE)이되, 어떤 훑기 각도에서도 그늘이 시야에 들지 않게 줄인다 → 그늘에서는 늘 쉴 수 있다.
+ *  길 가장자리는 훑기에 따라 열렸다 닫혔다 하므로, 그늘에서 틈을 보고 옆으로 돌아 지나간다 (tests/book1Stages 가 검증).
  * 새 배열은 장 시작 때 한 번만 만든다 (프레임마다 아님).
  */
-export function ch8Cones(patrolMid: Pt, wellCorner: Pt, patrolEnd: Pt): VisionCone[] {
-  return [
-    { x: patrolMid.x, z: patrolMid.z, dir: Math.PI, angle: 0.8, range: 5.0, sweep: 0.6, speed: 0.9 },
-    { x: wellCorner.x, z: wellCorner.z, dir: Math.PI / 2, angle: 0.8, range: 4.2, sweep: 0.7, speed: 1.1 },
-    { x: patrolEnd.x, z: patrolEnd.z, dir: 0, angle: 0.7, range: 4.6, sweep: 0.6, speed: 0.8 },
-  ];
+export const CONE_ANGLE = 0.7, CONE_SWEEP = 0.3, CONE_SPEED = 0.8, CONE_MAX_RANGE = 6;
+export function ch8Cones(route: readonly Pt[], hides: ReadonlyArray<{ x: number; z: number; r: number }>, guards = 3): VisionCone[] {
+  // 들어오는 구간이 긴 꺾인 점 (첫 점·끝 점 제외 — 출발점과 동문 바로 앞에는 서지 않는다)
+  const idx: number[] = [];
+  for (let j = 2; j < route.length - 1; j++) idx.push(j);
+  const seg = (j: number): number => Math.hypot(route[j].x - route[j - 1].x, route[j].z - route[j - 1].z);
+  idx.sort((a, b) => (seg(b) - seg(a)) || (b - a));
+  const pick = idx.slice(0, guards).sort((a, b) => a - b);
+  const half = CONE_ANGLE / 2;
+  return pick.map((j) => {
+    const p = route[j], q = route[j - 1];
+    const dir = Math.atan2(q.z - p.z, q.x - p.x);
+    let range = Math.min(CONE_MAX_RANGE, seg(j) + 0.5);
+    for (const h of hides) {
+      const d = Math.hypot(h.x - p.x, h.z - p.z);
+      let da = Math.atan2(h.z - p.z, h.x - p.x) - dir;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      const pad = Math.asin(Math.min(1, (h.r * 0.6) / Math.max(d, 0.01)));
+      if (Math.abs(da) - pad <= half + CONE_SWEEP) range = Math.min(range, d - h.r * 0.6 - 0.1);
+    }
+    return { x: p.x, z: p.z, dir, angle: CONE_ANGLE, range: Math.max(1.5, range), sweep: CONE_SWEEP, speed: CONE_SPEED };
+  });
+}
+
+/** 데라와 이야기하는 그늘: 길 가운데쯤(alley_mid)에서 가장 가까운 그늘 — 서서 두 줄을 읽는 동안 들키지 않는다 */
+export function terahShade<T extends { x: number; z: number; r: number }>(mid: Pt, hides: readonly T[]): T {
+  let best = hides[0], bd = Infinity;
+  for (const h of hides) { const d = Math.hypot(h.x - mid.x, h.z - mid.z); if (d < bd) { bd = d; best = h; } }
+  return best;
+}
+
+/** 봇짐 확정 직전에 넣은 물건을 알린다 (장 진행 기록에 판정보다 먼저 남게 — 이어하기가 같은 봇짐을 되살린다) */
+class PackPicker extends SlotPicker {
+  beforeConfirm: ((selected: readonly boolean[]) => void) | null = null;
+  protected step(dt: number, input: KitInput): void {
+    const s = this.state;
+    if (this.full && (input.confirm || input.press || input.pick === s.items.length)) this.beforeConfirm?.(s.selected);
+    super.step(dt, input);
+  }
+}
+
+/** 왕의 신상을 넣었을 때 데라의 한 줄 — 새 문자열 (30자 이하). 이 갈래에서는 순찰 시야가 빨리 찬다 (금빛이 횃불에 번쩍인다) */
+export const PACK_IDOL_LINE = { speaker: '데라', text: '왕의 신상이라니! 금빛이 횃불에 번쩍일 게다.', en: "The king's idol? Its gold will flash in the torchlight!", src: 'story', style: 'voice' } as const;
+/** 가족의 물건을 둘 이상 넣었을 때의 물음 — 새 문자열 */
+export const PACK_FAMILY_PROMPT = '봇짐이 무겁다. 가족의 물건은 하나만.';
+export const PACK_IDOL = '왕의 신상';
+/** 신상을 넣었을 때 순찰 시야가 차는 속도 (기본 0.9) */
+export const IDOL_FILL_RATE = 1.2;
+
+/**
+ * 봇짐에 넣은 가족의 물건 → 유품 선택(pack_keepsake): 하나면 그것이 유품 (묻지 않는다 — 1지선다 금지), 둘 이상이면 넣은 것 중에서 묻고,
+ * 하나도 없으면 셋 중에서 묻는다. 돌려주는 값: 묻지 않고 정해진 갈래의 tag, 또는 물을 갈래 tag 목록.
+ */
+export function keepsakeFromPack(items: readonly string[], packed: ArrayLike<number>, tags: readonly string[]): { auto: string | null; ask: string[] } {
+  const inPack = tags.filter((t) => { const k = items.indexOf(t); return k >= 0 && !!packed[k]; });
+  if (inPack.length === 1) return { auto: inPack[0], ask: [] };
+  return { auto: null, ask: inPack.length >= 2 ? inPack : tags.slice() };
 }
 
 export function setupCh8(r: Rig): void {
@@ -108,9 +162,10 @@ export function setupCh8(r: Rig): void {
   for (const idol of ur?.idols?.smallIdols ?? []) idol.visible = false;
   if (ur?.idols?.axeMesh) ur.idols.axeMesh.visible = true;
 
-  const START = r.at('street_start'), MID = r.at('alley_mid'), PATROL = r.at('patrol'), WELL = r.at('well_square'), GATE = r.at('east_gate'), PEND = r.at('patrol_end');
+  const START = r.at('street_start'), MID = r.at('alley_mid'), PATROL = r.at('patrol'), WELL = r.at('well_square'), GATE = r.at('east_gate');
   const road = r.interaction('terah_road'), spotted = r.interaction('patrol_spotted'), pass = r.interaction('patrol_pass');
   const pack = r.kitSpec('pack_slots'), sneak = r.kitSpec('patrol_stealth');
+  const items = pack.items ?? [];
   /** 0 봇짐 · 1 유품 선택 · 2 순찰 피하기 · 3 결과 */
   let stage = 0;
   let talked = false, passed = false;
@@ -121,17 +176,20 @@ export function setupCh8(r: Rig): void {
   refresh();
 
   // 그늘 (숨는 자리) — 들키면 마지막으로 지난 그늘로 돌아간다
-  const shade = ((): Array<{ x: number; z: number; r: number }> => {
-    const hs = (ur?.anchors as { hideSpots?: Array<{ x: number; z: number; r: number }> } | undefined)?.hideSpots;
-    return Array.isArray(hs) && hs.length ? hs : [{ x: 8.5, z: 5.0, r: 1.2 }, { x: 16.5, z: -0.9, r: 1.2 }, { x: 19.9, z: 6.4, r: 1.3 }, { x: 26.4, z: 5.8, r: 1.3 }];
-  })();
-  const cones = ch8Cones(PATROL, WELL, PEND);
+  const anchors = ur?.anchors as { hideSpots?: Array<{ x: number; z: number; r: number }>; streetRoute?: Pt[] } | undefined;
+  const shade = Array.isArray(anchors?.hideSpots) && anchors!.hideSpots.length ? anchors!.hideSpots : FALLBACK_SHADE;
+  const route = Array.isArray(anchors?.streetRoute) && anchors!.streetRoute.length >= 4 ? anchors!.streetRoute : [START, MID, WELL, GATE];
+  const cones = ch8Cones(route, shade);
+  // 데라와 이야기하는 자리: 길 가운데쯤의 그늘 (서서 읽는 동안 시야 밖)
+  const TALK = terahShade(MID, shade);
+  const talkAt: Pt = { x: TALK.x, z: TALK.z };
   const tp = { x: 0, z: 0 };
-  const stealth = new PatrolStealth({
+  const stealthCfg = {
     label: sneak.verb, cones, goalX: GATE.x, goalZ: GATE.z, goalRadius: 2.0,
-    resetX: START.x, resetZ: START.z,
-    onReset: (x, z) => { tp.x = x; tp.z = z; r.teleport(tp); },
-  });
+    resetX: START.x, resetZ: START.z, fillRate: 0.9,
+    onReset: (x: number, z: number): void => { tp.x = x; tp.z = z; r.teleport(tp); },
+  };
+  const stealth = new PatrolStealth(stealthCfg);
   // 들키면 이 kit 가 마지막으로 지난 그늘로 (kit 의 checkpoint — 시작은 출발점)
   const hidden = (px: number, pz: number): boolean => {
     for (let i = 0; i < shade.length; i++) {
@@ -168,10 +226,50 @@ export function setupCh8(r: Rig): void {
   r.add(spotted.id, PATROL, { label: () => null, goal: () => false, act: () => r.say(spotted.lines) });
   r.add(pass.id, WELL, { label: () => null, goal: () => false, act: () => r.say(pass.lines) });
 
-  const bundle = r.kit('pack_slots', new SlotPicker({ label: pack.verb, items: pack.items ?? [], pick: pack.count ?? 6, correct: PACK_CORRECT }), {
+  // ── 봇짐 → 유품 ──
+  // 확정하려는 순간의 봇짐 (장 진행 기록: pack_clear 뒤 넣은 물건마다 pack_has_k — 판정보다 먼저 남아 이어하기가 같은 봇짐을 되살린다)
+  const packed = new Uint8Array(items.length);
+  r.add('pack_clear', START, { label: () => null, goal: () => false, act: () => { packed.fill(0); } });
+  for (let k = 0; k < items.length; k++) r.add(`pack_has_${k}`, START, { label: () => null, goal: () => false, act: () => { packed[k] = 1; } });
+  const picker = new PackPicker({ label: pack.verb, items, pick: pack.count ?? 6, correct: PACK_CORRECT });
+  picker.beforeConfirm = (sel) => {
+    r.ctx.interactions.get('pack_clear')?.act();
+    for (let k = 0; k < sel.length; k++) if (sel[k]) r.ctx.interactions.get(`pack_has_${k}`)?.act();
+  };
+  const beginSneak = (lines: readonly Beat[]): void => {
+    r.say(lines);
+    stage = 2;
+    refresh();
+    sneaking.start();
+  };
+  /** 유품을 정한다: 넣은 가족의 물건이 하나면 그것 (묻지 않음), 둘 이상이면 그중에서, 없으면 셋 중에서 */
+  const chooseKeepsake = (): void => {
+    const choice = choiceById('pack_keepsake');
+    const all = availableOptions('pack_keepsake', r.ctx.getPick);
+    if (!choice || all.length === 0) { beginSneak([]); return; }
+    const plan = keepsakeFromPack(items, packed, all.map((o) => o.tag));
+    if (plan.auto) {
+      const o = all.find((x) => x.tag === plan.auto)!;
+      recordChoice(r.ctx.setPick, 'pack_keepsake', o.tag);
+      beginSneak(o.lines);
+      return;
+    }
+    const opts = all.filter((o) => plan.ask.includes(o.tag));
+    if (opts.length === all.length) { r.choose('pack_keepsake', (o) => beginSneak(o.lines)); return; }
+    let picked = false;
+    r.hud.showChoice(PACK_FAMILY_PROMPT, opts.map((o) => ({ text: o.label })), (i: number) => {
+      if (picked) return;
+      picked = true;
+      const o = opts[i] ?? opts[0];
+      recordChoice(r.ctx.setPick, 'pack_keepsake', o.tag);
+      beginSneak(o.lines);
+    });
+  };
+  const idolAt = items.indexOf(PACK_IDOL);
+  const bundle = r.kit('pack_slots', picker, {
     at: START,
     feedback: (o, _i, st) => {
-      if (o === 'success') { r.sfx('foley_cloth_rustle'); r.burst('impact_dust', START, 0.5, 8); }
+      if (o === 'success') { r.sfx('foley_cloth_rustle'); r.sfx('foley_rope_tie'); r.burst('impact_dust', START, 0.5, 8); }
       else {
         // 물·먹을거리·장막천이 빠졌다 — 데라가 빠진 것을 짚는다 (판정 직후, 칸을 비우기 전의 선택을 본다)
         r.sfx('ui_cancel'); r.shake(0.05, 0.12);
@@ -182,12 +280,13 @@ export function setupCh8(r: Rig): void {
     done: () => {
       if (stage !== 0) return;
       stage = 1;
-      r.choose('pack_keepsake', (o) => {
-        r.say(o.lines);
-        stage = 2;
-        refresh();
-        sneaking.start();
-      });
+      // 왕의 신상을 넣었다 — 데라가 놀라고, 순찰 시야가 빨리 찬다 (금빛이 횃불에 번쩍인다)
+      if (idolAt >= 0 && packed[idolAt]) {
+        stealthCfg.fillRate = IDOL_FILL_RATE;
+        r.say([PACK_IDOL_LINE as unknown as Beat]);
+        r.sfx('foley_bracelet_gold');
+      }
+      chooseKeepsake();
     },
   });
   r.add('pack_slots', START, {
@@ -198,8 +297,9 @@ export function setupCh8(r: Rig): void {
   // 아버지와 이야기한 뒤에는 동문까지 목표 핀 (순찰을 피하는 동안만)
   r.pin('patrol_stealth', GATE, CH8_PIN_GATE, () => stage === 2 && talked && sneaking.running());
 
-  r.add(road.id, MID, {
-    label: () => (stage === 2 && !talked ? road.label : null), goal: () => stage === 2 && !talked, r: 2.0,
+  // 아버지 곁: 길 가운데쯤의 그늘에서 (서서 두 줄을 읽는 동안 시야 밖). 그늘 안에 들어서야 닿는다
+  r.add(road.id, talkAt, {
+    label: () => (stage === 2 && !talked ? road.label : null), goal: () => stage === 2 && !talked, r: Math.max(1.0, TALK.r + 0.2),
     act: () => {
       if (stage !== 2 || talked) return;
       talked = true;
@@ -210,3 +310,6 @@ export function setupCh8(r: Rig): void {
     },
   });
 }
+
+/** 무대 세부가 없을 때(테스트 대역)의 그늘 — ur.ts hideSpots 와 같은 값 */
+const FALLBACK_SHADE: Array<{ x: number; z: number; r: number }> = [{ x: 8.5, z: 5.0, r: 1.2 }, { x: 16.5, z: -0.9, r: 1.2 }, { x: 19.9, z: 6.4, r: 1.3 }, { x: 26.4, z: 5.8, r: 1.3 }];

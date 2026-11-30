@@ -53,6 +53,10 @@ export interface MinigameState {
   longs: boolean[];
   /** cards: 이 라운드의 물음을 하는 사람 (label 이 물음일 때 「화자: 물음」으로 그린다). 없으면 '' */
   asker: string;
+  /** 잘못 누른 입력에 대한 짧은 알림 (한국어 원문 — 안내 줄 자리에 잠깐 빨갛게). 없으면 '' */
+  notice: string;
+  /** notice 가 남은 시간(초) */
+  noticeT: number;
 }
 
 /** 빈 상태 하나를 만든다 (장 시작 때 한 번) */
@@ -60,7 +64,7 @@ export function createMinigameState(kind: MinigameKind, label: string, items: st
   return {
     kind, label, progress: 0, marker: 0, zoneStart: 0.4, zoneEnd: 0.6,
     step: 0, steps: 1, items, selected: items.map(() => false), cursor: 0, flash: null, flashT: 0,
-    walk: null, pulse: 0, longs: [], asker: '',
+    walk: null, pulse: 0, longs: [], asker: '', notice: '', noticeT: 0,
   };
 }
 
@@ -122,6 +126,10 @@ export interface Kit {
   onComplete: KitComplete | null;
   start(): void;
   update(dt: number, input: KitInput): void;
-  /** 저장된 결과열로 상태를 되돌린다 (피드백 없이). 끝까지 가면 onComplete 도 불린다 */
-  replay(outcomes: readonly KitOutcome[]): void;
+  /**
+   * 저장된 결과열로 상태를 되돌린다. 끝까지 가면 onComplete 도 불린다.
+   * cont=false(기본): 처음부터 다시 시작해 피드백 없이 적용.
+   * cont=true: 이어하기 — 지금 진행 위에 이어서 적용하고 onFeedback 도 부른다 (장 논리의 단 수·부순 우상 수 등이 따라오게).
+   */
+  replay(outcomes: readonly KitOutcome[], cont?: boolean): void;
 }

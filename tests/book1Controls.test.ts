@@ -14,9 +14,10 @@ vi.hoisted(() => {
 vi.setConfig({ testTimeout: 180000 });
 
 import * as THREE from 'three';
-import { activeKits, focusBusy, kitKey, kitTap, setKitTapApi, stopAllKits, tickBook1Kits } from '../src/systems/actions/book1/kitDriver';
+import { activeKits, focusBusy, kitKey, kitTap, runKit, setKitTapApi, stopAllKits, tickBook1Kits } from '../src/systems/actions/book1/kitDriver';
 import { createKitInput, clearKitEdges, createMinigameState, type Kit, type MinigameKind } from '../src/systems/actions/kit/types';
-import { SlotPicker } from '../src/systems/actions/kit/slotPicker';
+import { SlotPicker, SLOTS_FILL_NOTICE } from '../src/systems/actions/kit/slotPicker';
+import { DebateCards, CARDS_AIM_NOTICE } from '../src/systems/actions/kit/debateCards';
 import { RhythmInput } from '../src/systems/actions/kit/rhythmInput';
 import { PatrolStealth, type VisionCone } from '../src/systems/actions/kit/patrolStealth';
 import { WalkKit } from '../src/systems/actions/book1/walkKits';
@@ -97,12 +98,42 @@ describe('B1 봇짐: 터치만으로 확정', () => {
     expect(s.played.choices.some((c) => c.prompt === getChapterSpec(8)!.choices.find((x) => x.id === 'pack_keepsake')!.prompt)).toBe(true);
   });
 
-  it('칸이 다 차면 E 로도 확정된다 (차기 전 E 는 고르기)', () => {
+  it('칸이 다 차면 E 로도 확정된다 (차기 전 E 는 ←→ 로 옮긴 뒤에만 고르기)', () => {
     const k = new SlotPicker({ label: 'x', items: ['a', 'b', 'c'], pick: 2, correct: [0, 1] });
     const inp = createKitInput(); k.start();
-    clearKitEdges(inp); inp.press = true; k.update(DT, inp); // 커서(0) 고르기
+    clearKitEdges(inp); inp.move = 1; k.update(DT, inp);
+    clearKitEdges(inp); inp.move = -1; k.update(DT, inp);
+    clearKitEdges(inp); inp.press = true; k.update(DT, inp); // 옮긴 커서(0) 고르기
     expect(k.state.selected[0]).toBe(true);
     clearKitEdges(inp); inp.pick = 1; k.update(DT, inp);
+    clearKitEdges(inp); inp.press = true; k.update(DT, inp);
+    expect(k.done).toBe(true);
+  });
+
+  it('칸이 덜 찼을 때 습관처럼 누른 E 는 마지막 물건을 빼지 않고 「칸을 먼저 다 채우자」만 띄운다', () => {
+    const k = new SlotPicker({ label: 'x', items: ['a', 'b', 'c', 'd'], pick: 3, correct: [0, 1, 2] });
+    const inp = createKitInput(); k.start();
+    clearKitEdges(inp); inp.pick = 0; k.update(DT, inp);
+    clearKitEdges(inp); inp.pick = 1; k.update(DT, inp);
+    clearKitEdges(inp); inp.press = true; k.update(DT, inp);
+    expect(k.state.selected.slice()).toEqual([true, true, false, false]);
+    expect(k.state.notice).toBe(SLOTS_FILL_NOTICE);
+    expect(minigameHint(k.state, true)).toBe(SLOTS_FILL_NOTICE);
+    clearKitEdges(inp); inp.confirm = true; k.update(DT, inp);
+    expect(k.done).toBe(false);
+    expect(k.state.step).toBe(2);
+  });
+
+  it('틀리게 확정해도 맞게 고른 칸은 남고 틀린 칸만 빠진다', () => {
+    const k = new SlotPicker({ label: 'x', items: ['a', 'b', 'c', 'd'], pick: 3, correct: [0, 1, 2] });
+    const inp = createKitInput(); k.start();
+    for (const i of [0, 1, 3]) { clearKitEdges(inp); inp.pick = i; k.update(DT, inp); }
+    clearKitEdges(inp); inp.confirm = true; k.update(DT, inp);
+    expect(k.done).toBe(false);
+    expect(k.state.flash).toBe('miss');
+    expect(k.state.selected.slice()).toEqual([true, true, false, false]);
+    expect(k.state.step).toBe(2);
+    clearKitEdges(inp); inp.pick = 2; k.update(DT, inp);
     clearKitEdges(inp); inp.press = true; k.update(DT, inp);
     expect(k.done).toBe(true);
   });
@@ -160,28 +191,136 @@ describe('B3 11장: 들키면 그 kit 의 자리로', () => {
   });
 });
 
-describe('B4 kit 중에는 E 가 대사를 넘기지 않는다', () => {
-  function wire() {
+describe('B4 대사를 넘기는 E 는 kit 판정이 아니다', () => {
+  function wire(advanceOk = true) {
     const handlers = new Map<string, (e: unknown) => void>();
     const target = { addEventListener: (t: string, f: (e: unknown) => void) => { handlers.set(t, f); } } as unknown as Window;
-    const advance = vi.fn(() => true);
-    const hud = { advanceDialogue: advance, canvas: { getBoundingClientRect: () => ({ width: 0 }) }, uiW: 0 } as never;
+    const advance = vi.fn(() => advanceOk);
+    const hud: Record<string, unknown> = { advanceDialogue: advance, activeDialogue: null, canvas: { getBoundingClientRect: () => ({ width: 0 }) }, uiW: 0 };
     bindInput(target, {
-      hud, keys: new Set(), panels: { routeKey: () => false, routePointer: () => false } as never, panelOpen: () => false, transitioning: () => false,
+      hud: hud as never, keys: new Set(), panels: { routeKey: () => false, routePointer: () => false } as never, panelOpen: () => false, transitioning: () => false,
       aim: () => null, onActError: () => undefined, openChapterSelect: () => undefined, openPause: () => undefined,
     });
-    const press = (code: string): void => handlers.get('keydown')!({ code, repeat: false, preventDefault: () => undefined });
-    return { press, advance };
+    // input.ts 리스너 다음에 kit 리스너가 같은 키를 받는다 (창에 등록된 순서)
+    const press = (code: string): void => {
+      handlers.get('keydown')!({ code, repeat: false, preventDefault: () => undefined });
+      kitKey(code, true);
+    };
+    const release = (code: string): void => { kitKey(code, false); };
+    return { press, release, advance, hud };
   }
-  it('멈춰 서서 하는 kit 가 돌면 E·Space 는 대사를 넘기지 않고, 없으면 넘긴다', () => {
-    const { press, advance } = wire();
-    press('KeyE');
-    expect(advance).toHaveBeenCalledTimes(1);
+  it('화자 대사가 떠 있으면 E 는 대사를 넘기고, 그 누름은 타이밍 kit 판정(빗맞음)이 되지 않는다', () => {
+    const { press, release, hud } = wire();
     const s = setupChapter(1, new Map());
     s.interactions.get('brick_timing')!.act();
     expect(focusBusy()).toBe(true);
-    press('KeyE'); press('Space');
-    expect(advance).toHaveBeenCalledTimes(1);
+    const kit = activeKits().focus!;
+    const fb: string[] = [];
+    const prev = kit.onFeedback;
+    kit.onFeedback = (o, i, st) => { fb.push(o); prev?.(o, i, st); };
+    tickBook1Kits(DT, 0, 0, false); // 무장
+    hud.activeDialogue = { speaker: '데라', text: '…', age: 1, life: 3 };
+    press('KeyE'); tickBook1Kits(DT, 0, 0, false); release('KeyE'); tickBook1Kits(DT, 0, 0, false);
+    press('Space'); tickBook1Kits(DT, 0, 0, false); release('Space'); tickBook1Kits(DT, 0, 0, false);
+    expect(fb).toEqual([]);
+    // 대사가 없으면 E 는 kit 판정
+    hud.activeDialogue = null;
+    press('KeyE'); tickBook1Kits(DT, 0, 0, false); release('KeyE');
+    expect(fb.length).toBe(1);
+  });
+  it('막 떠서 아직 넘길 수 없는 대사 중의 E 도 kit 로 가지 않는다 (길게 누르기도 세지 않음)', () => {
+    const { press, release, hud } = wire(false);
+    const s = setupChapter(7, new Map());
+    s.interactions.get('pray_1')!.act();
+    const kit = activeKits().focus!;
+    expect(kit.state.kind).toBe('hold');
+    tickBook1Kits(DT, 0, 0, false);
+    hud.activeDialogue = { speaker: '니므롯', text: '…', age: 0.1, life: 3 };
+    press('KeyE');
+    for (let f = 0; f < 30; f++) tickBook1Kits(DT, 0, 0, false);
+    expect(kit.state.progress).toBe(0);
+    release('KeyE');
+    hud.activeDialogue = null;
+    press('KeyE');
+    for (let f = 0; f < 10; f++) tickBook1Kits(DT, 0, 0, false);
+    expect(kit.state.progress).toBeGreaterThan(0);
+    release('KeyE');
+  });
+});
+
+describe('E 습관: 카드는 커서를 옮긴 뒤에만 E 로 확정', () => {
+  it('정답 뒤 커서가 0번으로 돌아와도, 옮기지 않고 누른 E 는 오답이 아니라 알림만', () => {
+    const k = new DebateCards({ label: '논증', rounds: [{ cards: ['불', '물', '구름'], correct: 1 }, { cards: ['하나', '둘', '셋'], correct: 2 }] });
+    const inp = createKitInput(); k.start();
+    const fb: string[] = []; k.onFeedback = (o) => { fb.push(o); };
+    clearKitEdges(inp); inp.pick = 1; k.update(DT, inp);
+    expect(fb).toEqual(['success']);
+    expect(k.state.cursor).toBe(0);
+    clearKitEdges(inp); inp.press = true; k.update(DT, inp);
+    clearKitEdges(inp); inp.confirm = true; k.update(DT, inp);
+    expect(fb).toEqual(['success']);
+    expect(k.state.notice).toBe(CARDS_AIM_NOTICE);
+    clearKitEdges(inp); inp.move = 1; k.update(DT, inp);
+    clearKitEdges(inp); inp.move = 1; k.update(DT, inp);
+    clearKitEdges(inp); inp.press = true; k.update(DT, inp);
+    expect(fb).toEqual(['success', 'success']);
+    expect(k.done).toBe(true);
+  });
+});
+
+describe('멈춰 서서 하는 kit 중 걸음은 0, 걸으며 하는 kit 의 배율은 지킨다', () => {
+  it('7장: 결박 0.35 → 기도 중 0 → 기도가 끝나면 다시 0.35', () => {
+    const s = setupChapter(7, new Map());
+    const player = { speedMul: 1 };
+    // 장 논리가 건 걷기 kit 에 플레이어를 이어 준다 (하네스 플레이어는 Player 가 아니다)
+    const walk = activeKits().mobile!;
+    runKit(walk, { mobile: true, speedMul: 0.35 }, { hud: s.hud, player, owner: s.interactions, sentinel: s.interactions.get('bound_walk_done')! });
+    tickBook1Kits(DT, 0, 12, false);
+    expect(player.speedMul).toBeCloseTo(0.35);
+    s.interactions.get('pray_1')!.act();
+    tickBook1Kits(DT, 0, 12, false);
+    expect(player.speedMul).toBe(0);
+    activeKits().focus!.replay(['success']);
+    tickBook1Kits(DT, 0, 12, false);
+    expect(activeKits().focus).toBeNull();
+    expect(player.speedMul).toBeCloseTo(0.35);
+  });
+});
+
+describe('위젯 탭은 월드로 새지 않는다', () => {
+  it('kit 위젯 위 누름은 걷기·상호작용을 부르지 않고 kit 판정만, 위젯 밖은 (멈춰 서는 kit 중) 걷지 않는다', () => {
+    const handlers = new Map<string, (e: unknown) => void>();
+    const target = { addEventListener: (t: string, f: (e: unknown) => void) => { handlers.set(t, f); } } as unknown as Window;
+    const walkTo = vi.fn(), walkToAct = vi.fn();
+    const s = setupChapter(1, new Map());
+    const hud = fakeHud(960, 600, true);
+    const h: Record<string, unknown> = {
+      advanceDialogue: () => false, activeDialogue: null, minigame: null,
+      canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 960 }) }, uiW: 960,
+    };
+    setKitTapApi({ minigameHit, minigameRect });
+    bindInput(target, {
+      hud: h as never, keys: new Set(), panels: { routeKey: () => false, routePointer: () => false } as never, panelOpen: () => false, transitioning: () => false,
+      aim: () => null, onActError: () => undefined, openChapterSelect: () => undefined, openPause: () => undefined,
+      click: { ground: () => ({ x: 1, z: 1 }), pick: () => null, walkTo, walkToAct, cancel: () => undefined },
+    });
+    const down = (x: number, y: number): void => handlers.get('pointerdown')!({ isPrimary: true, target: null, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'touch' });
+    // kit 없음: 월드 클릭은 걷기
+    down(100, 100);
+    expect(walkTo).toHaveBeenCalledTimes(1);
+    s.interactions.get('brick_timing')!.act();
+    const kit = activeKits().focus!;
+    runKit(kit, {}, { hud: h as never, player: null, owner: s.interactions, sentinel: s.interactions.get('brick_timing_done')! });
+    drawMinigame(hud as never, kit.state);
+    const r = minigameRect;
+    down(r.x + r.w / 2, r.y + r.h / 2);
+    down(r.x + 4, r.y + 4);
+    down(100, 100);
+    expect(walkTo).toHaveBeenCalledTimes(1);
+    expect(walkToAct).not.toHaveBeenCalled();
+    // 위젯 어디를 눌러도 타이밍 kit 의 E 와 같다
+    expect(kitTap(r.x + 4, r.y + r.h - 4, true)).toBe(true);
+    kitTap(0, 0, false);
   });
 });
 
@@ -327,7 +466,7 @@ describe('빈 kit 이 판정된다', () => {
     for (let f = 0; f < 75; f++) tickBook1Kits(DT, x, 10, false);
     expect(walk.pausing).toBe(false);
     tickBook1Kits(DT, x, 10, false); tickBook1Kits(DT, x, 10, false);
-    expect(pl.speedMul).toBeCloseTo(0.85);
+    expect(pl.speedMul).toBeCloseTo(0.6); // 2장 행렬 걸음 (ch02 CH2_SPEED)
     expect(sawPulse).toBe(true);
   });
 });

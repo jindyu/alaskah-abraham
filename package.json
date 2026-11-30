@@ -18,6 +18,7 @@
     "qa:stages": "node tools/qa/qa-stages.mjs",
     "qa:perf": "node tools/qa/qa-perf.mjs",
     "qa:report": "node tools/qa/gen-report-numbers.mjs --write",
+    "qa:book1-shots": "node tools/qa/qa-book1-shots.mjs",
     "qa:all": "node tools/qa/run-all.mjs"
   },
   "dependencies": {

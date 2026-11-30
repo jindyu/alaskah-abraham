@@ -73,10 +73,15 @@ describe('1권 장 명세 (chapterSpec/book1.json)', () => {
       for (const k of ambs) expect(fs.existsSync(path.join(root, 'ambience', `${k}.ogg`)), `${c.chapter}장 ${k}`).toBe(true);
       for (const k of a.stingers) expect(sfx.has(k), `${c.chapter}장 스팅어 ${k}`).toBe(true);
     }
-    // 장면마다 다른 스팅어 (같은 소리가 다른 뜻으로 쓰이지 않게) — 0·11장의 니므롯 수미상관만 같다
+    // 장면마다 다른 스팅어 (같은 소리가 다른 뜻으로 쓰이지 않게) — 0·11장의 니므롯 수미상관, 7·10장의 애도(하란의 죽음 · 아브라함을 보는 마지막 화면)만 같다
     const st = spec.chapters.map((c) => c.audio.stingers[0]);
     const dup = st.filter((k, i) => st.indexOf(k) !== i);
-    expect(dup).toEqual(['sting_ominous']);
+    expect([...dup].sort()).toEqual(['sting_grief', 'sting_ominous']);
+    expect(spec.chapters[7].audio.stingers[0]).toBe('sting_grief');
+    expect(spec.chapters[10].audio.stingers[0]).toBe('sting_grief');
+    // 1장 바벨은 계시의 스팅어 (명세 direction). 다른 권의 신호음(약혼·이삭과 리브가)을 1권 스팅어로 쓰지 않는다
+    expect(spec.chapters[1].audio.stingers[0]).toBe('sting_revelation');
+    for (const c of spec.chapters) for (const k of c.audio.stingers) expect(['betrothal_chime', 'isaac_rebekah_meet']).not.toContain(k);
     // 순간별 음악 (2차 계획): 4장은 빛기둥에서만 부르심의 곡, 12장 본편은 침묵
     expect(spec.chapters[4].audio.bgm).toBeNull();
     expect(spec.chapters[4].audio.cues).toEqual([{ at: 'result', bgm: 'bgm_divine_call' }]);

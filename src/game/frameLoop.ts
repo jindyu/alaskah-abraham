@@ -20,7 +20,7 @@ import { FrameHealth } from './guard';
 import { findGuidanceTarget, type GuidanceTarget } from './guidance';
 import { anyMenuOpen, anyModalOpen } from './panelToggles';
 import { resolveMove, stopMove, type MoveInput, type WalkState } from './playerMotion';
-import { torchIntensity } from './gameLights';
+import { updateGameLights } from './gameLights';
 import { tr } from '../i18n/tr';
 import { tickBook1Kits } from '../systems/actions/book1/kitDriver';
 
@@ -57,6 +57,23 @@ export function easeLetterbox(cur: number, target: number, dt: number): number {
   if (dt <= 0) return target;
   const next = cur + (target - cur) * Math.min(1, dt * LETTERBOX_RATE);
   return Math.abs(target - next) < 0.01 ? target : next;
+}
+
+/** 마지막으로 그린 kit 위젯 패널 (hudMinigame.minigameRect). hud 모듈은 캔버스(document)가 있어야 읽히므로 정적으로 import 하지 않고 루프를 만들 때 연결한다 */
+let widgetRect: { y: number; h: number } | null = null;
+export function setWidgetRect(rect: { y: number; h: number } | null): void { widgetRect = rect; }
+
+/** 위젯 패널을 아직 한 번도 그리지 않았을 때 가정하는 덮인 비율 (화면 아래 약 30%) */
+export const WIDGET_RESERVE_DEFAULT = 0.3;
+/**
+ * kit 위젯이 화면 아래를 덮는 비율 (0 = 위젯 없음). 위젯이 그려지는 조건(hudFrame: minigame·레터박스 없음·모달 없음)과 같게 보고,
+ * 덮는 높이는 마지막으로 그린 패널(minigameRect)의 윗변에서 화면 아래까지
+ */
+export function widgetReserve(hud: { minigame: unknown; letterbox: number; h: number }, modalOpen: boolean): number {
+  if (!hud.minigame || hud.letterbox > 0.5 || modalOpen) return 0;
+  const r = widgetRect;
+  if (!r || r.h <= 0 || hud.h <= 1) return WIDGET_RESERVE_DEFAULT;
+  return Math.min(0.6, Math.max(0, 1 - r.y / hud.h));
 }
 
 /** 지수 감쇠 보간 계수 (dt 초 동안 rate 로 다가감) */
@@ -100,7 +117,9 @@ export interface FrameLoopDeps {
  * 반환된 start() 가 첫 rAF 를 건다.
  */
 export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(now: number): void } {
-  const { state, pr, hud, player, stageManager, interactions, cutscene, cutsceneEngine, crowd, particles, beam, torchLight, cameraFocus, panels, lifecycle, input, touch } = d;
+  // kit 위젯 패널 자리 (위젯 예약 구역). 브라우저에서는 hud 가 이미 읽어 둔 모듈이라 바로 풀린다
+  if (!widgetRect) import('../ui/hudMinigame').then((m) => setWidgetRect(m.minigameRect), (e) => console.warn('[frame] 위젯 자리 연결 실패', e));
+  const { state, pr, hud, player, stageManager, interactions, cutscene, cutsceneEngine, crowd, particles, beam, cameraFocus, panels, lifecycle, input, touch } = d;
   const prompt: Prompt = { x: 0, y: 0, label: '' };
   const targetPinObj = { x: 0, z: 0, label: '' };
   const targetMarkerObj = { x: 0, y: 0, z: 0 };
@@ -186,8 +205,9 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     }
 
     // 동적 횃불/화로 조명 깜빡임
-    torchLight.intensity = torchIntensity(st ? st.id : null, now);
-    if (torchLight.intensity > 0) torchLight.position.set(p.x, 2.0, p.z);
+    // 밤에는 주인공 곁 달빛 보조광 + 가까운 등잔·횃불 자리에 등불 점광원 (gameLights.ts, 할당 없음)
+    const nightAmt = pr.scene.userData.night;
+    updateGameLights(st ? st.id : null, st ? st.root : null, now, p.x, p.z, typeof nightAmt === 'number' ? nightAmt : 0);
 
     // 플레이어 이동 (컷신·메뉴 중이 아닐 때만)
     const col = st?.col ?? d.dummyCol;
@@ -263,7 +283,9 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
       const cb = st ? st.bounds : null;
       if (cb && cb.maxZ - cb.minZ > 24 && cb.maxX - cb.minX > 24) {
         focus.x = Math.min(Math.max(focus.x, cb.minX + CAM_EDGE_SIDE), cb.maxX - CAM_EDGE_SIDE);
-        focus.z = Math.min(Math.max(focus.z, cb.minZ + CAM_EDGE_FAR), cb.maxZ - CAM_EDGE_NEAR);
+        // 위젯이 화면 아래를 덮는 동안은 아래쪽(남) 여유를 그만큼 줄인다 — 지도 밖이 보여도 위젯 뒤라서, 주인공을 위젯 위로 올릴 수 있다
+        const nearEdge = CAM_EDGE_NEAR - Math.min(CAM_EDGE_NEAR - 2, widgetReserve(hud, anyModalOpen(hud)) * 16);
+        focus.z = Math.min(Math.max(focus.z, cb.minZ + CAM_EDGE_FAR), cb.maxZ - nearEdge);
       }
     }
     // 카메라 초점: 평소엔 플레이어를 그대로 따라가고, 컷신 초점과 그 뒤 돌아오는 길은 부드럽게 미끄러진다.
@@ -284,6 +306,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
       if (camOff.lengthSq() < CAM_SETTLE_DIST * CAM_SETTLE_DIST) { camState[CAM_SETTLING] = 0; camFocus.copy(focus); }
       else camFocus.addVectors(focus, camOff);
     } else camFocus.copy(focus);
+    // 위젯 예약 구역: kit 위젯이 화면 아래를 덮는 동안 주인공이 남은 위쪽에 오게 초점 높이를 옮긴다 (pixelRenderer.setScreenReserve)
+    pr.setScreenReserve(widgetReserve(hud, anyModalOpen(hud)), dt);
     pr.follow(camFocus);
     pr.render();
     hud.draw(dt, pp);

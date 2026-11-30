@@ -152,52 +152,56 @@ export function buildEsauCampStage(): EsauCampStage {
   // 모닥불 받침 돌
   const stoneAngles = [0, 1.0, 2.1, 3.14, 4.2, 5.2];
   for (const ang of stoneAngles) {
-    const sx = PX + Math.cos(ang) * 0.85;
-    const sz = PZ + Math.sin(ang) * 0.85;
-    b.box(sx, 0, sz, 0.35, 0.35, 0.35, 0x7a6e64, { tex: 'stone' });
+    const sx = PX + Math.cos(ang) * 1.1;
+    const sz = PZ + Math.sin(ang) * 1.1;
+    b.box(sx, 0, sz, 0.42, 0.4, 0.42, 0x7a6e64, { tex: 'stone' });
   }
 
   // 타오르는 장작과 붉은 숯불
-  b.box(PX, 0, PZ, 0.85, 0.2, 0.85, 0x422618, { tex: 'wood' });
-  b.box(PX, 0.12, PZ, 0.55, 0.18, 0.55, 0xff5511, { tex: 'flame' });
-  b.box(PX - 0.12, 0.22, PZ + 0.1, 0.26, 0.2, 0.26, 0xffa828, { tex: 'flame' });
+  b.box(PX, 0, PZ, 1.1, 0.2, 1.1, 0x422618, { tex: 'wood' });
+  b.box(PX, 0.12, PZ, 0.75, 0.2, 0.75, 0xff5511, { tex: 'flame' });
+  b.box(PX - 0.15, 0.24, PZ + 0.12, 0.34, 0.22, 0.34, 0xffa828, { tex: 'flame' });
 
   // 청동 삼각대 3다리 (솥 중심 PX, PZ 둘레에서 상단 고리로 모이는 계단형 다리)
   for (let a = 0; a < 3; a++) {
     const legAng = a * (Math.PI * 2 / 3) + 0.35;
     const dx = Math.cos(legAng), dz = Math.sin(legAng);
-    b.box(PX + dx * 0.68, 0, PZ + dz * 0.68, 0.11, 0.65, 0.11, 0x3d3024, { tex: 'metal' });
-    b.box(PX + dx * 0.42, 0.62, PZ + dz * 0.42, 0.1, 0.55, 0.1, 0x3d3024, { tex: 'metal' });
-    b.box(PX + dx * 0.18, 1.14, PZ + dz * 0.18, 0.09, 0.48, 0.09, 0x3d3024, { tex: 'metal' });
+    b.box(PX + dx * 0.95, 0, PZ + dz * 0.95, 0.13, 0.8, 0.13, 0x3d3024, { tex: 'metal' });
+    b.box(PX + dx * 0.6, 0.78, PZ + dz * 0.6, 0.12, 0.65, 0.12, 0x3d3024, { tex: 'metal' });
+    b.box(PX + dx * 0.25, 1.4, PZ + dz * 0.25, 0.1, 0.55, 0.1, 0x3d3024, { tex: 'metal' });
   }
   // 삼각대 상단 고리
-  b.box(PX, 1.6, PZ, 0.24, 0.16, 0.24, 0x221a14, { tex: 'metal' });
+  b.box(PX, 1.92, PZ, 0.28, 0.18, 0.28, 0x221a14, { tex: 'metal' });
 
-  // 걸려있는 묵직한 쇠솥 (Cauldron Body)
-  b.box(PX, 0.65, PZ, 0.9, 0.55, 0.9, 0x1c1a18, { tex: 'stone' });
+  // 걸려있는 묵직한 쇠솥 (Cauldron Body) — 12장의 대표 소품: 화면 가운데서 한눈에 읽히는 크기
+  b.box(PX, 0.6, PZ, 1.25, 0.7, 1.25, 0x1c1a18, { tex: 'stone' });
+  b.box(PX, 1.3, PZ, 1.4, 0.1, 1.4, 0x2e2a26, { tex: 'metal' }); // 솥 테
   // 솥 귓볼 및 걸쇠 체인
-  b.box(PX, 1.15, PZ, 0.08, 0.8, 0.08, 0x3a3430);
+  b.box(PX, 1.4, PZ, 0.08, 0.55, 0.08, 0x3a3430);
+  // 국자 (솥 테에 걸침)
+  b.box(PX + 0.55, 1.42, PZ + 0.2, 0.06, 0.06, 0.9, PAL.wood[2], { tex: 'wood' });
+  b.box(PX + 0.55, 1.36, PZ + 0.68, 0.2, 0.1, 0.2, PAL.wood[1], { tex: 'wood' });
 
   // 끓어오르는 붉은 렌즈콩 팥죽 복셀 메쉬 (별도 그룹으로 애니메이션 제어)
   const stewMesh = new THREE.Group();
   stewMesh.name = 'bubbling_lentil_stew';
   const sb = new VoxelBuilder(888, false);
   // 붉은 팥죽 표면
-  sb.box(PX, 0.84, PZ, 0.76, 0.1, 0.76, 0xb83820);
+  sb.box(PX, 1.3, PZ, 1.16, 0.1, 1.16, 0xb83820);
   // 끓어오르는 팥죽 거품 복셀들
-  sb.box(PX - 0.18, 0.9, PZ + 0.12, 0.22, 0.12, 0.22, 0xdd4828);
-  sb.box(PX + 0.15, 0.9, PZ - 0.15, 0.18, 0.14, 0.18, 0xee5c34);
-  sb.box(PX + 0.08, 0.88, PZ + 0.18, 0.15, 0.1, 0.15, 0xc6381e);
+  sb.box(PX - 0.25, 1.36, PZ + 0.16, 0.28, 0.12, 0.28, 0xdd4828);
+  sb.box(PX + 0.2, 1.36, PZ - 0.2, 0.24, 0.14, 0.24, 0xee5c34);
+  sb.box(PX + 0.1, 1.34, PZ + 0.26, 0.2, 0.1, 0.2, 0xc6381e);
   stewMesh.add(sb.build());
   root.add(stewMesh);
 
-  col.addBox(PX, PZ, 1.4, 1.4);
+  col.addBox(PX, PZ, 1.9, 1.9);
 
   // 솥의 붉은 김 (signature)
-  const steam = new Emitter(20, PX, 0.95, PZ, 0.45, 0.8, 2.6, 0xd04a30, 3, 0.55, false);
+  const steam = new Emitter(24, PX, 1.4, PZ, 0.55, 0.8, 2.6, 0xd04a30, 3, 0.55, false);
   root.add(steam.points);
   // 야곱의 천막 앞 맷돌 자리·돗자리 (에서가 앉는 쪽)
-  b.box(1.1, 0.01, 0.6, 1.4, 0.04, 1.0, 0x8a2a1c, { tex: 'wool', ao: false });
+  b.box(1.9, 0.01, 0.8, 1.4, 0.04, 1.0, 0x8a2a1c, { tex: 'wool', ao: false });
   b.box(1.1, 0.05, 0.6, 1.0, 0.02, 0.6, 0xd8b058, { tex: 'wool', ao: false });
   b.box(-2.6, 0, 0.0, 0.5, 0.35, 0.5, 0x7a4a2a, { tex: 'wood' }); // 야곱 쪽 걸상
   b.box(-0.3, 0, 2.1, 0.32, 0.22, 0.32, 0x9a7248, { tex: 'soil' }); // 팥 그릇
@@ -298,12 +302,12 @@ export function buildEsauCampStage(): EsauCampStage {
     spawn: { x: 0, z: 4.8 }, // 솥·삼각대·모닥불이 화면 중앙 위 초점이 되는 남쪽 마당 위치
     bounds: { minX: -CAMP_HALF + 4, maxX: CAMP_HALF - 4, minZ: -CAMP_HALF + 4, maxZ: CAMP_HALF - 4 },
     potPos: new THREE.Vector3(PX, 0.85, PZ),
-    jacobSpot: new THREE.Vector3(-1.4, 0, 0.5),
-    esauSpot: new THREE.Vector3(1.0, 0, 0.5),
+    jacobSpot: new THREE.Vector3(-1.9, 0, 0.6),
+    esauSpot: new THREE.Vector3(1.8, 0, 0.7),
     stewMesh,
     steam,
     anchors: {
-      pot: pt(PX, PZ), jacobTent: pt(-5.5, -3.5), jacobSeat: pt(-1.4, 0.5), esauSeat: pt(1.0, 0.5),
+      pot: pt(PX, PZ), jacobTent: pt(-5.5, -3.5), jacobSeat: pt(-1.9, 0.6), esauSeat: pt(1.8, 0.7),
       distantTent: pt(HILL.x, HILL.z), distantTentY: hillTop,
     },
     updateAnimations(dt: number, time: number) {

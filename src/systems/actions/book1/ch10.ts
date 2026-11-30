@@ -5,6 +5,7 @@ import { flare } from './scenes';
 /**
  * 10장 · 아브라함의 장막 (에서, 현재층 — 0장과 수미상관). 꺼져 가는 불 살리기(「짧게 3번, 길게 1번, 박자 어긋나면 처음부터」) —
  * 불을 살리는 동안 도입의 "…말이 길었구나"에 이어 그날 밤의 대답 회고(4장 star_answer 회수) →
+ * 불이 살아나면 하란을 떠나던 날의 회고(9장 haran_depart 회수) →
  * 할아버지 곁에 앉기: 8장 막간의 반응을 기억하는 첫 마디(esau_heart_1 회수) · 니므롯 이야기로 끝 →
  * esau_heart_2 선택 → 활과 화살통 메기(운반) → 결과 장면.
  */
@@ -45,7 +46,14 @@ export function setupCh10(r: Rig): void {
       r.sfx(breaths >= 4 ? 'kindling_fire' : 'fire_ignite');
       refresh();
     },
-    done: () => { if (stage === 0) { stage = 1; flare(c, 1); refresh(); } },
+    done: () => {
+      if (stage !== 0) return;
+      stage = 1;
+      flare(c, 1);
+      // 회수: 불이 다시 살아난 자리에서 하란을 떠나던 날을 돌아본다 (9장 haran_depart — 2권에서도 한 번 더 회수)
+      r.say(r.payoff('haran_depart'));
+      refresh();
+    },
   });
   let recalled = false;
   r.add('revive_fire', HEARTH, {

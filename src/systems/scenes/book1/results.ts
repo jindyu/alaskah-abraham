@@ -7,7 +7,7 @@ import { createFrameTransition } from '../frame/frameTransition';
 import { setChapterTimeOfDay } from '../../../game/atmosphere';
 import type { SceneContext } from './book1Scenes';
 import {
-  SceneCast, CamGlide, camAt, closeScene, emote, ensureStage, glideStep, openScene, pose, track, aim, turnTo, walkStep, weave, p3, setP3,
+  SceneCast, CamGlide, camAt, closeScene, cutRoof, emote, zoomTo, ensureStage, glideStep, openScene, pose, track, aim, turnTo, walkStep, weave, p3, setP3,
 } from './sceneKit';
 import {
   CARVED_IDOL_INDEX, buildSilhouette, dropBurnedCords, dropGarment, eyeDepthOf, figurineOf, fireFlare, keepsakeOf, markIdol, optionIndex, placeKeepsake, wearHideCloak,
@@ -53,8 +53,9 @@ function ch0(c: SceneContext): Step[] {
   const T = { hx: -2.4, hz: -1.0, tx: 2.6, tz: 0.2, ty: 0.16, sx: -2.6, sz: -3.6, fx: 2.6, fz: 0.6 };
   const cam = new CamGlide();
   const back = new CamGlide();
+  // 결과 대사: 0 니므롯의 그림자 한 줄 · 1 아브라함이 이름을 부름
   return weave(S.result.lines, {
-    1: [
+    0: [
       { do: () => {
         pose(cast.a.abraham, 'point_accuse');
         turnTo(cast.a.abraham, T.fx, T.fz);
@@ -72,7 +73,7 @@ function ch0(c: SceneContext): Step[] {
       } },
       { animate: 1.8, frame: (p: number) => { cam.apply(c, p * p * (3 - 2 * p)); setWallShadowGrowth(c, p); } },
     ],
-    2: [
+    1: [
       { do: () => {
         sfx(c, stingerOf(S));
         pose(cast.a.esau, 'kneel');
@@ -256,6 +257,11 @@ function idolPos(c: SceneContext, i: number, out: { x: number; y: number; z: num
   if (g) setP3(out, g.position.x, g.position.y, g.position.z);
 }
 
+/** 공방 본채 지붕을 걷는다 — 안의 선반·큰 신상·인물이 지붕에 가리지 않게 (무대 ur.ts: 본채 x±6.2, z -10.6~-3.4, 지붕 y 3.4) */
+function openWorkshop(c: SceneContext, hold = false): void {
+  cutRoof(c, -6.6, 6.6, -11.0, -3.1, 3.15, hold);
+}
+
 function ch3(c: SceneContext, getPick: GetPick): Step[] {
   const S = spec(3);
   const cast = new SceneCast();
@@ -271,28 +277,31 @@ function ch3(c: SceneContext, getPick: GetPick): Step[] {
     { do: () => {
       ensureStage(c, 'ur_workshop');
       openScene(c, cast);
+      openWorkshop(c);
       idolPos(c, CARVED_IDOL_INDEX, I);
       const depth = eyeDepthOf(getPick('craft_eyes'));
       if (depth) markIdol(c, CARVED_IDOL_INDEX, depth);
-      cast.spawn(c, 'abram', 'abram_young', I.x, I.z + 0.9, { face: Math.PI, pose: 'offer' });
-      cast.spawn(c, 'terah', 'terah', I.x + 3.6, I.z + 2.8);
+      cast.spawn(c, 'abram', 'abram_young', I.x + 0.2, I.z + 0.9, { face: Math.PI, pose: 'offer' });
+      cast.spawn(c, 'terah', 'terah', I.x + 3.4, I.z + 2.6);
       turnTo(cast.a.terah, I.x, I.z + 1);
       sfx(c, 'foley_jar_place');
-      camAt(c, I.x, I.y + 0.6, I.z, 34, 1.0);
+      // 선반의 신상 얼굴 클로즈 (지붕을 걷어 위에서 들여다본다)
+      camAt(c, I.x, I.y + 0.5, I.z + 0.3, 46, 1.0);
     } },
     { wait: 0.8 },
     { do: () => {
       // 신상을 올려놓고 돌아선다 (선반 삐걱)
       pose(cast.a.abram, 'stand');
-      turnTo(cast.a.abram, I.x + 3.6, I.z + 2.8);
+      turnTo(cast.a.abram, I.x + 3.4, I.z + 2.6);
       sfx(c, 'wood_chest_close');
-      aim(cast, terahWalk, I.x + 1.1, 0, I.z + 1.5);
-      pull.set(I.x, I.y + 0.6, I.z, I.x + 0.5, 1.1, I.z + 1.3).tilt(34, 30).framing(1.0, 1.15);
+      aim(cast, terahWalk, I.x + 1.4, 0, I.z + 1.5);
+      // → 선반·큰 신상·두 사람이 한 화면에 드는 투샷
+      pull.set(I.x, I.y + 0.5, I.z + 0.3, I.x + 1.6, 1.0, I.z + 1.0).tilt(46, 40).framing(1.0, 1.0);
     } },
     walkStep(c, cast, [terahWalk], 1.6, pull),
     { do: () => {
       // 데라가 끌을 내려놓는다
-      turnTo(cast.a.terah, I.x, I.z + 0.9);
+      turnTo(cast.a.terah, I.x + 0.2, I.z + 0.9);
       sfx(c, 'foley_jar_place');
     } },
   ], [
@@ -360,54 +369,106 @@ function ch4(c: SceneContext): Step[] {
 // ─────────────────────────────────────────────────────────────
 // 5장 · 도끼 — 아침, 부서진 조각 사이의 데라
 // ─────────────────────────────────────────────────────────────
-function ch5(c: SceneContext, getPick: GetPick): Step[] {
+/** 5장 아침의 자리: 큰 신상(L) 곁의 아브람, 문에서 들어와 멈춰 선 데라 */
+function morningSpots(c: SceneContext, L: { x: number; y: number; z: number }): void {
+  idolPos(c, 99, L);
+}
+const M_ABRAM = { dx: 1.2, dz: 1.7 };
+const M_TERAH = { dx: -0.6, dz: 3.0 };
+
+/**
+ * 5장 「아침」(상호작용 morning) — 발견은 여기서 한 번: 밤 → 아침 디졸브, 데라가 문을 열고 들어와 부서진 조각 사이에 멈춰 선다,
+ * 그리고 데라의 물음(명세 morning.lines). 주인공(아브람)은 숨기지 않고 큰 신상 곁에 세운다.
+ * 끝나도 데라는 그 자리에 남는다 (이어지는 terah_answer 선택과 결과 장면이 같은 자리에서 이어진다 — 결과는 데라를 다시 들이지 않는다).
+ */
+export function createTerahMorningSteps(c: SceneContext, getPick: GetPick): Step[] {
+  void getPick; // 갈래에 따라 달라지지 않는다
   const S = spec(5);
+  const lines = S.interactions.find((i) => i.id === 'morning')?.lines ?? [];
   const cast = new SceneCast();
   const L = p3(0, 0, -9.2);
   const enter = track('terah');
-  const grab = track('terah');
   const dolly = new CamGlide();
-  return weave(S.result.lines, {
-    0: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); } }],
-    // 데라가 두려움에 아들의 손목을 붙잡는다 (마지막 줄 뒤)
-    1: [
-      { do: () => aim(cast, grab, L.x + 0.6, 0, L.z + 1.5) },
-      walkStep(c, cast, [grab], 0.6, undefined, null),
-      { do: () => {
-        // 데라가 아브람의 손목을 붙잡는다
-        pose(cast.a.terah, 'offer');
-        turnTo(cast.a.terah, L.x + 1.1, L.z + 1.0);
-        turnTo(cast.a.abram, L.x + 0.6, L.z + 1.5);
-        sfx(c, 'foley_rope_tie');
-      } },
-    ],
-  }, [
+  return weave(lines, {}, [
     { do: () => {
       ensureStage(c, 'ur_workshop');
-      openScene(c, cast);
-      idolPos(c, 99, L);
-      const depth = eyeDepthOf(getPick('craft_eyes'));
-      if (depth) markIdol(c, CARVED_IDOL_INDEX, depth);
+      cast.begin();
+      c.hud.cinematicTitle = null;
+      openWorkshop(c, true);
+      morningSpots(c, L);
       // 밤 → 아침 디졸브 (하늘·해·안개도 아침으로)
       c.hud.flash({ r: 1, g: 0.86, b: 0.62, a: 0.85 }, 1.4);
       setChapterTimeOfDay('morning', 2);
-      cast.spawn(c, 'abram', 'abram_young', L.x + 1.1, L.z + 1.0, { face: 0 });
-      cast.spawn(c, 'terah', 'terah', L.x, L.z + 5.6, { face: Math.PI });
-      camAt(c, L.x, 1.0, L.z + 1.2, 36, 1.0);
+      const pl = c.player;
+      pl.root.position.set(L.x + M_ABRAM.dx, 0, L.z + M_ABRAM.dz);
+      pl.face(Math.atan2(M_TERAH.dx - M_ABRAM.dx, M_TERAH.dz - M_ABRAM.dz));
+      cast.spawn(c, 'terah', 'terah', L.x, L.z + 5.8, { face: Math.PI });
+      // 도끼를 쥔 큰 신상
+      camAt(c, L.x, 1.6, L.z + 0.2, 46, 1.0);
     } },
-    { wait: 1.0 },
+    { wait: 1.2 },
     { do: () => {
       sfx(c, 'wood_door_open');
-      aim(cast, enter, L.x - 0.4, 0, L.z + 2.4);
-      // 도끼를 쥔 큰 신상의 그림자 → 데라 얼굴로 돌리 인
-      dolly.set(L.x, 1.0, L.z + 1.2, L.x - 0.4, 1.5, L.z + 2.4).tilt(36, 28);
+      aim(cast, enter, L.x + M_TERAH.dx, 0, L.z + M_TERAH.dz);
+      // 도끼를 쥔 큰 신상 → 들어서는 데라의 얼굴로 돌리 인
+      dolly.set(L.x, 1.6, L.z + 0.2, L.x + M_TERAH.dx + 0.2, 1.3, L.z + M_TERAH.dz - 0.2).tilt(46, 38).framing(1.0, 1.0);
     } },
-    walkStep(c, cast, [enter], 1.8, dolly),
+    walkStep(c, cast, [enter], 2.0, dolly),
     { do: () => {
       pose(cast.a.terah, 'cower');
       emote(cast.a.terah, '!');
       sfx(c, 'footstep_stone_02');
     } },
+    { wait: 0.5 },
+  ], [
+    // 데라를 남겨 둔 채 끝난다 — 선택하는 동안 두 사람이 마주 선 공방 (카메라는 주인공=아브람 곁으로 돌아온다)
+    { wait: 0.4 },
+  ]);
+}
+
+function ch5(c: SceneContext, getPick: GetPick): Step[] {
+  const S = spec(5);
+  const cast = new SceneCast();
+  const L = p3(0, 0, -9.2);
+  const grab = track('terah');
+  const two = new CamGlide();
+  return weave(S.result.lines, {
+    0: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); sfx(c, 'footstep_stone_01'); } }],
+    // 데라가 두려움에 아들의 손목을 붙잡는다 (마지막 줄 뒤)
+    1: [
+      { do: () => {
+        aim(cast, grab, L.x + M_ABRAM.dx - 0.5, 0, L.z + M_ABRAM.dz + 0.5);
+        two.set(L.x - 0.6, 1.1, L.z + 1.2, L.x + 0.2, 1.1, L.z + 1.6).tilt(40, 34).framing(1.05, 1.0);
+      } },
+      walkStep(c, cast, [grab], 0.7, two, null),
+      { do: () => {
+        // 데라가 아브람의 손목을 붙잡는다
+        pose(cast.a.terah, 'offer');
+        turnTo(cast.a.terah, L.x + M_ABRAM.dx, L.z + M_ABRAM.dz);
+        turnTo(cast.a.abram, L.x + M_ABRAM.dx - 0.5, L.z + M_ABRAM.dz + 0.5);
+        sfx(c, 'foley_rope_tie');
+        c.renderer.shake(0.06, 0.2);
+      } },
+    ],
+  }, [
+    { do: () => {
+      // 아침 장면(createTerahMorningSteps)에서 이미 들어와 멈춰 선 데라 — 같은 자리에서 이어진다 (다시 들이지 않는다)
+      ensureStage(c, 'ur_workshop');
+      openScene(c, cast);
+      openWorkshop(c);
+      morningSpots(c, L);
+      // 3장에서 깎은 신상의 눈 표식 (부서지지 않고 남은 채 보일 때)
+      const depth = eyeDepthOf(getPick('craft_eyes'));
+      if (depth) markIdol(c, CARVED_IDOL_INDEX, depth);
+      setChapterTimeOfDay('morning', 0);
+      cast.spawn(c, 'abram', 'abram_young', L.x + M_ABRAM.dx, L.z + M_ABRAM.dz);
+      turnTo(cast.a.abram, L.x + M_TERAH.dx, L.z + M_TERAH.dz);
+      cast.spawn(c, 'terah', 'terah', L.x + M_TERAH.dx, L.z + M_TERAH.dz, { pose: 'cower' });
+      turnTo(cast.a.terah, L.x + M_ABRAM.dx, L.z + M_ABRAM.dz);
+      // 선반(왼쪽)·도끼를 쥔 큰 신상(가운데 뒤)·두 사람이 한 화면
+      camAt(c, L.x - 0.6, 1.1, L.z + 1.2, 40, 1.05);
+    } },
+    { wait: 0.6 },
   ], [
     { do: () => sfx(c, stingerOf(S)) },
     { wait: 1.2 },
@@ -487,6 +548,11 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
   const S = spec(7);
   const cast = new SceneCast();
   const F = { px: 0, py: 0.6, pz: -3.5, rx: 3.4, ry: 2.4, rz: -3.5, sx: 0, sy: 4.4, sz: -11.4, vx: -9.2, vy: 1.2, vz: 0.5 };
+  /** 관람 테라스의 가족 자리 (무대 furnace.ts family — 없으면 데라 자리에서 떨어뜨린 옛 배치) */
+  const FAM = {
+    terah: p3(-9.3, 1.2, 0.6), haran: p3(-10.6, 1.2, -1.5), sarai: p3(-10.3, 1.2, 2.9), lot: p3(-10.8, 1.2, 4.3),
+    oldman: p3(-10.9, 1.2, -3.0), guard: p3(-9.4, 1.2, -3.0),
+  };
   const customerTag = getPick('customer_answer');
   const oldMan = payoffBeats('customer_answer', 7, customerTag);
   /** 「나이를 물음」 갈래: 기적 뒤 노인이 품의 신상을 발치에 내려놓는다 (자막 없이 동작으로) */
@@ -504,13 +570,23 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
   const drag1 = track('haran');
   const drag2 = track('g3');
   const dragCam = new CamGlide();
+  /** 데라 단독 샷: 얼굴 높이에 바짝 (2배 확대), 곁의 식구·경비는 화면 밖으로 비킨다 */
+  const terahAlone = (): void => {
+    const t = cast.a.terah;
+    if (!t) return;
+    for (const k of ['sarai', 'lot', 'oldman', 'g3']) { const a = cast.a[k]; if (a) a.root.visible = false; }
+    zoomTo(c, 3);
+    camAt(c, t.root.position.x + 0.1, F.vy + 1.75, t.root.position.z, 26, 1.0);
+  };
 
   // 3장 손님(customer_answer) 회수: 던지기 전, 군중 속 노인의 한 줄 — 하란으로 치닫는 흐름을 끊지 않는다
   const oldManSteps: Step[] = [];
   if (oldMan.length > 0) {
     oldManSteps.push({ do: () => {
       const o = cast.a.oldman;
-      if (o) camAt(c, o.root.position.x, F.vy + 1.3, o.root.position.z, 28, 1.0);
+      // 군중 속 노인 한 사람 (2배 근접, 얼굴이 카메라 쪽)
+      zoomTo(c, 2);
+      if (o) { turnTo(o, o.root.position.x + 2, o.root.position.z + 5); camAt(c, o.root.position.x + 0.2, F.vy + 1.5, o.root.position.z, 30, 1.0); }
       emote(o, '...');
       sfx(c, 'crowd_murmur');
     } });
@@ -521,10 +597,13 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
     0: [
       ...oldManSteps,
       { do: () => {
+        // 가마 위 경사로의 아브람을 2배 근접으로 — 던져지는 동안 화면 가운데에 머문다
+        zoomTo(c, 2);
+        camAt(c, F.rx - 0.2, F.ry + 0.9, F.rz, 34, 1.0);
         aim(cast, throwA, F.px, F.py, F.pz);
         aim(cast, throw1, F.px + 1.4, F.ry, F.pz + 0.6);
         aim(cast, throw2, F.px + 1.4, F.ry, F.pz - 0.6);
-        toPit.set(F.rx, F.ry + 0.6, F.rz, F.px, 1.4, F.pz).tilt(26, 28);
+        toPit.set(F.rx - 0.2, F.ry + 0.9, F.rz, F.px, F.py + 0.9, F.pz).tilt(34, 42).framing(1.0, 1.0);
       } },
       walkStep(c, cast, [throwA, throw1, throw2], 1.3, toPit, null),
       { do: () => {
@@ -542,9 +621,9 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       } },
     ],
     1: [
-      // 사흘: 하늘빛 3단 디졸브 — 자막 대신 바람과 잦아드는 불 소리
+      // 사흘: 하늘빛 3단 디졸브 — 자막 대신 바람과 잦아드는 불 소리. 카메라는 불 속(가마 한가운데)을 내려다본다
       { do: () => {
-        camAt(c, F.px, 1.6, F.pz + 1.5, 24, 1.3);
+        camAt(c, F.px, F.py + 0.9, F.pz, 42, 1.0);
         c.hud.flash({ r: 0.08, g: 0.1, b: 0.25, a: 0.9 }, 0.8);
         c.audio.playAmbience('amb_fire_aftermath', 2.0);
         sfx(c, 'bush_rustle');
@@ -559,10 +638,9 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         if (ab) { ab.root.visible = true; ab.root.position.set(F.px - 0.5, F.py, F.pz); }
         pose(ab, 'bound');
         sfx(c, 'fire_protection');
-        camAt(c, F.px, 1.3, F.pz, 28, 1.0);
       } },
       { animate: 2.0, frame: (p: number) => {
-        // 불 속 그림자 하나가 천천히 오간다
+        // 불 속 그림자 하나가 천천히 오간다 (화면 가운데 ±1)
         const ab = cast.a.abram;
         if (!ab) return;
         const dt = Math.max(0, (p - pace[0]) * 2.0);
@@ -575,7 +653,8 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       } },
       { do: () => {
         aim(cast, walkOut, F.px, 0, F.pz + 2.7);
-        outCam.set(F.px, 1.3, F.pz, F.px, 0.9, F.pz + 2.5).tilt(28, 34);
+        // 걸어 나오는 아브람을 따라 카메라도 가마 입구 앞으로 (늘 화면 가운데)
+        outCam.set(F.px, F.py + 0.9, F.pz, F.px, 1.0, F.pz + 2.6).tilt(42, 30).framing(1.0, 1.0);
       } },
       walkStep(c, cast, [walkOut], 2.2, outCam, null),
       { do: () => {
@@ -584,22 +663,23 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         dropBurnedCords(c, F.px + 0.35, 0, F.pz + 2.95);
         c.particles?.emit('dissolve_sparks', F.px, 0.8, F.pz + 2.7, 18);
         sfx(c, 'foley_cloth_rustle');
-        camAt(c, F.px + 0.2, 0.4, F.pz + 2.9, 46, 1.0);
+        camAt(c, F.px + 0.2, 0.5, F.pz + 2.9, 46, 1.0);
       } },
     ],
     2: [
+      { do: () => zoomTo(c, 1) },
       ...(oldManDrops ? [
         { do: () => {
           // 노인이 품의 신상을 슬며시 발치에 내려놓는다 (3장 「나이를 물음」)
           const o = cast.a.oldman;
-          if (o) camAt(c, o.root.position.x, F.vy + 1.0, o.root.position.z, 30, 1.0);
+          if (o) camAt(c, o.root.position.x + 0.4, F.vy + 1.0, o.root.position.z, 30, 1.0);
           pose(o, 'kneel');
           sfx(c, 'foley_jar_place');
         } },
         { wait: 1.2 },
       ] as Step[] : []),
       { do: () => {
-        camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.1);
+        camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.0);
         sfx(c, 'crowd_murmur');
         aim(cast, back, F.sx, F.sy, F.sz - 0.7);
       } },
@@ -612,24 +692,26 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
     ],
     3: [{ do: () => {
       pose(cast.a.nimrod, 'point_accuse');
-      turnTo(cast.a.nimrod, F.vx, F.vz);
-      camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.1);
+      turnTo(cast.a.nimrod, FAM.terah.x, FAM.terah.z);
+      camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.0);
     } }],
     4: [
       { do: () => {
-        aim(cast, step, F.vx + 0.3, F.vy, F.vz - 0.3); // 관람 난간(x≈vx+0.5) 안쪽
-        camAt(c, F.vx + 0.6, F.vy + 1.2, F.vz, 30, 1.1);
+        // 데라가 난간 앞으로 한 걸음 — 가족석 한가운데, 곁의 식구와 떨어져 선다
+        aim(cast, step, FAM.terah.x + 0.3, F.vy, FAM.terah.z - 0.2);
+        camAt(c, FAM.terah.x + 0.3, F.vy + 1.1, FAM.terah.z - 0.6, 26, 1.0);
       } },
       walkStep(c, cast, [step], 0.8),
       { do: () => { turnTo(cast.a.terah, F.sx, F.sz); pose(cast.a.terah, 'offer'); } },
     ],
     5: [
       { do: () => {
-        // 다시 달군 가마 — 불 소리가 돌아온다
+        // 하란이 끌려 나오는 순간부터 판결의 곡을 거둔다 — 가마의 불 소리만 (명세 direction)
+        c.audio.stopBgm(1.2);
         c.audio.playAmbience(S.audio.ambience, 1.5);
         aim(cast, drag1, F.px - 2.0, 0, F.pz + 2.2);
         aim(cast, drag2, F.px - 2.6, 0, F.pz + 2.4);
-        dragCam.set(F.vx + 0.6, F.vy + 1.2, F.vz, F.px - 2.2, 1.2, F.pz + 2.3).tilt(28, 28).framing(1.1, 1.2);
+        dragCam.set(FAM.haran.x + 0.6, F.vy + 1.1, FAM.haran.z, F.px - 2.2, 1.1, F.pz + 2.3).tilt(28, 30).framing(1.0, 1.0);
       } },
       walkStep(c, cast, [drag1, drag2], 2.0, dragCam),
       { do: () => {
@@ -638,20 +720,29 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       } },
     ],
     6: [{ do: () => turnTo(cast.a.haran, F.sx, F.sz) }],
-    7: [{ do: () => {
-      // 여기서부터 카메라는 불길 쪽을 보지 않고 데라의 얼굴에 머문다
-      const t = cast.a.terah;
-      if (t) camAt(c, t.root.position.x + 0.3, F.vy + 1.3, t.root.position.z + 0.2, 36, 1.0);
-    } }, { do: () => {
+    // 여기서부터 카메라는 불길 쪽을 보지 않고 데라 한 사람의 얼굴에 머문다 (단독 샷)
+    7: [{ do: terahAlone }, { do: () => {
       const h = cast.a.haran, g = cast.a.g3;
       if (h) h.root.visible = false;
       if (g) g.root.visible = false;
       // 아브람 때의 fire_burst 와 다른 소리 — 화면 밖에서 불이 확 붙는 소리만
       sfx(c, 'fire_ignite');
       pose(cast.a.terah, 'cower');
+      // 얼굴이 카메라를 향하게 (불은 화면 밖 오른쪽) — 데라의 얼굴만 본다
+      const t = cast.a.terah;
+      if (t) turnTo(t, t.root.position.x + 2.5, t.root.position.z + 5);
     } }],
     // 데라는 불 앞에 무릎 꿇은 채 — 서술 대신 3초 정적이 말한다
-    8: [{ do: () => { sfx(c, stingerOf(S)); pose(cast.a.terah, 'kneel'); emote(cast.a.terah, '...', 3); } }],
+    8: [{ do: () => {
+      sfx(c, stingerOf(S));
+      pose(cast.a.terah, 'kneel');
+      emote(cast.a.terah, '...', 3);
+      const t = cast.a.terah;
+      if (t) {
+        turnTo(t, t.root.position.x + 1.0, t.root.position.z + 5);
+        camAt(c, t.root.position.x + 0.1, F.vy + 1.45, t.root.position.z, 30, 1.0);
+      }
+    } }],
   }, [
     { do: () => {
       ensureStage(c, 'ur_furnace');
@@ -665,6 +756,11 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
           sx: fd.throne.seatPos.x, sy: fd.throne.seatPos.y, sz: fd.throne.seatPos.z,
           vx: fd.spectatorSpot.x, vy: fd.spectatorSpot.y, vz: fd.spectatorSpot.z,
         });
+        const fam = (fd as { family?: Record<keyof typeof FAM, { x: number; y: number; z: number }> }).family;
+        if (fam) for (const k of Object.keys(FAM) as Array<keyof typeof FAM>) if (fam[k]) setP3(FAM[k], fam[k].x, fam[k].y, fam[k].z);
+      } else {
+        // 무대 세부가 없으면(테스트 대역) 데라 자리 둘레로
+        setP3(FAM.terah, F.vx, F.vy, F.vz);
       }
       c.audio.playBgm('bgm_judgment_fire');
       c.audio.playAmbience('amb_furnace');
@@ -674,20 +770,21 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       cast.spawn(c, 'abram', 'abram_young', F.rx, F.rz, { y: F.ry, face: -Math.PI / 2, pose: 'bound' });
       cast.spawn(c, 'exec1', 'guard', F.rx + 0.8, F.rz + 0.6, { y: F.ry, face: -Math.PI / 2, prop: 'spear' });
       cast.spawn(c, 'exec2', 'guard', F.rx + 0.8, F.rz - 0.6, { y: F.ry, face: -Math.PI / 2 });
-      cast.spawn(c, 'terah', 'terah', F.vx, F.vz - 0.2, { y: F.vy, face: Math.PI * 0.35, pose: 'pray' });
-      cast.spawn(c, 'haran', 'haran', F.vx, F.vz - 1.2, { y: F.vy, face: Math.PI * 0.35 });
-      cast.spawn(c, 'sarai', 'sarai', F.vx, F.vz + 0.8, { y: F.vy, face: Math.PI * 0.35, pose: 'pray' });
-      cast.spawn(c, 'lot', 'lot_young', F.vx - 0.3, F.vz + 1.7, { y: F.vy, face: Math.PI * 0.35, pose: 'kneel' });
-      cast.spawn(c, 'g3', 'guard', F.vx + 0.1, F.vz - 2.1, { y: F.vy, face: Math.PI / 2, prop: 'spear' });
-      if (oldMan.length > 0) cast.spawn(c, 'oldman', 'stranger', F.vx - 0.5, F.vz + 2.6, { y: F.vy, face: Math.PI * 0.4 });
-      camAt(c, F.rx, F.ry + 0.6, F.rz, 26, 1.1);
+      const face = Math.PI * 0.4;
+      cast.spawn(c, 'terah', 'terah', FAM.terah.x, FAM.terah.z, { y: FAM.terah.y, face, pose: 'pray' });
+      cast.spawn(c, 'haran', 'haran', FAM.haran.x, FAM.haran.z, { y: FAM.haran.y, face });
+      cast.spawn(c, 'sarai', 'sarai', FAM.sarai.x, FAM.sarai.z, { y: FAM.sarai.y, face, pose: 'pray' });
+      cast.spawn(c, 'lot', 'lot_young', FAM.lot.x, FAM.lot.z, { y: FAM.lot.y, face, pose: 'kneel' });
+      cast.spawn(c, 'g3', 'guard', FAM.guard.x, FAM.guard.z, { y: FAM.guard.y, face: Math.PI / 2, prop: 'spear' });
+      if (oldMan.length > 0) cast.spawn(c, 'oldman', 'stranger', FAM.oldman.x, FAM.oldman.z, { y: FAM.oldman.y, face });
+      camAt(c, F.rx - 0.2, F.ry + 0.9, F.rz, 30, 1.0);
     } },
     { wait: 0.8 },
   ], [
     // 데라의 마지막 줄 뒤 3초 정적
     { do: () => c.audio.stopBgm(1.5) },
     { wait: 3.0 },
-    { do: () => closeScene(c, cast) },
+    { do: () => { zoomTo(c, 1); closeScene(c, cast); } },
   ]);
 }
 
@@ -1042,7 +1139,7 @@ function ch11(c: SceneContext): Step[] {
 // ─────────────────────────────────────────────────────────────
 // 12장 · 장막 · 붉은 죽 — 언덕 위 불 꺼진 장막으로 카메라, 검은 화면 마지막 줄
 // ─────────────────────────────────────────────────────────────
-function ch12(c: SceneContext): Step[] {
+function ch12(c: SceneContext, getPick: GetPick): Step[] {
   const S = spec(12);
   const cast = new SceneCast();
   const K = { px: 0, pz: -0.2, jx: -1.4, jz: 0.5, ex: 1.0, ez: 0.5, dx: 12, dy: 4, dz: -21 };
@@ -1054,8 +1151,12 @@ function ch12(c: SceneContext): Step[] {
     for (const d of dimmed) d.light.intensity = d.was;
     dimmed.length = 0;
   };
+  // 12장 esau_oath (명세 result.byChoice): 「가볍게 여겼더라」 바로 뒤, 맹세한 방식에 따라 한 줄
+  const bc = S.result.byChoice;
+  const oathTag = bc ? getPick(bc.choice) : undefined;
+  const oath = bc && oathTag ? bc.lines[oathTag] ?? [] : [];
   return weave(S.result.lines, {
-    1: [{ do: () => {
+    1: [...beatSteps(oath), { do: () => {
       // 야곱이 남은 죽을 그릇에 덜어 덮는다
       pose(cast.a.jacob, 'offer');
       turnTo(cast.a.jacob, K.ex, K.ez);
@@ -1065,7 +1166,7 @@ function ch12(c: SceneContext): Step[] {
     2: [
       { do: () => {
         aim(cast, look, K.ex + 1.0, 0, K.ez - 1.4);
-        sfx(c, 'horse_gallop');
+        sfx(c, 'foley_cloth_rustle');
       } },
       walkStep(c, cast, [look], 1.2),
       { do: () => {

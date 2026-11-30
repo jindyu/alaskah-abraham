@@ -131,7 +131,7 @@ async function captureChapter(browser, ch, portrait) {
     const ids = await evalRetry(page, () => window.__abraham.interactionIds());
     const cur = (await st(page)).chapter;
     if (cur !== ch) { note(ch, 'left_chapter_without_result', `now ch${cur}`); break; }
-    for (const id of ids.filter((x) => !/_(done|end)$/.test(x))) {
+    for (const id of ids.filter((x) => !/_(done|end)$/.test(x) && !x.includes('#'))) {
       if ((!forcePass && await kitKind(page)) || await cutTag(page) || await evalRetry(page, () => window.__qa.pending)) break;
       await evalRetry(page, (i) => window.__abraham.activate(i), id); acts++;
       await sleep(180);
@@ -160,7 +160,7 @@ async function captureResume(browser, ch) {
   // 상호작용 2~3개만 진행(장 끝내지 않게), kit 가 걸리면 풀게 둔다
   const ids = await evalRetry(page, () => window.__abraham.interactionIds());
   let done = 0;
-  for (const id of ids.filter((x) => !/_(done|end)$/.test(x))) {
+  for (const id of ids.filter((x) => !/_(done|end)$/.test(x) && !x.includes('#'))) {
     if (done >= 3) break;
     await evalRetry(page, (i) => window.__abraham.activate(i), id);
     await sleep(250);
@@ -182,11 +182,11 @@ async function captureResume(browser, ch) {
   // 카드는 2초만 뜬다 — 문서가 열리자마자 토스트 문구를 기록해 둔다
   await page.evaluateOnNewDocument(() => {
     window.__toastLog = [];
-    setInterval(() => { const h = window.__AGY_DEBUG__?.hud; const t = h?.activeDialogue?.text; if (t && !window.__toastLog.includes(t)) window.__toastLog.push(t); }, 30);
+    setInterval(() => { const h = window.__AGY_DEBUG__?.hud; const rc = h?.resumeCard; const t = rc ? [rc.title, rc.task, rc.age].filter(Boolean).join(' / ') : h?.activeDialogue?.text; if (t && !window.__toastLog.includes(t)) window.__toastLog.push(t); }, 30);
   });
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded' });
   await waitFor(page, () => !!window.__abraham?.state, { timeout: 20000 });
-  await waitFor(page, () => !!window.__AGY_DEBUG__?.hud?.activeDialogue, { timeout: 3000, interval: 30 });
+  await waitFor(page, () => !!(window.__AGY_DEBUG__?.hud?.resumeCard || window.__AGY_DEBUG__?.hud?.activeDialogue), { timeout: 3000, interval: 30 });
   await page.screenshot({ path: path.join(OUT, `resume_ch${nn(ch)}_card.png`) }); // 카드가 뜨자마자
   await waitFrames(page, 8);
   const stAfter = await st(page);

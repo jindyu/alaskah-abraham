@@ -174,6 +174,7 @@ export class StageManager {
     if (this.currentStage?.palaceDetails) {
       this.currentStage.palaceDetails.updateAnimations(dt, time);
     }
+    if (this.currentStage?.furnaceDetails) this.currentStage.furnaceDetails.updateAnimations(dt, time);
     if (this.currentStage?.esauCampDetails) {
       this.currentStage.esauCampDetails.updateAnimations(dt, time);
     }

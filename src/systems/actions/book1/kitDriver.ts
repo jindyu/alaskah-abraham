@@ -7,7 +7,8 @@ import { noteError } from '../../../core/diagnostics';
  * 손맛 kit 구동기 (1권 장 논리 WP5). 프레임 루프가 tickBook1Kits 를 매 프레임 한 번 부른다.
  *
  * - 자리 둘: focus(멈춰 서서 하는 kit — 타이밍·충전·길게 누르기·순서·고르기·카드)와 mobile(걸으면서 하는 kit — 순찰 은신·걸음).
- *   focus 가 돌면 mobile 은 멈춘다 (예: 7장 결박된 걸음 중 기도).
+ *   focus 가 돌면 mobile 은 멈추고 플레이어 걸음은 0 이다 (예: 7장 결박된 걸음 중 기도). focus 가 끝나면 mobile 의 속도 배율(결박 0.35)로 돌아간다.
+ * - 화자 있는 대사가 떠 있을 때 누른 E·Space 는 대사 몫이다 (input.ts 가 swallowKitPress 로 알린다) — kit 판정으로 들어가지 않는다.
  * - 입력은 창 키 이벤트를 직접 듣는다 (E·Space 길게 누르기, 숫자 1~9, Enter, ←/→) — 화자 대사 넘기기와 겹쳐도 kit 입력이 빠지지 않게.
  *   화면 탭은 hud 미니게임 칸(minigameHit) → 항목 고르기, 패널 위 누름 → E 와 같음.
  * - kit 를 건 상호작용(sentinel)이 장 전환으로 사라지면 kit 도 멈춘다 (다음 장으로 새지 않게).
@@ -45,7 +46,7 @@ const input = createKitInput();
 const K_HELD = 0, K_PRESS = 1, K_RELEASE = 2, K_CONFIRM = 3, K_PICK = 4, K_MOVE = 5, K_TOUCH = 6;
 const keys = new Int8Array(7);
 
-let hudRef: { minigame: MinigameState | null; activeDialogue?: unknown; canvas?: { getBoundingClientRect(): { left: number; top: number; width: number } }; uiW?: number } | null = null;
+let hudRef: { minigame: MinigameState | null; canvas?: { getBoundingClientRect(): { left: number; top: number; width: number } }; uiW?: number } | null = null;
 let playerRef: { speedMul: number } | null = null;
 let listening = false;
 /** 미니게임 위젯의 칸·패널 (HUD 모듈 — 브라우저에서 리스너를 걸 때 늦게 불러온다: 테스트·순수 모듈이 DOM 을 끌어오지 않게) */
@@ -54,11 +55,30 @@ let tapApi: { minigameHit(x: number, y: number): number; minigameRect: { x: numb
 /** 미니게임 칸 API 를 직접 건다 (테스트 — 브라우저에서는 listen() 이 늦게 불러온다) */
 export function setKitTapApi(api: typeof tapApi): void { tapApi = api; }
 
+/**
+ * 이번 E·Space 누름은 대사가 가져갔다 (input.ts 가 같은 keydown 안에서 kit 리스너보다 먼저 부른다).
+ * 다음 E 눌림 하나를 버리고, 그 키를 뗄 때까지 길게 누르기도 세지 않는다. 다음 프레임까지 kit 리스너가 받지 않으면 저절로 풀린다
+ */
+let swallowNext = false;
+/** 대사가 가져간 누름을 아직 떼지 않았다 (그동안 held 아님, 뗄 때 release 도 없음) */
+let swallowHeld = false;
+
+/** 화자 있는 대사가 E·Space 를 가져갔을 때 부른다 — 그 누름은 kit 판정이 아니다 */
+export function swallowKitPress(): void { if (active()) swallowNext = true; }
+
 /** 키 입력 하나를 kit 입력에 반영한다 (창 리스너와 테스트가 같이 쓴다) */
 export function kitKey(code: string, down: boolean, repeat = false): void {
   if (code === 'KeyE' || code === 'Space') {
-    if (down) { if (!repeat && !keys[K_HELD]) keys[K_PRESS] = 1; keys[K_HELD] = 1; }
-    else { if (keys[K_HELD]) keys[K_RELEASE] = 1; keys[K_HELD] = 0; }
+    if (down) {
+      if (swallowNext && !repeat) { swallowNext = false; swallowHeld = true; return; }
+      if (swallowHeld) return;
+      if (!repeat && !keys[K_HELD]) keys[K_PRESS] = 1;
+      keys[K_HELD] = 1;
+    } else {
+      if (swallowHeld) { swallowHeld = false; return; }
+      if (keys[K_HELD]) keys[K_RELEASE] = 1;
+      keys[K_HELD] = 0;
+    }
     return;
   }
   if (!down || repeat) return;
@@ -71,7 +91,14 @@ export function kitKey(code: string, down: boolean, repeat = false): void {
   }
 }
 
-/** 화면 탭 (UI 좌표). 칸을 누르면 그 항목, 패널을 누르면 E 와 같음. 처리했으면 true */
+/** UI 좌표가 지금 떠 있는 kit 위젯 위인가 — 그 누름은 kit 몫이라 월드(걷기·상호작용)로 보내지 않는다 (input.ts) */
+export function kitWidgetAt(x: number, y: number): boolean {
+  if (!active() || !hudRef || !hudRef.minigame || !tapApi) return false;
+  const r = tapApi.minigameRect;
+  return r.w > 0 && r.h > 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+/** 화면 탭 (UI 좌표). 칸을 누르면 그 항목, 패널(위젯 어디든)을 누르면 E(행동 단추)와 같음. 처리했으면 true */
 export function kitTap(x: number, y: number, down: boolean): boolean {
   if (!active()) return false;
   if (!down) {
@@ -94,7 +121,7 @@ function listen(): void {
   import('../../../ui/hudMinigame').then((m) => { tapApi = m; }, (e) => noteError('kit:tapApi', e));
   w.addEventListener('keydown', (e) => kitKey(e.code, true, e.repeat));
   w.addEventListener('keyup', (e) => kitKey(e.code, false));
-  w.addEventListener('blur', () => { keys[K_HELD] = 0; keys[K_TOUCH] = 0; });
+  w.addEventListener('blur', () => { keys[K_HELD] = 0; keys[K_TOUCH] = 0; swallowNext = false; swallowHeld = false; });
   const ui = (e: PointerEvent): { x: number; y: number } | null => {
     const h = hudRef;
     if (!h?.canvas || !(h.uiW && h.uiW > 0)) return null;
@@ -111,29 +138,29 @@ function listen(): void {
 
 function active(): boolean { return focus.kit !== null || mobile.kit !== null; }
 
+/** kit 가 하나라도 도는 중인가 (input.ts — 위젯 탭·대사 넘기기 판단) */
+export function kitActive(): boolean { return active(); }
+
 function clearSlot(s: Slot): void {
   const stop = s.kit ? s.opts?.onStop : undefined;
   s.kit = null; s.opts = null; s.owner = null; s.sentinel = null; s.armed = false;
   if (stop) { try { stop(); } catch (e) { noteError('kit:onStop', e); } }
 }
 
-/** 이어하기 카드가 떠 있는 동안 kit 위젯을 내려 둔다 (남은 최대 초). 카드(대사)가 끝나면 풀린다 */
-let cardHold = 0;
-const CARD_HOLD_MAX = 12;
-
-/** 이어하기 「이어서」 카드를 띄운 직후 부른다 — 카드가 끝날 때까지 되살린 kit 의 위젯을 숨기고 kit 시간도 멈춘다 */
-export function holdKitsForCard(): void { cardHold = CARD_HOLD_MAX; if (hudRef && hudRef.minigame) hudRef.minigame = null; }
-
 function syncHud(): void {
   if (!hudRef) return;
   const k = focus.kit ?? mobile.kit;
-  const next = k && cardHold <= 0 ? k.state : null;
+  const next = k ? k.state : null;
   if (hudRef.minigame !== next) hudRef.minigame = next;
 }
 
+/**
+ * 플레이어 걸음 배율: 멈춰 서서 하는 kit 중에는 0 (위젯을 다루는 동안 걷지 않는다), 걸으며 하는 kit 만 돌면 그 kit 의 배율
+ * (7장 결박 0.35 — 기도가 끝나면 다시 묶인 걸음), 아무 kit 도 없으면 1
+ */
 function syncSpeed(): void {
   if (!playerRef) return;
-  const m = !focus.kit && mobile.kit ? mobile.opts?.speedMul ?? 1 : 1;
+  const m = focus.kit ? 0 : mobile.kit ? mobile.opts?.speedMul ?? 1 : 1;
   if (playerRef.speedMul !== m) playerRef.speedMul = m;
 }
 
@@ -169,12 +196,12 @@ export function stopKit(kit: Kit | null): void {
 
 /** 모든 kit 를 내린다 (장 시작·끝) */
 export function stopAllKits(): void {
-  cardHold = 0;
   clearSlot(focus);
   clearSlot(mobile);
   syncHud();
   syncSpeed();
   keys.fill(0);
+  swallowNext = false; swallowHeld = false;
 }
 
 /** 지금 도는 kit (테스트·점검용) */
@@ -196,18 +223,11 @@ function stale(s: Slot): boolean {
 export function tickBook1Kits(dt: number, px: number, pz: number, paused: boolean): void {
   if (stale(focus)) { clearSlot(focus); syncHud(); syncSpeed(); }
   if (stale(mobile)) { clearSlot(mobile); syncHud(); syncSpeed(); }
-  if (cardHold > 0) {
-    cardHold -= dt;
-    if (!hudRef || !hudRef.activeDialogue) cardHold = 0; // 카드(대사)가 끝났다
-    else paused = true;
-    if (cardHold > 0 && hudRef && hudRef.minigame) hudRef.minigame = null;
-    if (cardHold <= 0) { keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0; syncHud(); }
-  }
+  swallowNext = false; // 같은 keydown 안에서만 유효 (kit 리스너가 받지 않았으면 버린다)
   const s = focus.kit ? focus : mobile.kit ? mobile : null;
   if (!s || !s.kit) { keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0; return; }
   if (paused) {
     keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0;
-    if (playerRef && s === mobile && playerRef.speedMul !== 1) playerRef.speedMul = 1; // 컷신 중 걸음이 느려진 채 남지 않게
     return;
   }
   syncSpeed();

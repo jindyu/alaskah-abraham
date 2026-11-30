@@ -10,23 +10,24 @@ const MAX_CELLS = 12;
 
 /**
  * 위젯 아래 한 줄 조작 안내 (한국어 원문 — 그릴 때 tr()). 종류·입력 방식(키보드/터치)마다 다르다.
+ * 터치 안내는 어디를 누르는지 늘 밝힌다: 「이 창」(위젯 어디든 — kitDriver.kitTap) 또는 「행동 단추」(오른쪽 아래), 칸이 있으면 그 칸.
  * 숫자 범위가 들어가는 안내는 항목 수마다 한 번만 만들어 둔다 (프레임당 문자열을 새로 만들지 않게).
  */
 export const HINT = {
-  timing: ['금빛에서 E', '금빛에서 탭'],
-  charge: ['E를 눌렀다가 금빛에서 떼기', '눌렀다가 금빛에서 떼기'],
-  hold: ['E 길게', '길게 누르기'],
-  sequenceItems: ['E 또는 숫자 키로 차례로', '단어를 차례로 탭'],
-  sequence: ['E를 차례로', '차례로 탭'],
-  rhythm: ['E 짧게 3번, 길게 1번', '짧게 3번, 길게 1번'],
-  slotsFull: ['E 또는 Enter로 확정', '확정을 탭'],
-  slotsTouch: '물건을 탭해 고르기',
-  cardsTouch: '카드를 탭',
-  stealth: ['방향키로 이동 · 시야를 피해 그늘로', '스틱으로 이동 · 시야를 피해 그늘로'],
-  pace: ['방향키로 북소리에 맞춰 걷기', '스틱으로 북소리에 맞춰 걷기'],
-  heat: ['방향키로 가마까지 걷기', '스틱으로 가마까지 걷기'],
-  breath: ['방향키로 걷기 · 숨차면 E 길게', '스틱으로 걷기 · 숨차면 길게 누르기'],
-  rest: ['E를 길게 눌러 숨 고르기', '길게 눌러 숨 고르기'],
+  timing: ['금빛에서 E', '금빛일 때 이 창이나 행동 단추를 탭'],
+  charge: ['E를 눌렀다가 금빛에서 떼기', '이 창이나 행동 단추를 눌렀다가 금빛에서 떼기'],
+  hold: ['E 길게', '이 창이나 행동 단추를 길게 누르기'],
+  sequenceItems: ['숫자 키 또는 ←→+E로 차례로', '창의 단어를 차례로 탭'],
+  sequence: ['E를 차례로', '이 창이나 행동 단추를 차례로 탭'],
+  rhythm: ['E 짧게 3번, 길게 1번', '이 창이나 행동 단추: 짧게 3번, 길게 1번'],
+  slotsFull: ['E 또는 Enter로 확정', '초록 「확정」 칸을 탭'],
+  slotsTouch: '창의 물건을 탭해 고르기',
+  cardsTouch: '창의 카드를 탭',
+  stealth: ['방향키로 이동 · 시야를 피해 숨을 곳으로', '스틱으로 이동 · 시야를 피해 숨을 곳으로'],
+  pace: ['북이 울릴 때 E · 방향키로 걷기', '북이 울릴 때 이 창을 탭 · 스틱으로 걷기'],
+  heat: ['방향키로 걷기 · 「열기!」 때 멈추기', '스틱으로 걷기 · 「열기!」 때 멈추기'],
+  breath: ['방향키로 걷기 · 숨차면 E 길게', '스틱으로 걷기 · 숨차면 이 창이나 행동 단추를 길게'],
+  rest: ['E를 길게 눌러 숨 고르기', '이 창이나 행동 단추를 길게 눌러 숨 고르기'],
 } as const;
 /** 「확정」 칸의 글 */
 export const CONFIRM_LABEL = '확정';
@@ -38,8 +39,9 @@ function pickHint(n: number): string {
   return s;
 }
 
-/** 지금 위젯의 조작 안내 한 줄 (한국어 원문). breath 에서 숨이 찼으면(marker 1) 숨 고르기 안내 */
+/** 지금 위젯의 조작 안내 한 줄 (한국어 원문). 잘못 누른 알림(notice)이 떠 있으면 그것, breath 에서 숨이 찼으면(marker 1) 숨 고르기 안내 */
 export function minigameHint(m: MinigameState, touch: boolean): string {
+  if (m.notice && m.noticeT > 0) return m.notice;
   const t = touch ? 1 : 0;
   if (m.walk === 'pace') return HINT.pace[t];
   if (m.walk === 'heat') return HINT.heat[t];
@@ -164,7 +166,7 @@ export function drawMinigame(h: Hud, m: MinigameState): void {
   {
     const hint = minigameHint(m, !!h.touch);
     if (hint) {
-      const urgent = m.walk === 'breath' && m.marker === 1;
+      const urgent = (m.walk === 'breath' && m.marker === 1) || (m.noticeT > 0 && !!m.notice);
       const blink = urgent && Math.floor(((h as { time?: number }).time ?? 0) * 3) % 2 === 0;
       const el = h.fitTxt(hint, 10, urgent ? (blink ? BAD : INK) : INK_SOFT, inner);
       h.put(el, px + Math.round((pw - h.tw(el)) / 2), py + ph - HINT_H - 4);
@@ -270,4 +272,22 @@ function flashEdge(h: Hud, m: MinigameState, px: number, py: number, pw: number,
     g.lineWidth = 3; g.strokeRect(px + 2, py + 2, pw - 4, ph - 4);
     g.lineWidth = 1; g.globalAlpha = 1;
   }
+}
+
+/**
+ * 이어하기 카드(「이어서 — 장 제목」 / 지금 할 일) 자리 (UI 좌표). 화면 위쪽 가운데, 목표 패널 아래 높이에 두고
+ * kit 위젯 자리(widgetTop 위로 8 칸)를 덮지 않는다. widgetTop 이 없으면(위젯 없음) 화면 아래 30% 자리를 비워 둔다 (위젯이 곧 뜰 수 있다).
+ * out 에 채워 돌려준다 (프레임마다 객체를 만들지 않게).
+ */
+export function resumeCardLayout(
+  w: number, h: number, edgeTop: number, cardH: number, widgetTop: number | null,
+  out: { x: number; y: number; w: number; h: number },
+): { x: number; y: number; w: number; h: number } {
+  const cw = Math.min(440, w - 24);
+  out.w = cw; out.h = cardH; out.x = Math.round((w - cw) / 2);
+  const reserve = widgetTop !== null ? widgetTop - 8 : Math.round(h * 0.7) - 8;
+  let y = Math.max(8 + edgeTop, Math.round(h * 0.22));
+  if (y + cardH > reserve) y = Math.max(8 + edgeTop, reserve - cardH);
+  out.y = y;
+  return out;
 }

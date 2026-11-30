@@ -5,6 +5,7 @@ import { VoxelBuilder } from '../voxel';
 import { Px, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildFarField, buildHorizonPlane, tintColor } from './common';
+import { chapterTimeFor } from '../../game/atmosphere';
 import { buildStageGroundPlane } from './scenery12';
 import { Emitter, buildStars, sheepskinRug, stripedPanel, bandedPanel, rope, stake, goatTent, camelVox, sheepVox, jarStack, dryStoneWall, glowPatches, pt, type Pt } from '../props/book1Props';
 
@@ -22,6 +23,8 @@ export interface AbrahamTentAnchors {
   /** 사냥감을 거는 장대 중앙 */
   hangingPole: Pt;
   bowRack: Pt;
+  /** 모래판 바벨탑(visuals.setBabelTower 가 짓는 'sand_tower') 배율 — 장막이 찾아서 크게 만든다 */
+  towerScale: number;
 }
 
 export interface AbrahamTentStage {
@@ -35,6 +38,13 @@ export interface AbrahamTentStage {
   embers: Emitter;
   smoke: Emitter;
   update(dt: number, time: number): void;
+  /**
+   * 1권 장별 장막 (docs/BOOK1_SHOTS.md): 0장 밤·화로·사냥 장대 / 1장 전설의 모래판(바벨 모형 도시, 탑 크게) / 10장 새벽·꺼져 가는 불·활과 화살통.
+   * 8장 막간은 0장 구성. 새 스폰을 돌려준다
+   */
+  applyChapter(book: number, chapter: number): { x: number; z: number };
+  /** 지금 장막 구성 (0 · 1 · 10) */
+  readonly variant: number;
 }
 
 const HALF = 28;
@@ -42,7 +52,7 @@ const TX = 6.0; // 장막 반폭
 const TZN = -5.5; // 뒷벽
 const HEARTH = pt(-2.4, -1.0);
 const TABLE = pt(2.6, 0.2);
-const TABLE_R = 1.5;
+const TABLE_R = 1.8;
 
 function buildTentGround(): THREE.Mesh {
   return buildStageGroundPlane({
@@ -174,10 +184,21 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   }
   b.box(hx, 0, hz, 0.9, 0.06, 0.9, 0x1f1814, { ao: false });
   for (let k = 0; k < 4; k++) b.at(hx, 0.06, hz, k * Math.PI / 4 + 0.3, () => b.box(0, 0.02 + (k % 2) * 0.1, 0, 0.8, 0.12, 0.12, PAL.bark[3], { tex: 'bark', ao: false }));
-  b.box(hx, 0.06, hz, 0.95, 0.06, 0.95, 0xff4a0c, { tex: 'flame', jitter: 0, ao: false });
-  b.box(hx, 0.1, hz, 0.62, 0.2, 0.62, 0xff5511, { tex: 'flame', jitter: 0, ao: false });
-  b.box(hx - 0.08, 0.26, hz + 0.05, 0.3, 0.26, 0.3, 0xffa828, { tex: 'flame', jitter: 0, ao: false });
-  b.box(hx + 0.04, 0.48, hz - 0.04, 0.14, 0.22, 0.14, 0xffe080, { tex: 'flame', jitter: 0, ao: false });
+  // 불꽃은 장마다 다르다: 0·1장 활활 타는 불 / 10장 꺼져 가는 불씨 (따로 묶어 켜고 끈다)
+  const fb = new VoxelBuilder(4402, false);
+  fb.box(hx, 0.06, hz, 0.95, 0.06, 0.95, 0xff4a0c, { tex: 'flame', jitter: 0, ao: false });
+  fb.box(hx, 0.1, hz, 0.62, 0.2, 0.62, 0xff5511, { tex: 'flame', jitter: 0, ao: false });
+  fb.box(hx - 0.08, 0.26, hz + 0.05, 0.3, 0.26, 0.3, 0xffa828, { tex: 'flame', jitter: 0, ao: false });
+  fb.box(hx + 0.04, 0.48, hz - 0.04, 0.14, 0.22, 0.14, 0xffe080, { tex: 'flame', jitter: 0, ao: false });
+  fb.box(hx + 0.1, 0.62, hz + 0.02, 0.08, 0.2, 0.08, 0xfff0b0, { tex: 'flame', jitter: 0, ao: false });
+  const fireG = fb.build(false, false);
+  const eb = new VoxelBuilder(4403, false);
+  eb.box(hx, 0.06, hz, 0.8, 0.05, 0.8, 0x5a2210, { ao: false });
+  for (let k = 0; k < 7; k++) eb.box(hx + (hash2(k, 1, 2311) - 0.5) * 0.6, 0.08, hz + (hash2(k, 2, 2311) - 0.5) * 0.6, 0.12, 0.05, 0.12, k % 3 ? 0xb8380c : 0xff7a1c, { tex: 'flame', jitter: 0, ao: false });
+  eb.box(hx - 0.05, 0.1, hz, 0.16, 0.1, 0.16, 0xff8a28, { tex: 'flame', jitter: 0, ao: false });
+  const emberG = eb.build(false, false);
+  emberG.visible = false;
+  root.add(fireG, emberG);
   // 장작 쌓임 + 도끼 (화로 옆)
   b.box(hx + 1.5, 0, hz + 0.6, 0.8, 0.22, 0.3, PAL.bark[3], { tex: 'bark' });
   b.box(hx + 1.55, 0.22, hz + 0.6, 0.7, 0.2, 0.28, PAL.bark[2], { tex: 'bark' });
@@ -318,9 +339,67 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   root.add(glowPatches([[1.5, 7.8, 1.9]], 0xc85a20, 0.38));
 
   // 빛: 화로 밑 빛무리 + 장막 트임에서 모래로 흘러나온 불빛 + 먼 모닥불
-  root.add(glowPatches([[HEARTH.x, HEARTH.z, 2.6], [HEARTH.x, HEARTH.z, 1.3]], 0xff7a28, 0.9));
+  const hearthGlow = glowPatches([[HEARTH.x, HEARTH.z, 2.6], [HEARTH.x, HEARTH.z, 1.3]], 0xff7a28, 0.9);
+  root.add(hearthGlow);
   root.add(glowPatches([[0.4, 6.4, 3.8], [0.8, 8.2, 3.2], [0.4, 10.0, 2.6], [-1.8, 5.0, 1.3], [1.8, 5.0, 1.3]], 0xd88a40, 0.5, 0.045));
   root.add(glowPatches(glows, 0xff8a30, 0.55, 0.05));
+
+  // ── 1장 전설의 모래판: 시날 평지 모형 (강줄기·흙벽돌 집 무리·벽돌 가마·일꾼 행렬 자리) — 탑은 장 논리가 가운데에 쌓는다 ──
+  const lb = new VoxelBuilder(4404, false);
+  const ty0 = 0.16;
+  for (let k = 0; k < 13; k++) { // 강 (모래판 북쪽 가장자리를 따라 굽이침)
+    const a = -2.6 + k * 0.17;
+    lb.box(TABLE.x + Math.cos(a) * 1.4, ty0, TABLE.z + Math.sin(a) * 1.4, 0.3, 0.025, 0.24, 0x3a7ab0, { ao: false, jitter: 0 });
+  }
+  // 시날 성읍 모형: 탑을 둘러싼 흙벽돌 집 (모래판 가장자리 고리) + 탑 기단 (장 논리가 이 위에 벽돌 열 단을 쌓는다)
+  for (let k = 0; k < 14; k++) {
+    const a = k * Math.PI * 2 / 14 + 0.2, r = 1.28 + (k % 2) * 0.16, h = 0.16 + hash2(k, 1, 2321) * 0.22;
+    if (Math.sin(a) < -0.55) continue; // 북쪽은 강
+    const hx2 = TABLE.x + Math.cos(a) * r, hz2 = TABLE.z + Math.sin(a) * r;
+    lb.box(hx2, ty0, hz2, 0.3, h, 0.26, k % 3 ? 0xa47448 : 0xb88a58, { tex: 'brick', ao: false });
+    lb.box(hx2, ty0 + h, hz2, 0.32, 0.025, 0.28, 0xd8b480, { ao: false });
+    if (k % 4 === 0) lb.box(hx2, ty0 + h + 0.025, hz2, 0.12, 0.08, 0.12, 0xb88a58, { ao: false });
+  }
+  lb.box(TABLE.x, ty0, TABLE.z, 1.2, 0.06, 1.2, 0x8a5a34, { tex: 'brick', ao: false });   // 탑 기단
+  lb.box(TABLE.x, ty0 + 0.06, TABLE.z + 0.7, 0.34, 0.03, 0.5, 0x9a6a40, { ao: false });  // 기단 오르는 경사로
+  lb.box(TABLE.x - 0.95, ty0, TABLE.z + 0.05, 0.3, 0.22, 0.3, 0x6a3a1e, { tex: 'brick', ao: false }); // 벽돌 가마
+  lb.box(TABLE.x - 0.95, ty0 + 0.05, TABLE.z + 0.21, 0.14, 0.08, 0.02, 0xff7a1c, { tex: 'flame', jitter: 0, ao: false });
+  for (let k = 0; k < 6; k++) lb.box(TABLE.x - 0.85 + k * 0.1, ty0, TABLE.z + 0.55 + (k % 2) * 0.08, 0.09, 0.05, 0.06, 0xb07a48, { ao: false }); // 벽돌 더미
+  // 모래판 둘레: 이야기 막대(가리키는 지팡이)와 기름 등잔 둘 — 전설의 판이 장막 안 무대로 읽히게
+  lb.box(TABLE.x + 2.05, 0, TABLE.z - 0.7, 0.06, 1.3, 0.06, PAL.wood[2], { tex: 'wood' });
+  for (const [lx, lz] of [[TABLE.x - 2.05, TABLE.z + 0.9], [TABLE.x + 1.9, TABLE.z + 1.1]] as const) {
+    lb.box(lx, 0, lz, 0.26, 0.55, 0.26, 0x6a625a, { tex: 'stone' });
+    lb.box(lx, 0.55, lz, 0.12, 0.14, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
+  const legendG = lb.build();
+  legendG.visible = false;
+  root.add(legendG);
+  const legendGlow = glowPatches([[TABLE.x, TABLE.z, 2.6]], 0xffc070, 0.35);
+  legendGlow.visible = false;
+  root.add(legendGlow);
+
+  // ── 10장 새벽: 걷어 올린 입구로 드는 새벽빛 + 화로 곁에 꺼내 놓은 에서의 활·화살통·봇짐 (집어 들 물건이 크게 보이게) ──
+  const db = new VoxelBuilder(4405, false);
+  const BWX = -4.1, BWZ = 2.1;
+  db.box(BWX, 0, BWZ, 2.5, 0.05, 1.4, 0xd8c8a0, { tex: 'wool', ao: false }); // 깔아 둔 흰 양털 (활이 도드라지게)
+  db.at(BWX, 0.08, BWZ, 0.25, () => {
+    db.box(0, 0.02, 0, 2.1, 0.1, 0.14, 0x3a2414, { tex: 'wood' });       // 큰 활 (뉘어 놓음)
+    db.box(-1.05, 0.02, 0.16, 0.14, 0.1, 0.3, 0x3a2414, { tex: 'wood' });
+    db.box(1.05, 0.02, 0.16, 0.14, 0.1, 0.3, 0x3a2414, { tex: 'wood' });
+    db.box(0, 0.05, 0.31, 2.1, 0.03, 0.03, 0x2a1a10, { ao: false });      // 시위
+    db.box(0.1, 0.02, -0.05, 0.16, 0.12, 0.12, 0x9a6a3a, { tex: 'wool' }); // 줌통 감개
+  });
+  db.box(BWX + 0.75, 0, BWZ - 0.5, 0.38, 1.0, 0.38, 0xa83a1c, { tex: 'wool' }); // 화살통 (세움, 붉은 가죽)
+  for (let k = 0; k < 5; k++) db.box(BWX + 0.65 + (k % 3) * 0.09, 1.0, BWZ - 0.55 + Math.floor(k / 3) * 0.11, 0.04, 0.34, 0.04, 0x6a4a2a);
+  for (let k = 0; k < 5; k++) db.box(BWX + 0.65 + (k % 3) * 0.09, 1.3, BWZ - 0.55 + Math.floor(k / 3) * 0.11, 0.09, 0.12, 0.03, 0xf4ecd8, { ao: false }); // 흰 깃
+  db.box(BWX - 0.55, 0, BWZ - 0.4, 0.6, 0.5, 0.45, 0x6a5238, { tex: 'wool' }); // 봇짐
+  db.box(BWX - 0.55, 0.5, BWZ - 0.4, 0.4, 0.12, 0.3, 0xb8a888, { tex: 'wool' });
+  const dawnG = db.build();
+  dawnG.visible = false;
+  root.add(dawnG);
+  const dawnLight = glowPatches([[0.4, 6.4, 3.4], [0.2, 4.0, 2.4], [-0.4, 1.8, 1.6]], 0xffb8a8, 0.32, 0.05);
+  dawnLight.visible = false;
+  root.add(dawnLight);
 
   root.add(b.build());
 
@@ -334,16 +413,53 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
     sandTableY: 0.16,
     hangingPole: pt(PX, PZ),
     bowRack: pt(BX + 0.1, BZ + 0.55),
+    towerScale: 2.2,
   };
+  const spawn = { x: 0.6, z: 4.3 };
+  /** 화로 세기 (1 = 활활, 0.3 = 꺼져 가는 불) — update 가 깜빡임에 곱한다 */
+  let fire = 1;
+  let variant = 0;
+  let tower: THREE.Object3D | null = null;
+  let towerLook = 0;
+
+  const applyChapter = (book: number, chapter: number): { x: number; z: number } => {
+    variant = book === 1 && (chapter === 1 || chapter === 10) ? chapter : 0;
+    const dying = variant === 10;
+    fireG.visible = !dying; emberG.visible = dying;
+    fire = dying ? 0.32 : 1;
+    embers.points.visible = !dying;
+    legendG.visible = legendGlow.visible = variant === 1;
+    dawnG.visible = dawnLight.visible = dying;
+    (hearthGlow.material as THREE.Material & { opacity: number }).opacity = dying ? 0.35 : 0.9;
+    // 10장: 집어 들 활은 화로 곁에 꺼내 놓은 것 (벽 걸이가 아니라) — 화로·아브라함·활이 한 화면에
+    if (dying) { anchors.bowRack.x = BWX; anchors.bowRack.z = BWZ; } else { anchors.bowRack.x = BX + 0.1; anchors.bowRack.z = BZ + 0.55; }
+    if (variant === 1) { spawn.x = TABLE.x + 1.0; spawn.z = TABLE.z + 2.4; }
+    else if (dying) { spawn.x = HEARTH.x + 1.4; spawn.z = HEARTH.z + 1.6; }
+    else { spawn.x = 0.6; spawn.z = 4.3; }
+    return spawn;
+  };
+  // 장 흐름이 부르지 않으면: 새벽 시간대(10장)면 10장 구성, 아니면 0장 구성 (1장은 모래판에 탑이 생기면 알아챈다)
+  applyChapter(1, chapterTimeFor('abraham_tent') === 'dawn' ? 10 : 0);
 
   return {
     root, col, bounds,
-    spawn: { x: 0.6, z: 4.3 },
+    spawn,
     anchors, hearthLight, embers, smoke,
+    get variant() { return variant; },
+    applyChapter,
     update(dt: number, time: number) {
-      hearthLight.intensity = 3.8 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12;
+      hearthLight.intensity = (3.8 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12) * fire;
       embers.update(dt, time);
       smoke.update(dt, time);
+      // 모래판 바벨탑: 장 논리(visuals)가 처음 쌓을 때 생긴다 — 찾아서 모래판을 채우는 크기로 (한 번)
+      if (!tower && (++towerLook & 7) === 0) {
+        const ch = root.children;
+        for (let k = ch.length - 1; k >= 0; k--) if (ch[k].name === 'sand_tower') { tower = ch[k]; break; }
+        if (tower) {
+          tower.scale.setScalar(anchors.towerScale);
+          if (variant !== 1) applyChapter(1, 1);
+        }
+      }
     },
   };
 }

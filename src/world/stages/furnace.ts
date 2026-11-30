@@ -6,6 +6,7 @@ import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildZiggurat } from '../props/urProps';
 import { buildFarField, tintColor } from './common';
+import { VoxelCrowd, fillRect } from './crowd';
 
 export interface FurnaceStage {
   root: THREE.Group;
@@ -31,8 +32,25 @@ export interface FurnaceStage {
     group: THREE.Group;
     seatPos: THREE.Vector3;
   };
+  /** 테라스 가족석 자리 중 데라 자리 (옛 호출부 호환: 다른 가족은 여기서 상대 위치) */
   spectatorSpot: THREE.Vector3;
+  /** 가족석 절대 자리 (y=1.2 테라스 위). 데라는 난간 앞 한가운데, 나머지는 2m 이상 떨어져 단독 샷이 가능하다 */
+  family: FurnaceFamilyAnchors;
   braziers: THREE.PointLight[];
+  /** 관람석·길가 군중 */
+  crowd: VoxelCrowd;
+  updateAnimations(dt: number, time: number): void;
+}
+
+export interface FurnaceFamilyAnchors {
+  terah: THREE.Vector3;
+  haran: THREE.Vector3;
+  sarai: THREE.Vector3;
+  lot: THREE.Vector3;
+  /** 옛 손님 (낯선 노인) */
+  oldman: THREE.Vector3;
+  /** 가족석 경비 */
+  guard: THREE.Vector3;
 }
 
 const FURNACE_HALF = 24; // 48x48m
@@ -351,11 +369,12 @@ export function buildUrFurnaceStage(): FurnaceStage {
   const sb = new VoxelBuilder(9, false);
 
   // 서쪽 석조 참관 난간 (x: -9.5, z: -1.0 ~ 3.5, 높이 1.2m)
-  sb.box(-10.0, 0, 0.5, 3.0, 1.2, 6.5, PAL.stone[1], { tex: 'stone' });
-  sb.box(-8.7, 1.2, 0.5, 0.3, 0.7, 6.5, PAL.stone[2], { tex: 'stone' });
+  // 가족이 한 덩어리로 보이지 않게 앞뒤로 길게 늘렸다 (z: -3.8 ~ 5.4)
+  sb.box(-10.0, 0, 0.8, 3.0, 1.2, 9.2, PAL.stone[1], { tex: 'stone' });
+  sb.box(-8.7, 1.2, 0.8, 0.3, 0.7, 9.2, PAL.stone[2], { tex: 'stone' });
   spectatorGroup.add(sb.build());
   root.add(spectatorGroup);
-  col.addBox(-11.6, -8.4, -2.8, 3.8);
+  col.addBox(-11.6, -8.4, -3.8, 5.4);
 
   // 청동 화로 4기
   const braziers: THREE.PointLight[] = [];
@@ -437,6 +456,30 @@ export function buildUrFurnaceStage(): FurnaceStage {
   }
   root.add(cy.build());
 
+  // ─────────────────────────────────────────────────────────────
+  // 7. 군중: 관람 계단 층마다, 카펫 길 양옆, 가마 곁 광장 가장자리
+  // ─────────────────────────────────────────────────────────────
+  const crowd = new VoxelCrowd(220);
+  const faceX = 0, faceZ = -3.5;
+  // 관람 계단: 층(0.5m 간격)마다 윗면에 선다
+  for (const t of tiers) {
+    const sgn = t.x > 0 ? 1 : -1;
+    for (let r = 0; r < 3; r++) {
+      const cx = t.x + sgn * r * 0.9;
+      fillRect(crowd, cx - 0.15, cx + 0.15, t.z0 + 0.5, t.z1 - 0.5, 0.8, { seed: 91 + r * 3 + (sgn > 0 ? 0 : 50), faceX, faceZ, y: 0.5 + r * 0.5, armsUp: 0.3 });
+    }
+  }
+  // 카펫 길 양옆 (카펫 |x|<2.4 는 비운다) — 사자상·화로·열주는 충돌로 거른다
+  const crowdBlocked = (x: number, z: number): boolean => col.blocked(x, z, 0.35) || (Math.abs(x) < 2.9 && z > -1.2) || (Math.abs(x) > 5.0 && Math.abs(x) < 8.4 && z < 1 && z > -5.5) || (Math.hypot(x, z + 3.5) < 6.2) || (x < -8.2 && x > -11.8 && z > -4.2 && z < 5.8);
+  for (const sx of [-1, 1]) {
+    fillRect(crowd, Math.min(sx * 3.0, sx * 4.6), Math.max(sx * 3.0, sx * 4.6), 0.2, 13, 0.9, { seed: 111 + sx, faceX: 0, faceZ: 6, armsUp: 0.2, reject: crowdBlocked });
+    fillRect(crowd, Math.min(sx * 5.2, sx * 7.4), Math.max(sx * 5.2, sx * 7.4), 3.0, 13.5, 1.3, { seed: 121 + sx, faceX, faceZ, armsUp: 0.12, reject: crowdBlocked });
+    // 가마 곁 광장 가장자리 (램프·테라스 뒤쪽 비움)
+    fillRect(crowd, Math.min(sx * 9.0, sx * 12.4), Math.max(sx * 9.0, sx * 12.4), -8, 1, 1.4, { seed: 131 + sx, faceX, faceZ, armsUp: 0.12, reject: crowdBlocked });
+  }
+  root.add(crowd.mesh);
+  crowd.selfDrive(); // 이 무대에는 갱신 훅이 없어도 그릴 때마다 스스로 흔든다
+
   // 배경 지구라트 (북쪽 멀리, 실루엣만 — 카메라는 위쪽 일부만 본다)
   const zig = buildZiggurat();
   zig.scale.setScalar(0.6);
@@ -462,7 +505,17 @@ export function buildUrFurnaceStage(): FurnaceStage {
       group: throneGroup,
       seatPos: new THREE.Vector3(0, 4.4, -11.4),
     },
-    spectatorSpot: new THREE.Vector3(-9.2, 1.2, 0.5),
+    spectatorSpot: new THREE.Vector3(-9.3, 1.2, 0.8),
+    family: {
+      terah: new THREE.Vector3(-9.3, 1.2, 0.6),
+      haran: new THREE.Vector3(-10.6, 1.2, -1.5),
+      sarai: new THREE.Vector3(-10.3, 1.2, 2.9),
+      lot: new THREE.Vector3(-10.8, 1.2, 4.3),
+      oldman: new THREE.Vector3(-10.9, 1.2, -3.0),
+      guard: new THREE.Vector3(-9.4, 1.2, -3.0),
+    },
+    crowd,
+    updateAnimations(dt: number) { crowd.update(dt); },
     braziers,
   };
 }

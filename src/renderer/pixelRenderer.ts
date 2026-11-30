@@ -17,8 +17,28 @@ const RESIZE_SETTLE_MS = 100;
 export const VIEW_UNITS = urlNum('view', DESIGN_VIEW_UNITS, 4, 40);
 /** 세로 화면에서 가로로 최소 담을 월드 유닛 수 (폰 세로에서 주변 NPC·소품이 잘리지 않게 약 15유닛) */
 const PORTRAIT_FIT_UNITS = 15;
-/** 세로 화면에서 플레이어를 화면 위에서 이 비율 높이에 둔다 (아래 약 40% 는 조작·대화창 몫) */
-const PORTRAIT_FOCUS_FROM_TOP = 0.42;
+/**
+ * 세로 화면에서 플레이어를 화면 위에서 이 비율 높이에 둔다. 세로 화면은 가로 15유닛을 담느라 세로로 30유닛 넘게 보여서
+ * 0.42 로 올려 두면 아래 절반이 빈 땅이었다 → 가운데 가까이 내려 주인공 뒤(북쪽) 건물·소품을 더 담고, 아래 조작 단추·대화창 몫은 남긴다
+ */
+export const PORTRAIT_FOCUS_FROM_TOP = 0.47;
+/** 가로 화면의 평소 초점 높이 (화면 가운데) */
+export const LANDSCAPE_FOCUS_FROM_TOP = 0.5;
+/**
+ * 화면 아래를 위젯(kit)이 덮을 때: 남은 위쪽 영역의 이 비율 높이에 주인공을 둔다 (0.56 → 아래 30% 를 덮으면 화면 위 39% 자리).
+ * docs/BOOK1_PLAN.md §9.1-3 위젯 예약 구역
+ */
+export const RESERVE_FOCUS_IN_FREE = 0.56;
+/** 초점 높이가 위젯 예약 구역을 따라 움직이는 빠르기 (1/초, 지수 감쇠) */
+export const RESERVE_FOCUS_RATE = 5;
+/** 위젯이 덮는 비율 상한 (그 이상 덮어도 주인공을 화면 밖으로 밀지 않는다) */
+const RESERVE_MAX = 0.55;
+
+/** 덮인 아래 비율(reserve) → 주인공을 둘 화면 위에서의 비율. reserve 0 이면 base 그대로 (순수 함수, 테스트용) */
+export function reservedFocusFromTop(base: number, reserve: number): number {
+  const r = Math.min(RESERVE_MAX, Math.max(0, reserve));
+  return r <= 0 ? base : Math.min(base, (1 - r) * RESERVE_FOCUS_IN_FREE);
+}
 /** 평소 카메라 기울기 (도). 컷신에서만 setTilt로 낮춰 하늘·원경을 보여줌 */
 export const BASE_TILT = 50;
 /** 카메라 가까운·먼 면. 윤곽선 깊이 문턱이 이 범위를 쓴다 */
@@ -52,6 +72,13 @@ uniform float uFocus;
 uniform sampler2D tDepth;
 uniform float uOutline;
 uniform float uDepthStep;
+uniform float uNight;
+uniform float uSepia;
+uniform vec3 uSepiaCol;
+uniform float uEdgeFade;
+uniform vec3 uEdgeCol;
+uniform float uGrain;
+uniform float uGrainSeed;
 varying vec2 vUv;
 void main() {
   vec4 src = texture2D(tScene, vUv);
@@ -83,17 +110,45 @@ void main() {
   // 감마 공간에서 보정해야 톤이 직관적으로 움직임
   vec3 c = linearToOutputTexel(src).rgb;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  // 밤: 달빛만 받는 바탕은 어둡고 푸르게 누르고, 등불·횃불·화로에 비친 밝은 곳(따뜻하고 밝음)과 불꽃은 그대로 둔다.
+  // 우르의 흙벽돌처럼 바탕색 자체가 붉은 곳은 어두우면 보호하지 않는다 (붉은 바탕을 보호하면 밤이 흐린 낮처럼 보였다)
+  if (uNight > 0.0) {
+    float litK = max(smoothstep(0.55, 0.9, lum), smoothstep(0.08, 0.24, c.r - c.b) * smoothstep(0.2, 0.42, lum));
+    vec3 moon = mix(vec3(lum), c, 0.35) * vec3(0.48, 0.62, 1.0) * 0.74 + vec3(0.006, 0.012, 0.034);
+    c = mix(c, moon, uNight * (1.0 - litK));
+    c = mix(c, c * vec3(1.12, 1.0, 0.86), uNight * litK * 0.6); // 불빛은 조금 더 따뜻하게
+    lum = dot(c, vec3(0.299, 0.587, 0.114));
+  }
   c = mix(vec3(lum), c, uSat);
   c = (c - 0.5) * uContrast + 0.5 + uBright;
   // 밝은 픽셀(불꽃·창문)과 붉은빛이 강한 픽셀(등불에 비친 곳)은 밤 틴트에서 보호 → 따뜻한 빛이 살아남음
   float keep = max(smoothstep(0.55, 0.95, lum), smoothstep(0.08, 0.3, c.r - c.b));
   c = mix(c * uTint, c, keep);
-  c += uLift * (1.0 - smoothstep(0.0, 0.7, lum)) * (1.0 - keep);
+  // 전설층 세피아: 밝기만 남겨 황토빛으로 (불꽃의 밝기는 남는다)
+  if (uSepia > 0.0) {
+    float sl = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, clamp(sl * uSepiaCol + vec3(0.02, 0.01, 0.0), 0.0, 1.0), uSepia);
+    keep *= 1.0 - uSepia;
+  }
+  c += uLift * (1.0 - smoothstep(0.0, 0.7, lum)) * (1.0 - keep) * (1.0 - 0.75 * uNight); // 밤에는 검정을 들뜨게 하지 않는다
   // 픽셀 단위로 계단진 비네트
   vec2 p = (floor(vUv * uRes) + 0.5) / uRes - 0.5;
   p.x *= uRes.x / uRes.y;
-  float v = smoothstep(0.45, 1.05, length(p));
+  float pl = length(p);
+  float v = smoothstep(0.45, 1.05, pl);
   c *= 1.0 - v * uVignette;
+  // 기억층: 가장자리가 바랜다 (어두워지는 대신 빛바랜 회청색으로 — 밤 장면에서는 그만큼 어둡게)
+  if (uEdgeFade > 0.0) {
+    float e = smoothstep(0.32, 0.95, pl) * uEdgeFade;
+    float el = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, vec3(el) * 0.72 + uEdgeCol * (0.03 + 0.55 * el) * (1.0 - 0.5 * uNight), e);
+  }
+  // 필름 결 (전설·기억층): 픽셀 격자 단위 해시. 시드는 QA 시계 고정 중에는 멈춘다
+  if (uGrain > 0.0) {
+    vec2 gp = floor(vUv * uRes) + uGrainSeed;
+    float gn = fract(sin(dot(gp, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    c += gn * uGrain;
+  }
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
@@ -136,15 +191,51 @@ export type TintPreset = 'none' | 'night' | 'fire' | 'sulfur' | 'dusk' | 'water'
 /** 시간층 색 보정 프리셋 (1권 액자 구조): 현재 · 전설 · 기억. 'none' 이면 낮밤/날씨 보정만 */
 export type GradePreset = 'none' | 'present' | 'legend' | 'memory';
 
-interface PresetDef { tint: [number, number, number]; lift: [number, number, number]; sat: number; contrast: number; vignette: number; tintMix: number }
-const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
-  // 자연색 + 화로 주황 키라이트, 비네트 0.35
-  present: { tint: [1.0, 0.92, 0.8], lift: [0.015, 0.006, 0], sat: 1.0, contrast: 1.03, vignette: 0.35, tintMix: 0.55 },
-  // 세피아: 더 따뜻한 색조 1.0/0.8/0.54, 채도 0.34, 낮은 대비, 진한 비네트 (현재 밤 장막과 확실히 다른 층)
-  legend: { tint: [1.0, 0.8, 0.54], lift: [0.05, 0.028, 0.004], sat: 0.34, contrast: 0.88, vignette: 0.62, tintMix: 1.0 },
-  // 따뜻한 회상: 채도 0.85, 따뜻한 리프트, 가장자리가 부드럽게 바램
-  memory: { tint: [1.0, 0.94, 0.84], lift: [0.05, 0.028, 0.006], sat: 0.85, contrast: 1.0, vignette: 0.55, tintMix: 0.6 },
+type RGB = [number, number, number];
+export interface PresetDef {
+  tint: RGB; lift: RGB; sat: number; contrast: number; vignette: number; tintMix: number;
+  /** 세피아 세기 (0 = 없음) 와 세피아 색 */
+  sepia: number; sepiaCol: RGB;
+  /** 가장자리 바램 세기 (0 = 없음) 와 바래는 색 */
+  edgeFade: number; edgeCol: RGB;
+  /** 필름 결 세기 (0 = 없음) */
+  grain: number;
+}
+/**
+ * 시간층 프리셋 — 정지 화면 한 장으로 층이 구분되게 (docs/BOOK1_PLAN.md §1.2·§9.1-3):
+ * 현재 = 자연색·화로 주황·살짝 낮은 채도·어두운 비네트 / 전설 = 진한 황토 세피아·무거운 비네트·필름 결 /
+ * 기억 = 바랜 필름(검정이 들뜬 차가운 리프트·낮은 대비·낮은 채도)·가장자리가 회청색으로 바램. HUD 는 따로 그려 영향 없음
+ */
+export const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
+  present: {
+    tint: [1.0, 0.9, 0.76], lift: [0.014, 0.005, 0], sat: 0.88, contrast: 1.06, vignette: 0.45, tintMix: 0.5,
+    sepia: 0, sepiaCol: [1, 1, 1], edgeFade: 0, edgeCol: [1, 1, 1], grain: 0,
+  },
+  legend: {
+    tint: [1.0, 0.86, 0.62], lift: [0.05, 0.03, 0.006], sat: 0.6, contrast: 0.92, vignette: 0.78, tintMix: 0.6,
+    sepia: 0.82, sepiaCol: [1.14, 0.88, 0.56], edgeFade: 0, edgeCol: [1, 1, 1], grain: 0.075,
+  },
+  memory: {
+    tint: [0.95, 0.99, 1.04], lift: [0.03, 0.04, 0.056], sat: 0.7, contrast: 0.9, vignette: 0.1, tintMix: 0.7,
+    sepia: 0, sepiaCol: [1, 1, 1], edgeFade: 0.62, edgeCol: [0.78, 0.84, 0.92], grain: 0.03,
+  },
 };
+const NO_PRESET: PresetDef = PRESETS.present;
+
+interface GpState {
+  tint: THREE.Color; lift: THREE.Color; sat: number; contrast: number; vig: number; tintMix: number; amt: number;
+  sepia: number; sepiaCol: THREE.Color; edge: number; edgeCol: THREE.Color; grain: number;
+}
+function makeGp(): GpState {
+  return {
+    tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), sat: 1, contrast: 1, vig: 0.25, tintMix: 0, amt: 0,
+    sepia: 0, sepiaCol: new THREE.Color(1, 1, 1), edge: 0, edgeCol: new THREE.Color(1, 1, 1), grain: 0,
+  };
+}
+function copyGp(dst: GpState, src: GpState): void {
+  dst.tint.copy(src.tint); dst.lift.copy(src.lift); dst.sat = src.sat; dst.contrast = src.contrast; dst.vig = src.vig; dst.tintMix = src.tintMix;
+  dst.sepia = src.sepia; dst.sepiaCol.copy(src.sepiaCol); dst.edge = src.edge; dst.edgeCol.copy(src.edgeCol); dst.grain = src.grain;
+}
 
 export class PixelRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -153,8 +244,10 @@ export class PixelRenderer {
   /** 프리셋을 덧입힌 뒤 셰이더에 올라가는 색 (grade 는 낮밤 시스템이 매 프레임 채우는 원본) */
   private readonly effTint = new THREE.Color(1, 1, 1);
   private readonly effLift = new THREE.Color(0, 0, 0);
-  private readonly gpCur = { tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), sat: 1, contrast: 1, vig: 0.25, tintMix: 0, amt: 0 };
-  private readonly gpTgt = { tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), sat: 1, contrast: 1, vig: 0.25, tintMix: 0, amt: 0 };
+  private readonly effSepiaCol = new THREE.Color(1, 1, 1);
+  private readonly effEdgeCol = new THREE.Color(1, 1, 1);
+  private readonly gpCur = makeGp();
+  private readonly gpTgt = makeGp();
   private gpFade = 0;
   private gpClock = 0;
   readonly grade: Grade = {
@@ -226,6 +319,8 @@ export class PixelRenderer {
           uRes: { value: new THREE.Vector2(1, 1) },
           tBloom: { value: null }, uBloom: { value: 0 }, uTilt: { value: 0 }, uFocus: { value: 0.5 },
           tDepth: { value: this.rt.depthTexture }, uOutline: { value: 0 }, uDepthStep: { value: 0.6 / (CAMERA_FAR - CAMERA_NEAR) },
+          uNight: { value: 0 }, uSepia: { value: 0 }, uSepiaCol: { value: this.effSepiaCol }, uEdgeFade: { value: 0 }, uEdgeCol: { value: this.effEdgeCol },
+          uGrain: { value: 0 }, uGrainSeed: { value: 0 },
         },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: GRADE_FRAG,
@@ -305,15 +400,17 @@ export class PixelRenderer {
     this.portraitFloor = innerHeight > innerWidth * 1.15 ? framingForWidth(vp, PORTRAIT_FIT_UNITS) : 0;
     if (this.framing < this.portraitFloor) this.framing = this.portraitFloor;
     else if (this.portraitFloor === 0 && this.framing > this.wantFraming) this.framing = this.wantFraming;
+    // 화면 방향이 바뀌면 초점 높이를 새 기준으로 바로 맞춘다 (위젯 예약 구역이 있으면 그 자리로)
+    this.focusTop = reservedFocusFromTop(this.focusBase(), this.reserve);
+    this.shiftTex = this.focusShiftTexels();
     this.applyFrustum();
     for (const fn of this.onResize) fn();
   }
 
   private applyFrustum() {
     const { halfW, halfH } = viewHalfExtent(this.size, this.framing);
-    // 세로 화면: 절두체를 아래로 옮겨 플레이어가 위쪽-가운데에 오게 한다. 이동량은 정수 텍셀로 맞춰 픽셀 격자를 유지한다.
-    const shift = this.portraitFloor > 0
-      ? Math.round((0.5 - PORTRAIT_FOCUS_FROM_TOP) * this.size.h) * this.framing / this.size.ppu : 0;
+    // 세로 화면·위젯 예약 구역: 절두체를 아래로 옮겨 플레이어가 화면 위쪽에 오게 한다. 이동량은 정수 텍셀로 맞춰 픽셀 격자를 유지한다.
+    const shift = this.shiftTex * this.framing / this.size.ppu;
     Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH - shift, bottom: -halfH - shift });
     this.camera.updateProjectionMatrix();
   }
@@ -326,6 +423,30 @@ export class PixelRenderer {
 
   private portraitFloor = 0;
   private wantFraming = 1;
+  /** 주인공(따라가는 초점)을 둘 화면 위에서의 비율 — 지금 값과 위젯이 덮는 아래 비율 */
+  private focusTop = LANDSCAPE_FOCUS_FROM_TOP;
+  private reserve = 0;
+  /** focusTop 을 정수 텍셀로 바꾼 절두체 이동량 (바뀔 때만 절두체를 다시 계산) */
+  private shiftTex = 0;
+  private focusBase(): number { return this.portraitFloor > 0 ? PORTRAIT_FOCUS_FROM_TOP : LANDSCAPE_FOCUS_FROM_TOP; }
+  private focusShiftTexels(): number { return Math.round((0.5 - this.focusTop) * this.size.h); }
+  /** 지금 주인공을 두는 화면 높이 비율 (위에서, QA·테스트용) */
+  get focusFromTop(): number { return this.focusTop; }
+
+  /**
+   * 화면 아래 reserve(0~1) 만큼을 위젯이 덮는다 — 주인공이 남은 위쪽에 오도록 초점 높이를 dt 동안 부드럽게 옮긴다.
+   * 매 프레임 부른다 (위젯이 없으면 0). dt<=0(QA 시계 고정)이면 바로 목표로. 할당 없음
+   */
+  setScreenReserve(reserve: number, dt: number): void {
+    this.reserve = reserve > 0 ? reserve : 0;
+    const want = reservedFocusFromTop(this.focusBase(), this.reserve);
+    if (this.focusTop === want) return;
+    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt * RESERVE_FOCUS_RATE);
+    this.focusTop += (want - this.focusTop) * k;
+    if (Math.abs(want - this.focusTop) < 0.5 / Math.max(1, this.size.h)) this.focusTop = want;
+    const st = this.focusShiftTexels();
+    if (st !== this.shiftTex) { this.shiftTex = st; this.applyFrustum(); }
+  }
   /** 지금 카메라가 평소보다 얼마나 넓게 보는가 (1 = 평소) */
   get viewFraming() { return this.framing; }
 
@@ -432,23 +553,27 @@ export class PixelRenderer {
     if (name === 'none') {
       t.amt = 0;
     } else {
-      const d = PRESETS[name];
+      const d = PRESETS[name] ?? NO_PRESET;
       t.tint.setRGB(d.tint[0], d.tint[1], d.tint[2]);
       t.lift.setRGB(d.lift[0], d.lift[1], d.lift[2]);
       t.sat = d.sat; t.contrast = d.contrast; t.vig = d.vignette; t.tintMix = d.tintMix; t.amt = 1;
+      t.sepia = d.sepia; t.sepiaCol.setRGB(d.sepiaCol[0], d.sepiaCol[1], d.sepiaCol[2]);
+      t.edge = d.edgeFade; t.edgeCol.setRGB(d.edgeCol[0], d.edgeCol[1], d.edgeCol[2]); t.grain = d.grain;
     }
+    this.gradePresetName = name;
     this.gpFade = Math.max(0, fadeSec);
     if (this.gpFade === 0) {
       const c = this.gpCur;
-      if (name !== 'none') { c.tint.copy(t.tint); c.lift.copy(t.lift); c.sat = t.sat; c.contrast = t.contrast; c.vig = t.vig; c.tintMix = t.tintMix; }
+      if (name !== 'none') copyGp(c, t);
       c.amt = t.amt;
     } else if (name !== 'none' && this.gpCur.amt === 0) {
       // 꺼진 상태에서 켜질 때는 목표 파라미터에서 시작해 amt 만 올린다
-      const c = this.gpCur;
-      c.tint.copy(t.tint); c.lift.copy(t.lift); c.sat = t.sat; c.contrast = t.contrast; c.vig = t.vig; c.tintMix = t.tintMix;
+      copyGp(this.gpCur, t);
     }
   }
   get gradePresetAmount(): number { return this.gpCur.amt; }
+  /** 마지막으로 고른 시간층 프리셋 (QA·테스트용) */
+  gradePresetName: GradePreset = 'none';
 
   /** 프리셋 보간 한 걸음 + 셰이더 색 계산 (할당 없음) */
   private applyPreset(now: number): void {
@@ -456,11 +581,21 @@ export class PixelRenderer {
     const dt = this.gpClock === 0 ? 0 : Math.min(0.25, (now - this.gpClock) / 1000);
     this.gpClock = now;
     const k = this.gpFade <= 0 ? 1 : 1 - Math.exp(-dt / (this.gpFade * 0.4));
-    if (c.amt !== t.amt || c.sat !== t.sat || c.vig !== t.vig || c.contrast !== t.contrast || c.tintMix !== t.tintMix) {
+    if (c.amt !== t.amt || c.sat !== t.sat || c.vig !== t.vig || c.contrast !== t.contrast || c.tintMix !== t.tintMix
+      || c.sepia !== t.sepia || c.edge !== t.edge || c.grain !== t.grain) {
       c.amt += (t.amt - c.amt) * k; if (Math.abs(t.amt - c.amt) < 0.002) c.amt = t.amt;
       if (t.amt > 0) {
         c.sat += (t.sat - c.sat) * k; c.contrast += (t.contrast - c.contrast) * k; c.vig += (t.vig - c.vig) * k; c.tintMix += (t.tintMix - c.tintMix) * k;
         c.tint.lerp(t.tint, k); c.lift.lerp(t.lift, k);
+        c.sepia += (t.sepia - c.sepia) * k; c.edge += (t.edge - c.edge) * k; c.grain += (t.grain - c.grain) * k;
+        c.sepiaCol.lerp(t.sepiaCol, k); c.edgeCol.lerp(t.edgeCol, k);
+        if (Math.abs(t.sepia - c.sepia) < 0.002) c.sepia = t.sepia;
+        if (Math.abs(t.edge - c.edge) < 0.002) c.edge = t.edge;
+        if (Math.abs(t.grain - c.grain) < 0.0005) c.grain = t.grain;
+        if (Math.abs(t.sat - c.sat) < 0.002) c.sat = t.sat;
+        if (Math.abs(t.vig - c.vig) < 0.002) c.vig = t.vig;
+        if (Math.abs(t.contrast - c.contrast) < 0.002) c.contrast = t.contrast;
+        if (Math.abs(t.tintMix - c.tintMix) < 0.002) c.tintMix = t.tintMix;
       }
     }
     const a = c.amt;
@@ -471,7 +606,9 @@ export class PixelRenderer {
     this.effLift.lerp(c.lift, a * 0.8);
     this.presetSat = g.saturation + (c.sat - g.saturation) * a;
     this.presetContrast = g.contrast + (c.contrast - g.contrast) * a;
-    this.presetVig = g.vignette + (Math.max(c.vig, g.vignette * 0.9) - g.vignette) * a;
+    this.presetVig = g.vignette + (Math.max(c.vig, g.vignette * 0.3) - g.vignette) * a;
+    this.effSepiaCol.copy(c.sepiaCol);
+    this.effEdgeCol.copy(c.edgeCol);
   }
   private presetSat = 1;
   private presetContrast = 1;
@@ -539,6 +676,15 @@ export class PixelRenderer {
     u.uContrast.value = pa ? this.presetContrast : g.contrast;
     u.uBright.value = g.brightness;
     u.uVignette.value = pa ? this.presetVig : g.vignette;
+    const ga = this.gpCur.amt;
+    u.uSepia.value = this.gpCur.sepia * ga;
+    u.uEdgeFade.value = this.gpCur.edge * ga;
+    u.uGrain.value = this.gpCur.grain * ga;
+    // 필름 결은 약 12fps 로 바뀐다. QA 시계 고정(shakeEnabled=false) 중에는 같은 화면이 나오게 멈춘다
+    if (this.shakeEnabled && u.uGrain.value > 0) u.uGrainSeed.value = Math.floor(performance.now() / 83) % 977;
+    // 밤 보정: 대기(atmosphere.ts)가 scene.userData.night 에 0~1 로 둔다
+    const nt = this.scene.userData.night;
+    u.uNight.value = typeof nt === 'number' ? Math.min(1, Math.max(0, nt)) : 0;
     // 카메라를 눕힌 컷신(하늘이 보임)에서는 흐림을 줄임
     u.uTilt.value = this.fxTilt * Math.min(1, Math.max(0, (this.tilt - 30) / (BASE_TILT - 30)))
       * (this.interiorPresentation ? .22 : 1) / Math.sqrt(this.framing);

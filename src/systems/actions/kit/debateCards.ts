@@ -17,10 +17,19 @@ export interface DebateCardsConfig {
   rounds: DebateRound[];
 }
 
-/** 라운드마다 카드 하나 고르기 (원소 논증). 틀리면 miss 후 같은 라운드를 다시, 맞으면 다음 라운드 */
+/** E 를 커서를 옮기기 전에 눌렀을 때의 알림 */
+export const CARDS_AIM_NOTICE = '먼저 카드를 고르자';
+
+/**
+ * 라운드마다 카드 하나 고르기 (원소 논증). 틀리면 miss 후 같은 라운드를 다시, 맞으면 다음 라운드.
+ * 숫자·탭은 곧바로 그 카드를 고른다. E·Enter 는 이번 라운드에서 ←→ 로 커서를 옮긴 뒤에만 커서 카드를 고른다 —
+ * 판정 뒤 커서가 0번으로 돌아오므로, 습관처럼 누른 E 가 0번 카드 오답이 되지 않게 (옮기기 전에는 알림만).
+ */
 export class DebateCards extends KitBase {
   private readonly rounds: DebateRound[];
   private round = 0;
+  /** 이번 라운드(또는 직전 판정 뒤)에 ←→ 로 커서를 옮겼나 */
+  private aimed = false;
   private readonly baseLabel: string;
 
   constructor(cfg: DebateCardsConfig) {
@@ -39,7 +48,7 @@ export class DebateCards extends KitBase {
     const s = this.state, r = this.rounds[this.round];
     s.items.length = r.cards.length; s.selected.length = r.cards.length;
     for (let i = 0; i < r.cards.length; i++) { s.items[i] = r.cards[i]; s.selected[i] = false; }
-    s.cursor = 0; s.step = this.round; s.progress = this.round / s.steps;
+    s.cursor = 0; s.step = this.round; s.progress = this.round / s.steps; this.aimed = false;
     s.label = r.prompt ?? this.baseLabel; s.asker = r.asker ?? '';
   }
 
@@ -50,12 +59,16 @@ export class DebateCards extends KitBase {
 
   protected step(_dt: number, input: KitInput): void {
     const s = this.state, n = s.items.length;
-    if (input.move !== 0) s.cursor = (s.cursor + input.move + n) % n;
+    if (input.move !== 0) { s.cursor = (s.cursor + input.move + n) % n; this.aimed = true; }
     if (input.pick >= 0 && input.pick < n) { s.cursor = input.pick; this.judge(input.pick); }
-    else if (input.confirm || input.press) this.judge(s.cursor);
+    else if (input.confirm || input.press) {
+      if (this.aimed) this.judge(s.cursor);
+      else this.notice(CARDS_AIM_NOTICE);
+    }
   }
 
   private judge(pick: number): void {
+    this.aimed = false; // 다음 E 는 다시 커서를 옮긴 뒤에만
     const o: KitOutcome = pick === this.rounds[this.round].correct ? 'success' : 'miss';
     this.apply(o, pick);
   }

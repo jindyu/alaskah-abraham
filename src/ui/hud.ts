@@ -1,7 +1,8 @@
 import { dev, pooledFrame, hudScale, inset, policyTextSize, snapRect, TEXT_POLICY_NONE, textGrow, textWiden, widenWidth, type Frame, type TextPolicy } from './uiScale';
 import { densityOf, pixelText } from './pixelText';
 import type { CaptionState } from '../systems/cutscene/cutscene';
-import { CREAM, INK, OUTLINE, PAPER_SHADOW, WOOD, WOOD_LIGHT } from './theme';
+import { CREAM, INK, INK_SOFT, OUTLINE, PAPER_SHADOW, WOOD, WOOD_LIGHT } from './theme';
+import { minigameRect, resumeCardLayout } from './hudMinigame';
 import { wrapLines } from './wrap';
 import { tr } from '../i18n/tr';
 import { handleChapterSelectClick, handleChapterSelectRelease, handlePauseMenuClick, handleHelpClick, handleCodexClick, handleChoiceClick } from './hudClicks';
@@ -98,6 +99,16 @@ export class Hud {
   lastLoggedDialogue: object | null = null;
   /** 손맛 kit 위젯 상태 (null = 없음) */
   minigame: MinigameState | null = null;
+  /**
+   * 이어하기 카드 (장 중간 이어하기, S8): 둘째 줄 「이어서 — 장 제목」 / 「지금 할 일」. 화면 위쪽 가운데, kit 위젯 자리를 덮지 않는다.
+   * showResumeCard 가 한 번 채우고 draw 가 age 를 늘리며 그린다 (프레임마다 새 객체 없음)
+   */
+  resumeCard: { title: string; task: string; age: number; life: number } | null = null;
+  private readonly resumeCardBox = { x: 0, y: 0, w: 0, h: 0 };
+  /** 이어하기 카드를 띄운다. title·task 는 한국어 원문이면 그릴 때 tr() 로 옮긴다 */
+  showResumeCard(title: string, task: string, life: number): void {
+    this.resumeCard = { title, task, age: 0, life };
+  }
   /** 시간층이 바뀔 때 잠깐 보이는 왼쪽 위 글 (showFrameBadge 로 띄우면 저절로 사라짐) */
   frameBadge: string | null = null;
   frameBadgeAge = 0;
@@ -464,7 +475,37 @@ export class Hud {
   }
 
 
-  draw(dt: number, prompt: Prompt | null): void { drawFrame(this, dt, prompt); }
+  draw(dt: number, prompt: Prompt | null): void { drawFrame(this, dt, prompt); this.drawResumeCard(dt); }
+
+  /** 이어하기 카드 그리기 (두 줄, 큰 글자, 들어오고 나갈 때 흐려짐). 할당 없음: 줄바꿈은 wrapMemo, 글자판은 pixelText 캐시 */
+  private drawResumeCard(dt: number): void {
+    const c = this.resumeCard;
+    if (!c) return;
+    c.age += dt;
+    if (c.age >= c.life) { this.resumeCard = null; return; }
+    const modal = this.chapterSelect.open || this.pauseMenu.open || this.help.open || this.codex.open || this.backlog.open;
+    if (!this.gameUi || this.letterbox > 0 || modal) return;
+    const g = this.ctx;
+    g.setTransform(this.d, 0, 0, this.d, 0, 0);
+    const T = 16, S = 13, pad = 14;
+    const maxW = Math.min(440, this.w - 24) - pad * 2;
+    const tl = this.wrapMemo(c.title, maxW, T, 1);
+    const sl = c.task ? this.wrapMemo(c.task, maxW, S, 2, INK_SOFT) : null;
+    const lhT = 20 + this.grow(T), lhS = 17 + this.grow(S);
+    const ch = pad * 2 + lhT + (sl ? 6 + sl.length * lhS : 0);
+    const r = resumeCardLayout(this.w, this.h, this.edge.top, ch, this.minigame && minigameRect.h > 0 ? minigameRect.y : null, this.resumeCardBox);
+    const a = c.age < 0.25 ? c.age / 0.25 : c.life - c.age < 0.5 ? (c.life - c.age) / 0.5 : 1;
+    g.globalAlpha = Math.max(0, Math.min(1, a));
+    this.panel(r.x, r.y, r.w, r.h);
+    if (tl.length) { const el = this.txt(tl[0], T, INK); this.put(el, r.x + Math.round((r.w - this.tw(el)) / 2), r.y + pad); }
+    if (sl) {
+      for (let i = 0; i < sl.length; i++) {
+        const el = this.txt(sl[i], S, INK_SOFT);
+        this.put(el, r.x + Math.round((r.w - this.tw(el)) / 2), r.y + pad + lhT + 6 + i * lhS);
+      }
+    }
+    g.globalAlpha = 1;
+  }
 
 
 

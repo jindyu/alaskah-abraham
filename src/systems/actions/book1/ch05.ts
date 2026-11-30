@@ -1,11 +1,16 @@
 import { ChargeSwing } from '../kit/chargeSwing';
 import type { Rig } from './rig';
 import { CARVED_IDOL_INDEX, eyeDepth, idolMark } from './scenes';
+import { beatSteps } from '../../scenes/frame';
+import { createTerahMorningSteps } from '../../scenes/book1';
+import { noteError } from '../../../core/diagnostics';
+import type { Step } from '../../cutscene/cutscene';
 
 /**
  * 5장 · 도끼 (공방 밤 → 아침, 아브람). 밀가루 그릇 보기 → 신상들 가운데 차리기(배치) → 도끼 들기 →
  * 신상 다섯 내려치기(충전 휘두르기 ×5 — 3장에서 깎은 신상에 눈 표식, 그것을 칠 때 craft_eyes 회수 대사) →
- * 큰 신상 손에 도끼(배치) → 아침, 데라 → terah_answer 선택 → 결과 장면.
+ * 큰 신상 손에 도끼(배치) → 아침(디졸브, 데라가 문을 열고 들어와 발견 — 발견은 여기서 한 번) → 데라의 물음 →
+ * terah_answer 선택 → 결과 장면(데라를 다시 들이지 않고 그 자리에서 손목을 붙잡는다).
  */
 const BREAK = ['idol_break_01', 'idol_break_02', 'idol_break_03'];
 const SWINGS = 5;
@@ -118,8 +123,11 @@ export function setupCh5(r: Rig): void {
     act: () => {
       if (stage !== 5) return;
       stage = 6;
-      r.sfx('wood_door_open');
-      r.playLines(morning.lines, () => r.choose('terah_answer', (o) => r.playLines(o.lines, () => r.playResult())));
+      // 아침 장면(디졸브·데라 입장·물음) — 장면을 만들지 못하면 문소리와 명세 대사로
+      let steps: Step[];
+      try { steps = createTerahMorningSteps(c, (id) => r.pick(id)); } catch (e) { noteError('book1:terahMorning', e); steps = []; }
+      if (steps.length === 0) { r.sfx('wood_door_open'); steps = beatSteps(morning.lines); }
+      r.play(steps, () => r.choose('terah_answer', (o) => r.playLines(o.lines, () => r.playResult())), 'book1_morning_5');
     },
   });
 }

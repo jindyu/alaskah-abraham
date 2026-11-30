@@ -175,6 +175,14 @@ function requeued(speaker: string | null, text: string, src?: Beat['src'], cite?
 /** 완료된 kit 의 결과열 (이어하기·건너뛰기 재생용 — 입력 시각 없이 결과만) */
 const SUCCESS: readonly KitOutcome[] = new Array<KitOutcome>(96).fill('success');
 
+/**
+ * kit 판정 하나를 장 진행 기록에 남기는 숨은 상호작용 id (`brick_timing#s` = 성공, `#m` = 빗맞음).
+ * 시각 없이 결과만 남기고, 이어하기가 같은 순서로 다시 넣으면 kit 이 그 진행(예: 7/10)으로 돌아온다 (BOOK1_PLAN §6)
+ */
+export function kitOutcomeId(kitId: string, o: 'success' | 'miss'): string { return `${kitId}#${o === 'success' ? 's' : 'm'}`; }
+/** 이어하기 재생에서 판정 하나를 넣을 때 쓰는 한 칸짜리 결과열 (재사용) */
+const ONE: KitOutcome[] = ['success'];
+
 /** 줄 끝 "(0/3)" 같은 진행 표시를 뗀다 (진행은 목표 패널의 막대가 보인다) */
 function bare(goalText: string): string {
   return goalText.replace(/\s*\(\d+\/\d+\)\s*$/, '');
@@ -359,12 +367,31 @@ export class Rig {
   hasChosen(choiceId: string): boolean { return this.chosen.has(choiceId); }
 
   /**
-   * kit 하나를 준비한다. 완료는 숨은 상호작용 `${id}_done` 으로 기록되어(장 진행 기록) 이어하기가 결과만 다시 넣는다.
-   * feedback: 판정 직후 같은 프레임에 효과음·입자 (≤150ms). done: 끝났을 때 (한 번).
+   * kit 하나를 준비한다. 완료는 숨은 상호작용 `${id}_done` 으로, 도중의 판정(성공·빗맞음)은 `${id}#s`·`${id}#m` 으로 기록되어(장 진행 기록)
+   * 이어하기가 결과만 다시 넣는다 — 장 중간에 저장한 kit 진행(7/10 등)도 되살아난다.
+   * feedback: 판정 직후 같은 프레임에 효과음·입자 (≤150ms) — 이어하기 재생 때도 불린다(소리·입자는 감싼 쪽이 끈다). done: 끝났을 때 (한 번).
    */
   kit(id: string, kit: Kit, h: { at: Pt; opts?: KitRunOpts; feedback?: KitFeedback; done: () => void }): KitHandle {
     const doneId = `${id}_done`;
+    const okId = kitOutcomeId(id, 'success'), missId = kitOutcomeId(id, 'miss');
     let started = false;
+    /** 지금 판정을 기록하는 중 (기록용 상호작용이 실제 판정을 다시 넣지 않게) */
+    let recording = false;
+    // 판정 기록: 실제 플레이에서는 기록만, 이어하기 재생에서는 그 판정을 kit 진행 위에 이어서 넣는다 (피드백 포함 — 장의 단 수 등이 따라온다)
+    const replayOne = (o: KitOutcome): void => {
+      if (recording || this.kitsDone.has(id) || kit.done) return;
+      ONE[0] = o;
+      kit.replay(ONE, true);
+    };
+    this.add(okId, h.at, { label: () => null, goal: () => false, act: () => replayOne('success') });
+    this.add(missId, h.at, { label: () => null, goal: () => false, act: () => replayOne('miss') });
+    const feedback: KitFeedback = (o, i, st) => {
+      if (o === 'success' || o === 'miss') {
+        recording = true;
+        try { this.ctx.interactions.get(o === 'success' ? okId : missId)?.act(); } finally { recording = false; }
+      }
+      h.feedback?.(o, i, st);
+    };
     const sentinel = this.add(doneId, h.at, {
       label: () => null,
       goal: () => false,
@@ -376,7 +403,7 @@ export class Rig {
         h.done();
       },
     });
-    kit.onFeedback = h.feedback ?? null;
+    kit.onFeedback = feedback;
     const onComplete = (): void => { this.ctx.interactions.get(doneId)?.act(); };
     kit.onComplete = onComplete;
     const player = this.player();
@@ -388,7 +415,7 @@ export class Rig {
         if (started && kit.running) return;
         started = true;
         kit.onComplete = onComplete;
-        kit.onFeedback = h.feedback ?? null;
+        kit.onFeedback = feedback;
         runKit(kit, h.opts ?? {}, { hud: this.hud, player, owner: this.ctx.interactions, sentinel });
       },
       done: () => this.kitsDone.has(id),

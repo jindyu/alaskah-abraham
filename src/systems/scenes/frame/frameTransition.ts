@@ -1,4 +1,4 @@
-import type { Step } from '../../cutscene/cutscene';
+import { afterCutsceneEnds, type Step } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
 import type { FrameLayer } from '../../../data/chapterSpec/schema';
 import { layerBadge } from './frameNarrative';
@@ -32,7 +32,8 @@ function sourcePoint(c: SceneContext, out: Float64Array): void {
 
 /**
  * from → to 전환 단계. 같은 층이거나 from 이 없으면(판을 처음 연 때) 빈 배열.
- * title: 회상 제목 카드 문구 (기본: 도착하는 층의 배지 문구)
+ * title: 회상 제목 카드 문구 (기본: 도착하는 층의 배지 문구). '' 이면 카드 없이 디졸브만 —
+ * 바로 뒤에 장 제목 카드가 오는 장 도입에서는 층 이름을 배지(왼쪽 위, 잠깐)에만 두어 같은 정보가 세 번 겹치지 않게 한다.
  */
 export function createFrameTransition(c: SceneContext, from: FrameLayer | null, to: FrameLayer, opts: { title?: string } = {}): Step[] {
   if (!from || from === to) return [];
@@ -40,9 +41,16 @@ export function createFrameTransition(c: SceneContext, from: FrameLayer | null, 
   const at = new Float64Array(2);
   const flags = new Uint8Array(1);
 
+  /** 건너뛰기·중단으로 전환 단계가 끝까지 돌지 않아도 도착 층의 색 보정은 입힌다 (flags[0]=1 이면 이미 입힘) */
+  const land = (): void => {
+    afterCutsceneEnds(() => { if (!flags[0]) { flags[0] = 1; c.renderer.setGradePreset(to, 0); } });
+  };
+
   if (to === 'present') {
     return [
       { do: () => {
+        flags[0] = 0;
+        land();
         sourcePoint(c, at);
         c.renderer.setGradePreset(from, 0);
         c.renderer.setGradePreset('legend', RETURN_SEC * 0.8); // 채도가 빠진다
@@ -54,6 +62,7 @@ export function createFrameTransition(c: SceneContext, from: FrameLayer | null, 
       { do: () => {
         c.audio.playSfx(CRACK_SFX);
         c.hud.flash(DARK, 0.22);
+        flags[0] = 1;
         c.renderer.setGradePreset('present', 0); // 컷
       } },
       { wait: 0.25 },
@@ -65,6 +74,7 @@ export function createFrameTransition(c: SceneContext, from: FrameLayer | null, 
     { do: () => {
       sourcePoint(c, at);
       flags[0] = 0;
+      land();
       c.renderer.setGradePreset(from, 0);
       c.audio.playSfx(EMBER_SFX);
       c.particles?.emit('embers', at[0], 0.5, at[1], 36);
@@ -78,8 +88,10 @@ export function createFrameTransition(c: SceneContext, from: FrameLayer | null, 
         c.renderer.setGradePreset(to, DISSOLVE_SEC * 0.6);
       }
     } },
-    { do: () => { if (title) c.hud.cinematicTitle = title; } },
-    { wait: TITLE_CARD_SEC },
-    { do: () => { c.hud.cinematicTitle = null; } },
+    ...(title ? [
+      { do: () => { c.hud.cinematicTitle = title; } },
+      { wait: TITLE_CARD_SEC },
+      { do: () => { c.hud.cinematicTitle = null; } },
+    ] as Step[] : []),
   ];
 }

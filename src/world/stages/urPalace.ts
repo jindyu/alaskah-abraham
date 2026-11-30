@@ -6,6 +6,7 @@ import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildFarField, buildHorizonPlane, tintColor } from './common';
 import { pathOf, pt, type Path, type Pt } from '../props/book1Props';
+import { VoxelCrowd, fillRect } from './crowd';
 
 export interface UrPalaceStage {
   root: THREE.Group;
@@ -16,6 +17,8 @@ export interface UrPalaceStage {
   /** 2·6장 앵커: 행렬 길(남쪽 광장 → 왕좌), 신상 상자 행렬 목표, 왕좌 앞 변론 자리 */
   anchors: UrPalaceAnchors;
   braziers: THREE.PointLight[];
+  /** 광장 군중·행렬 (삼각형 수 확인용) */
+  crowd: VoxelCrowd;
   updateAnimations(dt: number, time: number): void;
 }
 
@@ -365,9 +368,32 @@ export function buildUrPalaceStage(): UrPalaceStage {
 
   root.add(b.build());
 
+  // ─────────────────────────────────────────────────────────────
+  // 5. 군중: 카펫 양옆을 메운 구경꾼 + 카펫 위를 왕좌로 걸어가는 행렬
+  // ─────────────────────────────────────────────────────────────
+  const crowd = new VoxelCrowd(190);
+  // 카펫(|x|≤2.2) 바로 곁 두 줄 — 기둥(x=±5.5) 안쪽, 광장 남쪽 끝까지
+  for (const sx of [-1, 1]) {
+    fillRect(crowd, Math.min(sx * 3.0, sx * 4.2), Math.max(sx * 3.0, sx * 4.2), -3.6, 13.2, 0.85, { seed: 41 + sx, faceX: 0, faceZ: 4, armsUp: 0.18, reject: (x, z) => col.blocked(x, z, 0.3) });
+    // 기둥 바깥~벽 사이는 성긴 뒷줄
+    fillRect(crowd, Math.min(sx * 6.6, sx * 10.4), Math.max(sx * 6.6, sx * 10.4), -6, 13, 1.3, { seed: 61 + sx, faceX: 0, faceZ: 3, armsUp: 0.1, reject: (x, z) => col.blocked(x, z, 0.35) });
+  }
+  // 행렬: 카펫 양쪽 두 줄로 왕좌 단상 앞까지 걸어가 도열한다 (선두가 먼저, 뒤따르는 사람은 조금씩 늦게 출발)
+  for (let k = 0; k < 6; k++) {
+    for (const sx of [-1, 1]) {
+      crowd.add({
+        x: sx * 1.2, y: 0, z: 5.5 + k * 0.95, ry: Math.PI, scale: 1.0, bob: 1.2,
+        robe: sx < 0 ? 0xc9a24a : 0x7a1c2c, cap: 0xd4a024,
+        toX: sx * 1.45, toZ: -4.8 + k * 1.0, speed: 1.4,
+      });
+    }
+  }
+  root.add(crowd.mesh);
+
   return {
     root,
     col,
+    crowd,
     anchors: {
       plazaCenter: pt(0, 10.5),
       processionRoute: pathOf(0, 13, 0, 10.5, 0, 7, 0, 3, 0, -1, 0, -4.2),
@@ -379,7 +405,8 @@ export function buildUrPalaceStage(): UrPalaceStage {
     bounds: { minX: -PALACE_HALF + 4, maxX: PALACE_HALF - 4, minZ: -PALACE_HALF + 4, maxZ: PALACE_HALF - 4 },
     thronePos: new THREE.Vector3(0, 1.9, tz),
     braziers,
-    updateAnimations(_dt: number, time: number) {
+    updateAnimations(dt: number, time: number) {
+      crowd.update(dt);
       // 화로 불빛 자연스러운 플리커
       for (let i = 0; i < braziers.length; i++) {
         const bl = braziers[i];

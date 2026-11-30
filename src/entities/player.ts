@@ -460,7 +460,7 @@ export class Player {
     this.time += dt;
     const len = Math.sqrt(input.x * input.x + input.z * input.z);
     const speed = (input.run ? 6.2 : 3.6) * this.speedMul;
-    const moving = len > 0.01 && !this.turntable;
+    const moving = len > 0.01 && !this.turntable && this.speedMul > 0; // 멈춰 서서 하는 kit 중(speedMul 0)에는 돌아서지도 걷는 자세도 않는다
     this.moving = moving;
 
     if (moving) {

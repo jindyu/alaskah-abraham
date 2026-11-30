@@ -38,9 +38,11 @@ export interface AtmosphereDeps {
 interface AtmoValues {
   sky: THREE.Color; sun: THREE.Color; sunI: number; hemi: THREE.Color; hemiG: THREE.Color; hemiI: number;
   pos: THREE.Vector3; fog: THREE.Color; fogD: number;
+  /** 밤 색 보정 세기 0~1 (scene.userData.night 로 렌더러·등불 풀에 전한다) */
+  night: number;
 }
 function makeValues(): AtmoValues {
-  return { sky: new THREE.Color(), sun: new THREE.Color(), sunI: 0, hemi: new THREE.Color(), hemiG: new THREE.Color(), hemiI: 0, pos: new THREE.Vector3(), fog: new THREE.Color(), fogD: 0 };
+  return { sky: new THREE.Color(), sun: new THREE.Color(), sunI: 0, hemi: new THREE.Color(), hemiG: new THREE.Color(), hemiI: 0, pos: new THREE.Vector3(), fog: new THREE.Color(), fogD: 0, night: 0 };
 }
 const TGT = makeValues();
 const SRC = makeValues();
@@ -65,8 +67,10 @@ export function chapterTimeFor(stageId: string): ChapterTime | null {
 }
 
 /**
- * 장 안에서 시간대를 바꾼다 (예: 5장 결과 장면의 새벽 디졸브 → setChapterTimeOfDay('morning', 2)).
- * 지금 무대에 fadeSec 동안 하늘·빛·안개를 옮긴다 (0 = 바로). 같은 장에서 무대를 다시 불러와도 바뀐 시간대가 남는다.
+ * 장 안에서 시간대를 바꾼다 (예: 5장 결과 장면의 새벽 디졸브 → setChapterTimeOfDay('morning', 2),
+ * 4장 응시마다 setChapterTimeOfDay(ch4GazeTime(n), 2.5) — 저녁 → 밤 → 새벽).
+ * 지금 무대에 fadeSec 동안 하늘·빛·안개·밤 보정을 옮긴다 (0 = 바로). 같은 장에서 무대를 다시 불러와도 바뀐 시간대가 남는다.
+ * 무대를 세운 뒤에 불러야 한다 (그 전이면 다음에 세우는 무대에 입혀진다).
  */
 export function setChapterTimeOfDay(time: ChapterTime, fadeSec = 0): void {
   const a = active;
@@ -81,6 +85,7 @@ export function setChapterTimeOfDay(time: ChapterTime, fadeSec = 0): void {
 function fillTarget(book: number, region: Region, stageId: StageId): void {
   const t = TGT;
   t.fogD = 0;
+  t.night = 0;
   t.pos.set(-8, 14, 6); // 기본 태양 방향
   switch (region) {
     case 'MESOPOTAMIA':
@@ -119,10 +124,12 @@ function fillTarget(book: number, region: Region, stageId: StageId): void {
     t.sky.setHex(0x0e1230);
     t.sun.setHex(0x6a78b8); t.sunI = 0.5;
     t.hemi.setHex(0x6a78b8); t.hemiG.setHex(0x2a2238); t.hemiI = 1.0;
+    t.night = 0.6; // 장막 밖은 차가운 밤, 화로 빛은 렌더러가 보호해 따뜻하게 남는다
   } else if (stageId === 'esau_field') {
     t.sky.setHex(0x5a4678);
     t.sun.setHex(0xff9a60); t.sunI = 1.2;
     t.hemi.setHex(0x9a88c0); t.hemiG.setHex(0x4a3a40); t.hemiI = 1.1;
+    t.night = 0.2;
   }
 
   // 책·무대별 시간대 보정: 같은 무대도 책마다 하늘·조명·그림자 방향이 달라진다
@@ -132,6 +139,7 @@ function fillTarget(book: number, region: Region, stageId: StageId): void {
     t.sun.setHex(tod.sunColor); t.sunI = tod.sunIntensity;
     t.hemi.setHex(tod.hemiColor); t.hemiG.setHex(tod.hemiGround); t.hemiI = tod.hemiIntensity;
     t.pos.set(tod.sunPos[0], tod.sunPos[1], tod.sunPos[2]);
+    t.night = tod.night ?? 0;
   }
 
   // 장 시간대 (1권 stageVariant): 밤·아침·새벽·저녁 — 무대 기본 위에 덧입힌다
@@ -143,6 +151,7 @@ function fillTarget(book: number, region: Region, stageId: StageId): void {
     t.pos.set(ct.sunPos[0], ct.sunPos[1], ct.sunPos[2]);
     if (ct.fog) { t.fog.setHex(ct.fog.color); t.fogD = ct.fog.density; }
     else t.fogD = 0;
+    t.night = ct.night ?? 0;
   }
 }
 
@@ -157,6 +166,8 @@ function snapshot(d: AtmosphereDeps): void {
   const f = d.scene.fog;
   if (f instanceof THREE.FogExp2) { s.fog.copy(f.color); s.fogD = f.density; }
   else { s.fog.copy(TGT.fog); s.fogD = 0; }
+  const n = d.scene.userData.night;
+  s.night = typeof n === 'number' ? n : 0;
 }
 
 /** SRC→TGT 사이 p(0..1) 값을 장면에 쓴다 (할당 없음 — 안개를 처음 켤 때만 하나 만든다) */
@@ -171,6 +182,7 @@ function write(d: AtmosphereDeps, p: number): void {
   hemi.groundColor.lerpColors(s.hemiG, t.hemiG, p);
   hemi.intensity = s.hemiI + (t.hemiI - s.hemiI) * p;
   sun.position.lerpVectors(s.pos, t.pos, p);
+  scene.userData.night = s.night + (t.night - s.night) * p;
   const fd = s.fogD + (t.fogD - s.fogD) * p;
   if (fd <= 0) { scene.fog = null; return; }
   if (!(scene.fog instanceof THREE.FogExp2)) scene.fog = new THREE.FogExp2(t.fog.getHex(), fd);
@@ -212,7 +224,7 @@ function applyTo(a: NonNullable<typeof active>, region: Region, stageId: StageId
 function syncSrc(): void {
   const s = SRC, t = TGT;
   s.sky.copy(t.sky); s.sun.copy(t.sun); s.sunI = t.sunI; s.hemi.copy(t.hemi); s.hemiG.copy(t.hemiG); s.hemiI = t.hemiI;
-  s.pos.copy(t.pos); s.fog.copy(t.fog); s.fogD = t.fogD;
+  s.pos.copy(t.pos); s.fog.copy(t.fog); s.fogD = t.fogD; s.night = t.night;
 }
 
 /**
