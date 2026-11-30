@@ -365,7 +365,7 @@ export class PixelRenderer {
     if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(focus).addScaledVector(this.forward, -dist);
     this.camera.lookAt(focus);
-    if (this.shakeIntensity > 0) {
+    if (this.shakeIntensity > 0 && this.shakeEnabled) {
       const t = (performance.now() - this.shakeStart) / this.shakeDuration;
       if (t >= 1) {
         this.shakeIntensity = 0;
@@ -488,6 +488,8 @@ export class PixelRenderer {
   }
 
   // 카메라 흔들림: 타이머 없이 시계로 계산해 follow() 가 매 프레임 적용한다 (겹쳐 불러도 마지막 것으로 교체됨)
+  /** QA 시계 고정(devHooks.freeze) 동안 끄는 카메라 흔들림 — 흔들림은 실제 시계·난수라 같은 순간 두 캡처가 달라진다 */
+  shakeEnabled = true;
   private shakeStart = 0;
   private shakeDuration = 0;
   private shakeIntensity = 0;

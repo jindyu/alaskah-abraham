@@ -224,8 +224,8 @@ export function buildEsauFieldStage(): EsauFieldStage {
     }
   }
   // 더 먼 가장자리의 줄지은 나무 (실루엣)
-  for (let k = 0; k < 16; k++) {
-    const a3 = k / 16 * Math.PI * 2;
+  for (let k = 0; k < 12; k++) {
+    const a3 = k / 12 * Math.PI * 2;
     const x = Math.cos(a3) * 30.5, z = Math.sin(a3) * 30.5;
     if (Math.abs(x - EXIT.x) < 4 && Math.abs(z - EXIT.z) < 4) continue;
     if (k % 2) acaciaTree(b, null, x, z, 1.3, k); else tamariskTree(b, null, x, z, 1.4, k);
@@ -236,13 +236,13 @@ export function buildEsauFieldStage(): EsauFieldStage {
     const a2 = WADI[s2], e2 = WADI[s2 + 1];
     const len = Math.hypot(e2.x - a2.x, e2.z - a2.z);
     const nx = -(e2.z - a2.z) / len, nz = (e2.x - a2.x) / len;
-    for (let t = 0; t < len; t += 0.75) {
+    for (let t = 0; t < len; t += 1.2) { // 삼각형 예산(220k): 0.75 → 1.2
       const f = t / len, x = a2.x + (e2.x - a2.x) * f, z = a2.z + (e2.z - a2.z) * f;
       const sd = s2 * 77 + Math.round(t * 4);
       for (const sg of [-1, 1]) {
         const off = 3.3 + hash2(sd, sg, 3291) * 2.0;
         const gx = x + nx * sg * off, gz = z + nz * sg * off;
-        if (hash2(sd, sg, 3292) < 0.25) continue;
+        if (hash2(sd, sg, 3292) < 0.4) continue;
         if (distToPolyline(gx, gz, TRAIL_FLAT) < 1.5 || distToPolyline(gx, gz, CHASE_FLAT) < 1.4 || Math.hypot(gx - ENCOUNTER.x, gz - ENCOUNTER.z) < 3.5) continue;
         let near = false;
         for (const h of HIDE) if (Math.hypot(gx - h.x, gz - h.z) < 1.8) near = true;
@@ -262,7 +262,7 @@ export function buildEsauFieldStage(): EsauFieldStage {
   for (let gz = -29; gz <= 29; gz += 2.4) {
     for (let gx = -29; gx <= 29; gx += 2.4) {
       const x = gx + (hash2(gx * 10, gz * 10, 3241) - 0.5) * 1.8, z = gz + (hash2(gx * 10, gz * 10, 3243) - 0.5) * 1.8;
-      if (fbm(x / 8 + 3, z / 8, 3245, 2) < 0.56) continue;
+      if (fbm(x / 8 + 3, z / 8, 3245, 2) < 0.63) continue; // 군락만 남겨 삼각형 예산 안으로
       if (distToPolyline(x, z, wadiFlat) < 3.2 || distToPolyline(x, z, trailFlat) < 1.4 || distToPolyline(x, z, chaseFlat) < 1.2) continue;
       if (Math.hypot(x - CAMP.x, z - CAMP.z) < 8 || Math.hypot(x - ENCOUNTER.x, z - ENCOUNTER.z) < 3.5) continue;
       tallGrass(b, x, z, 0.55, 0.6 + hash2(gx, gz, 3247) * 0.7, FIELD_GRASS);

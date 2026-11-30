@@ -145,11 +145,16 @@ try {
     const reached = await walkToFirstInteraction(pg, mode);
     check(reached.prompt, `${mode === 'touch' ? '터치(스틱)' : '키보드'}만으로 안내 표식까지 걸어가 상호작용 프롬프트가 뜬다${reached.prompt ? '' : ' ' + JSON.stringify(reached)}`);
     if (!reached.prompt) return;
+    // 1권은 첫 상호작용이 대화가 아닐 수 있다(사냥감 걸기·화로 지피기 같은 손맛 장치) — 대화·장치 위젯·목표 진행 중 하나라도 반응하면 열린 것으로 본다
+    const before = await pg.evaluate(() => { const h = window.__AGY_DEBUG__.hud; return `${h.goal}|${JSON.stringify(h.goalProgress ?? null)}|${window.__abraham.interactionLabels?.() ?? ''}`; });
     if (mode === 'touch') await tapElOn(pg, '.abraham-act'); else { await pg.keyboard.press('KeyE'); await sleep(500); }
-    let opened = false;
-    for (let i = 0; i < 10 && !opened; i++) { opened = await pg.evaluate(() => !!window.__AGY_DEBUG__.hud.dialogue || !!window.__AGY_DEBUG__.hud.activeDialogue); if (!opened) await sleep(200); }
-    check(opened, `${mode === 'touch' ? '행동 단추 탭' : 'E 키'}으로 첫 상호작용(대화)이 열린다`);
-    if (opened && mode === 'touch') {
+    let opened = false, talk = false;
+    for (let i = 0; i < 10 && !opened; i++) {
+      const r = await pg.evaluate((b0) => { const h = window.__AGY_DEBUG__.hud; const t = !!h.dialogue || !!h.activeDialogue; return { t, any: t || !!h.minigame || `${h.goal}|${JSON.stringify(h.goalProgress ?? null)}|${window.__abraham.interactionLabels?.() ?? ''}` !== b0 }; }, before);
+      opened = r.any; talk = r.t; if (!opened) await sleep(200);
+    }
+    check(opened, `${mode === 'touch' ? '행동 단추 탭' : 'E 키'}으로 첫 상호작용(대화 또는 손맛 장치)이 시작된다`);
+    if (opened && talk && mode === 'touch') {
       await pg.screenshot({ path: path.join(OUT, 'mobile7_first_interaction_touch.png') });
       // 대사는 행동 단추 탭만으로 끝까지 넘어간다 (최대 60번)
       let closed = false;

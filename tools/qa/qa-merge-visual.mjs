@@ -54,6 +54,13 @@ try {
       if (seen.has(st.stage)) continue;
       seen.add(st.stage);
       if (!(await waitMerged(page))) { problems.push(`${st.stage}: 병합 관찰이 끝나지 않음`); continue; }
+      // 도입 연출의 카메라(먼 언덕·하늘 등)가 아니라 무대 스폰 시점에서 비교한다 — 그래야 대조군이 병합 내용을 본다
+      await evalRetry(page, () => {
+        window.__abraham.skipCutscenes();
+        const g = window.__GAME__, sp = g.stageManager?.stage?.spawn;
+        if (sp) g.sceneCtx.player.root.position.set(sp.x, 0, sp.z);
+      });
+      await waitFrames(page, 30);
       await evalRetry(page, () => window.__abraham.freeze(true));
       const on = await grab();
       const on2 = await grab();

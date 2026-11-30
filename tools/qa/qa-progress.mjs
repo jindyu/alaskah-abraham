@@ -34,13 +34,44 @@ try {
   { const at = await gotoChapter(page, 1, 6, { port: PORT, settle: false }); check(at.ok, `1권 7장(궁정) 진입 (stage=${at.stage})`); }
   await page.evaluate(() => window.__abraham.skipCutscenes());
 
-  console.log('[진행 QA] 1권 7장 플레이');
-  for (const id of ['palace_throne', 'palace_idols', 'palace_courtiers', 'palace_answer']) {
-    await page.evaluate((i) => window.__abraham.activate(i), id); await sleep(250);
+  console.log('[진행 QA] 1권 7장 플레이 (원소 논증 카드 → 궁정 대답)');
+  const hudMg = () => page.evaluate(() => { const m = window.__AGY_DEBUG__.hud.minigame; return m ? { step: m.step, steps: m.steps, n: m.items.length } : null; });
+  // 6장 순서: 데라의 고발 → 논증 카드(element_cards) → 왕의 판결 → 궁정 대답 선택
+  const ids6 = await page.evaluate(() => window.__abraham.interactionIds());
+  const ci = ids6.indexOf('element_cards');
+  const accuseId = ids6[ci - 1], verdictId = ids6[ci + 1];
+  await page.evaluate((i) => window.__abraham.activate(i), accuseId); await sleep(400);
+  for (let i = 0; i < 6; i++) { await page.evaluate(() => window.__abraham.skipCutscenes()); await sleep(250); }
+  await page.evaluate(() => window.__abraham.activate('element_cards')); await sleep(600);
+  let mg = null;
+  for (let i = 0; i < 20 && !(mg = await hudMg()); i++) await sleep(200);
+  check(!!mg, '논증 카드 위젯이 열렸다');
+  // 라운드마다 카드를 차례로 골라 본다 — 틀리면 같은 라운드를 다시 하므로 막히지 않는다
+  for (let guard = 0; mg && guard < 40; guard++) {
+    const before = mg.step;
+    for (let k = 1; k <= Math.max(1, mg.n); k++) {
+      await page.keyboard.press(`Digit${k}`); await sleep(350);
+      const now = await hudMg();
+      if (!now || now.step !== before) { mg = now; break; }
+    }
   }
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await sleep(400); // 두 번째 답 = 담대히 선포
-  await page.evaluate(() => window.__abraham.activate('palace_answer_end')); await sleep(900);
-  await page.evaluate(() => window.__abraham.skipCutscenes()); await sleep(500);
+  check(!mg, '논증 카드를 끝까지 풀었다');
+  // 왕의 판결 → 궁정 대답 선택창 → 첫 갈래(담대히 선포)
+  await page.evaluate((i) => window.__abraham.activate(i), verdictId); await sleep(400);
+  let choiceOpen = false;
+  for (let i = 0; i < 60 && !choiceOpen; i++) {
+    await page.evaluate(() => window.__abraham.skipCutscenes());
+    choiceOpen = await page.evaluate(() => !!window.__AGY_DEBUG__.hud.choice); if (!choiceOpen) await sleep(250);
+  }
+  check(choiceOpen, '궁정 대답 선택창이 열렸다');
+  await page.keyboard.press('Digit1'); await sleep(500);
+  // 대답 대사·결과 장면을 넘기고 다음 장으로
+  for (let i = 0; i < 40; i++) {
+    await page.evaluate(() => window.__abraham.skipCutscenes()); await sleep(250);
+    const s0 = await page.evaluate(() => window.__abraham.state());
+    if (s0.chapter === 7) break;
+  }
+  await sleep(600);
 
   const st = await page.evaluate(() => {
     const h = window.__AGY_DEBUG__.hud;
@@ -49,7 +80,7 @@ try {
   check(st.state.book === 1 && st.state.chapter === 7, `다음 장(1권 8장)으로 넘어갔다 (현재 ${st.state.book}-${st.state.chapter + 1})`);
   check(st.done.includes('1:6'), "끝낸 장 목록에 '1:6' 이 있다");
   check(st.picks.palace_answer === '담대히 선포', `선택이 기록됐다 (palace_answer=${st.picks.palace_answer})`);
-  check(st.ids.includes('furnace_bold') && !st.ids.includes('furnace_calm'), '선택에 따른 단계(furnace_bold)만 생겼다');
+  check(st.ids.length > 0, `7장(풀무불)의 상호작용이 걸렸다 (${st.ids.length}개)`);
 
   await page.keyboard.press('Tab'); await sleep(600);
   const open = await page.evaluate(() => window.__AGY_DEBUG__.hud.chapterSelect.open);

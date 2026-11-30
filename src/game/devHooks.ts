@@ -42,6 +42,8 @@ export function installDevHooks(d: DevHookDeps): void {
   w.__abraham = {
     state: d.state,
     interactionIds: () => Array.from(interactions.values(), (it) => it.id),
+    /** QA 용: 상호작용마다 지금 표시되는 이름(없으면 null) — 대화·목표가 그대로여도 행동의 반응(집어 듦 → '걸기' 등)을 확인한다 */
+    interactionLabels: () => Array.from(interactions.values(), (it) => `${it.id}=${it.label() ?? ''}`).join('|'),
     goto: d.goto,
     advance: d.advance,
     activate: (id: string) => { interactions.get(id)?.act(); return !!interactions.get(id); },
@@ -66,7 +68,10 @@ export function installDevHooks(d: DevHookDeps): void {
     /** QA 용: 병합 메시를 켜고(true) 원본을 보이게(false) — 같은 상태 전후 픽셀 비교용 */
     setMergeActive: (on: boolean) => stageManager.setMergeActive(on),
     /** QA 용: 시계 고정 (dt=0·고정 시각: 입자·바람·애니메이션 정지, 렌더는 계속) */
-    freeze: (on: boolean, at?: number) => { clockControl.now = at ?? performance.now(); clockControl.frozen = on; },
+    freeze: (on: boolean, at?: number) => {
+      clockControl.now = at ?? performance.now(); clockControl.frozen = on;
+      (sceneCtx.renderer as { shakeEnabled?: boolean }).shakeEnabled = !on; // 흔들림은 실제 시계·난수 → 고정 중에는 끈다
+    },
     /** QA 용: 마주 붙은 안쪽 면 제거 켜기/끄기 (다음에 짓는 무대부터) */
     setCullInterior: (on: boolean) => { voxelConfig.cullInterior = on; },
     /** QA 용: 다음 N 프레임이 지나면 resolve (rAF 기준) */
