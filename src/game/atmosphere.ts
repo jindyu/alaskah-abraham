@@ -123,8 +123,8 @@ function fillTarget(book: number, region: Region, stageId: StageId): void {
   if (stageId === 'abraham_tent') {
     t.sky.setHex(0x0e1230);
     t.sun.setHex(0x6a78b8); t.sunI = 0.5;
-    t.hemi.setHex(0x6a78b8); t.hemiG.setHex(0x2a2238); t.hemiI = 1.0;
-    t.night = 0.6; // 장막 밖은 차가운 밤, 화로 빛은 렌더러가 보호해 따뜻하게 남는다
+    t.hemi.setHex(0x7a88c4); t.hemiG.setHex(0x3a3048); t.hemiI = 1.35;
+    t.night = 0.5; // 장막 밖은 차가운 밤, 화로 빛은 렌더러가 보호해 따뜻하게 남는다
   } else if (stageId === 'esau_field') {
     t.sky.setHex(0x5a4678);
     t.sun.setHex(0xff9a60); t.sunI = 1.2;

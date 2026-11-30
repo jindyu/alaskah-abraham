@@ -3047,8 +3047,8 @@
    "hero": "esau",
    "frameLayer": "present",
    "frameBadge": {
-    "ko": "그날 밤 · 아브라함의 장막",
-    "en": "That Night · Abraham's Tent"
+    "ko": "새벽 · 아브라함의 장막",
+    "en": "Dawn · Abraham's Tent"
    },
    "timeBudgetMin": 4,
    "signatureProp": "bow_quiver",

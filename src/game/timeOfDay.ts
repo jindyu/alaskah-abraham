@@ -81,13 +81,13 @@ const B1_MORNING: ChapterTimeOfDay = {
 };
 /** 1권 새벽 (해 뜨기 직전): 장밋빛·잿빛 하늘, 낮게 깔린 분홍 빛 — 밤보다 밝고 아침보다 차갑다 */
 const B1_DAWN: ChapterTimeOfDay = {
-  sky: 0xb07890, sunColor: 0xffb4a0, sunIntensity: 1.35, hemiColor: 0xb8a0c8, hemiGround: 0x3c3450, hemiIntensity: 0.95,
-  sunPos: [-14, 5, 8], fog: { color: 0x8a6c88, density: 0.005 }, night: 0.35,
+  sky: 0xb07890, sunColor: 0xffb4a0, sunIntensity: 1.5, hemiColor: 0xb8a0c8, hemiGround: 0x3c3450, hemiIntensity: 1.05,
+  sunPos: [-14, 5, 8], fog: { color: 0x8a6c88, density: 0.005 }, night: 0.22,
 };
-/** 1권 저녁 (12장 야곱의 장막·4장 첫 응시): 보랏빛 해 질 녘, 낮고 붉은 해 — 화로 불빛이 두드러질 만큼 어둑하게 */
+/** 1권 저녁 (12장 야곱의 장막·4장 첫 응시): 보랏빛 해 질 녘, 낮고 붉은 해 — 화로 불빛이 두드러질 만큼 어둑하되 인물·솥은 한눈에 */
 const B1_DUSK: ChapterTimeOfDay = {
-  sky: 0x4a2c4e, sunColor: 0xffa070, sunIntensity: 1.4, hemiColor: 0x6a70b8, hemiGround: 0x22203a, hemiIntensity: 0.72,
-  sunPos: [-12, 4, 6], fog: { color: 0x3a2644, density: 0.005 }, night: 0.4,
+  sky: 0x4a2c4e, sunColor: 0xffa070, sunIntensity: 1.7, hemiColor: 0x7a7cc0, hemiGround: 0x2e2a44, hemiIntensity: 0.92,
+  sunPos: [-12, 4, 6], fog: { color: 0x3a2644, density: 0.004 }, night: 0.3,
 };
 
 /** 시간대 프리셋 ('day' 는 null = 지역 기본) */
@@ -128,12 +128,14 @@ export function variantEndTime(variant: string | null | undefined): ChapterTime 
 
 /**
  * 명세에 stageVariant 가 없을 때의 1권 장별 시간대 (plan §1.3·§3).
- * 0·1·10장 장막과 11장 들판은 무대 자체가 밤/해 질 녘 조명(atmosphere.ts)이라 여기 두지 않는다.
+ * 0·1장 장막과 11장 들판은 무대 자체가 밤/해 질 녘 조명(atmosphere.ts)이라 여기 두지 않는다.
+ * 10장은 같은 장막이지만 새벽(밤을 새운 뒤) — 0장 밤과 첫눈에 갈리게 새벽 하늘·분홍 빛을 입힌다 (장막이 이를 보고 10장 구성을 고른다).
  */
 const BOOK1_DEFAULT_TIME: Readonly<Record<number, ChapterTime>> = {
   4: 'night',  // 첫 부르심: 공방 밤 옥상
   5: 'night',  // 도끼: 밤 → (결과 장면 디졸브) 아침
   8: 'night',  // 밤중의 탈출: 우르 밤거리·동문
+  10: 'dawn',  // 아브라함의 장막: 꺼져 가는 불, 새벽
   12: 'dusk',  // 그날 저녁 · 야곱의 장막
 };
 

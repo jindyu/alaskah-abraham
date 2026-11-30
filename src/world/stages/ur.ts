@@ -42,6 +42,8 @@ export interface UrStage {
    * 신상 자리·앵커·스폰을 그 장에 맞게 옮기고 새 스폰을 돌려준다 (장 행동을 걸기 전에 부른다).
    */
   applyChapter(book: number, chapter: number): { x: number; z: number };
+  /** 동문 남쪽 기둥·성벽 몇 칸을 걷어 낸다 (8장 결과 장면: 문을 나서는 행렬을 비스듬히 잡을 때) */
+  setGateCut(cut: boolean): void;
   /**
    * 공방 지붕(슬래브·난간·옥상 살림·앞벽 윗부분)을 걷는다/덮는다. 결과 장면이 공방 안을 비스듬히 잡을 때 지붕이 화면을 덮지 않게.
    * 3·5장은 applyChapter 가 걷어 둔다. 장면이 끝나도 되돌릴 필요 없음 (무대는 장마다 새로 지어진다)
@@ -401,19 +403,36 @@ export function buildUrStage(): UrStage {
   }
 
   // 남·서쪽 원경은 블록 능선 대신 다른 무대와 같은 부드러운 사구 원경으로 (줄무늬 띠가 화면 아래를 덮지 않게)
-  buildFarField(root, 24, { seed: 11, pal: [reg.ground, 0xb89258, 0xc8a66a, 0xa88450], tex: 'dune', accents: [0x8a7650], depth: 40, haze: 0xd0b890 });
+  // 동쪽은 성벽(x 29.5~34.5)까지가 성 안 — 원경 능선이 성 안 길(8장 회랑·동문 앞)을 덮어 사람이 묻혔다. 성 안과 동문 밖 길은 비운다
+  buildFarField(root, 24, {
+    seed: 11, pal: [reg.ground, 0xb89258, 0xc8a66a, 0xa88450], tex: 'dune', accents: [0x8a7650], depth: 40, haze: 0xd0b890,
+    keepOut: [[23.0, 34.6, -23.0, 23.0], [34.6, 44.0, -1.2, 7.2]],
+  });
 
   // 동쪽 고대 도시 성벽 라인 (x: 28 ~ 38)
   // 동문: z -0.5 ~ 6.5 (중심 3.0) 는 성벽을 비워 문을 낸다 (문 앞뒤 기둥과 횃불, 가로보 없음 — 카메라 시야 유지)
+  // 문 남쪽(카메라 쪽) 기둥과 성벽 몇 칸은 따로 묶는다: 8장 결과 장면이 동문을 비스듬히 잡을 때 걷어 내야
+  // 문을 나서는 행렬이 6 m 기둥 뒤에 숨지 않는다 (setGateCut)
+  const gb = new VoxelBuilder(779, false);
   for (let z = -24; z <= 24; z += 3.6) {
     if (z > 0.5 && z < 6) continue;
-    b.box(32, 0, z, 5.0, 5.0, 3.8, reg.brick, { tex: 'brick', jitter: 0.03 });
+    (z > 6 && z < 17 ? gb : b).box(32, 0, z, 5.0, 5.0, 3.8, reg.brick, { tex: 'brick', jitter: 0.03 });
   }
   for (const gz of [-0.9, 7.0]) {
-    b.box(32, 0, gz, 5.0, 6.2, 1.4, tintColor(reg.brick, 1.1), { tex: 'brick' });
-    b.box(30.0, 6.2, gz, 1.2, 0.3, 1.8, 0xd8b050, { tex: 'metal' });
+    const tb = gz > 1 ? gb : b;
+    tb.box(32, 0, gz, 5.0, 6.2, 1.4, tintColor(reg.brick, 1.1), { tex: 'brick' });
+    tb.box(30.0, 6.2, gz, 1.2, 0.3, 1.8, 0xd8b050, { tex: 'metal' });
     P.torchPost(b, col, 29.0, gz + (gz < 1 ? 1.4 : -1.4));
   }
+  const gateSouthG = gb.build();
+  root.add(gateSouthG);
+  // 걷어 낸 동안 남는 낮은 문 기둥 밑동 (문이 기둥 둘 사이로 읽히게)
+  const gsb = new VoxelBuilder(780, false);
+  gsb.box(32, 0, 7.0, 5.0, 1.1, 1.4, tintColor(reg.brick, 1.1), { tex: 'brick' });
+  gsb.box(30.0, 1.1, 7.0, 1.2, 0.2, 1.6, 0xd8b050, { tex: 'metal' });
+  const gateStubG = gsb.build();
+  gateStubG.visible = false;
+  root.add(gateStubG);
   buildGateTrim(b);
 
   // ─────────────────────────────────────────────────────────────
@@ -888,6 +907,7 @@ export function buildUrStage(): UrStage {
   placeIdols('workbench');
   let roofCut = false;
   const setRoofCut = (cut: boolean): void => { roofCut = cut; roofG.visible = !cut; };
+  const setGateCut = (cut: boolean): void => { gateSouthG.visible = !cut; gateStubG.visible = cut; };
   setRoofCut(true);
   idols.axeMesh.visible = false;
   idols.largeIdol.scale.setScalar(1.3);
@@ -908,6 +928,11 @@ export function buildUrStage(): UrStage {
   const nightGlowFloor = glowPatches([[BIX, BIZ + 1.2, 2.6], [BIX - 1.6, BIZ + 0.4, 1.2], [BIX + 1.6, BIZ + 0.4, 1.2], [OTX, OTZ + 0.6, 1.4], [BNX, BNZ + 0.5, 1.6]], 0xffa050, 0.5, 0.03);
   nightSet.visible = nightGlowFloor.visible = false;
   root.add(nightSet, nightGlowFloor);
+  // 큰 신상 얼굴·몸통을 앞(카메라 쪽) 위에서 비추는 등잔 빛 — 발치 등잔만으로는 머리가 어둠에 묻혔다. 5장에만 켠다
+  // (광원 수가 장마다 바뀌지 않게 끄는 대신 세기를 0 으로)
+  const idolKey = new THREE.PointLight(0xffa050, 0, 8.0, 1.2);
+  idolKey.position.set(BIX + 0.3, 3.0, BIZ + 2.0);
+  root.add(idolKey);
   LAMPS.push({ x: BIX - 1.6, y: 0.85, z: BIZ + 0.2, kind: 'torch' }, { x: BIX + 1.6, y: 0.85, z: BIZ + 0.2, kind: 'torch' });
 
   const stage: UrStage = {
@@ -922,10 +947,12 @@ export function buildUrStage(): UrStage {
     animals,
     get roofCut() { return roofCut; },
     setRoofCut,
+    setGateCut,
     applyChapter(book: number, chapter: number) {
       if (book !== 1) return spawn;
       watchBreaks = false;
       nightSet.visible = nightGlowFloor.visible = chapter === 5;
+      idolKey.intensity = chapter === 5 ? 24 : 0;
       for (const g of debris) g.visible = false;
       shelfWholeG.visible = true; shelfBrokenG.visible = false;
       if (chapter === 4) {

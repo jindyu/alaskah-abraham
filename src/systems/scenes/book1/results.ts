@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Step } from '../../cutscene/cutscene';
+import { afterCutsceneEnds, type Step } from '../../cutscene/cutscene';
 import { Camel } from '../../../entities/animals';
 import { getChapterSpec, type Beat, type ChapterSpec } from '../../../data/chapterSpec/schema';
 import { beatStep, beatSteps } from '../frame/chapterEntry';
@@ -68,8 +68,10 @@ function ch0(c: SceneContext): Step[] {
         pose(cast.a.esau, 'cower');
         emote(cast.a.esau, '!');
         c.renderer.shake(0.15, 0.4);
-        // 모래판 인형 → 장막 뒷벽 그림자로 틸트업
-        cam.set(T.fx, 0.5, T.fz, T.tx - 0.2, 1.9, -4.6).tilt(40, 14).framing(1.0, 1.3);
+        // 모래판 인형 → 장막 뒷벽 그림자로 틸트업. 끝 구도: 인형(아래)과 벽 그림자(위, 화면 높이 1/3 이상)가 한 화면 —
+        // 정수 확대 2 + 화각 2→1.2 (보이는 폭 1.0→0.6). 기울기 12°면 뒤 지붕 끝이 그림자 머리를 가리지 않는다(20°면 왕관이 지붕 밑으로 숨었다)
+        zoomTo(c, 2);
+        cam.set(T.fx, 0.5, T.fz, T.tx - 0.1, 1.35, -2.2).tilt(40, 12).framing(2.0, 1.2);
       } },
       { animate: 1.8, frame: (p: number) => { cam.apply(c, p * p * (3 - 2 * p)); setWallShadowGrowth(c, p); } },
     ],
@@ -78,7 +80,8 @@ function ch0(c: SceneContext): Step[] {
         sfx(c, stingerOf(S));
         pose(cast.a.esau, 'kneel');
         pose(cast.a.abraham, 'stand');
-        back.set(T.tx - 0.2, 1.9, -4.6, (T.sx + T.fx) * 0.5, 0.9, (T.sz + T.fz) * 0.5 + 0.8).tilt(14, 36).framing(1.3, 1.1);
+        // 그림자 → 아브라함·인형 투샷 (확대 2 유지, 보이는 폭 0.6→1.1)
+        back.set(T.tx - 0.1, 1.35, -2.2, (T.sx + T.fx) * 0.5, 0.9, (T.sz + T.fz) * 0.5 + 0.8).tilt(12, 36).framing(1.2, 2.2);
       } },
       glideStep(c, back, 1.4),
     ],
@@ -98,7 +101,8 @@ function ch0(c: SceneContext): Step[] {
       spawnFigurine(c, 'cush_son', { x: T.fx, z: T.fz });
       cast.spawn(c, 'abraham', 'abraham', T.sx + 0.3, T.sz + 1.1, { prop: 'staff' });
       turnTo(cast.a.abraham, T.fx, T.fz);
-      cast.spawn(c, 'esau', 'esau', T.tx - 0.4, T.tz + 1.5, { pose: 'kneel' });
+      // 에서는 모래판 서쪽 앞 (인형·벽 그림자를 잡는 낮은 앵글에서 인형을 가리지 않게)
+      cast.spawn(c, 'esau', 'esau', T.tx - 1.5, T.tz + 1.2, { pose: 'kneel' });
       turnTo(cast.a.esau, T.fx, T.fz);
       sfx(c, 'foley_cloth_rustle');
       camAt(c, T.fx, 0.5, T.fz, 40, 1.0);
@@ -130,12 +134,12 @@ function ch1(c: SceneContext): Step[] {
         toppleFigurine(c, 'nimrod');
         sfx(c, 'tower_collapse');
         c.particles?.emit('collapse_dust', T.tx, 0.5, T.tz, 26);
-        // 탑 꼭대기 → 화로로 팬다운
-        pan.set(T.tx, 1.1, T.tz, T.hx + 0.6, 0.5, T.hz + 0.4).tilt(34, 44);
+        // 윗단이 무너져 내린 탑을 가까이 붙잡는다 — 금 간 몸통이 화면 높이 1/4 이상 (확대 2, 화각 1.25→1.1)
+        pan.set(T.tx, 0.95, T.tz, T.tx - 0.15, 0.75, T.tz + 0.05).tilt(34, 32).framing(1.25, 1.1);
       } },
       { animate: 1.4, frame: (p: number) => {
         pan.apply(c, p * p * (3 - 2 * p));
-        if (p < 1 && c.particles) c.particles.emit('desert_dust', T.tx + (T.hx - T.tx) * p, 0.3, T.tz + (T.hz - T.tz) * p, 1);
+        if (p < 1 && c.particles) c.particles.emit('desert_dust', T.tx + (T.hx - T.tx) * p * 0.6, 0.3, T.tz + (T.hz - T.tz) * p * 0.6, 1);
       } },
       { do: () => {
         // 에서는 흩어진 모래를 쓸어 모으고, 아브라함은 화로 쪽으로 몸을 기울인다
@@ -146,12 +150,16 @@ function ch1(c: SceneContext): Step[] {
       } },
     ],
     2: [
+      // 금 간 탑 → 흩어진 모래를 따라 화로로 팬 (탑·화로 한 화면, 보이는 폭 0.55→0.9)
+      { do: () => { pan.set(T.tx - 0.15, 0.75, T.tz + 0.05, (T.tx + T.hx) * 0.5 + 0.4, 0.7, (T.tz + T.hz) * 0.5 + 0.3).tilt(32, 34).framing(1.1, 1.8); } },
+      glideStep(c, pan, 1.4),
       // 마지막 두 줄은 현재층: 세피아가 빠지며 장막 자연색으로
       ...createFrameTransition(c, 'legend', 'present'),
       { do: () => {
         c.audio.playBgm('bgm_ancient_memory');
         pose(cast.a.esau, 'stand');
         turnTo(cast.a.esau, T.sx, T.sz);
+        zoomTo(c, 1);
         camAt(c, (T.sx + T.tx) * 0.5, 0.9, (T.sz + T.tz) * 0.5 + 1.0, 38, 1.15);
       } },
     ],
@@ -171,12 +179,15 @@ function ch1(c: SceneContext): Step[] {
       emote(figurineOf(c, 'builder'), '?');
       cast.spawn(c, 'abraham', 'abraham', T.sx + 0.3, T.sz + 1.1, { prop: 'staff' });
       turnTo(cast.a.abraham, T.tx, T.tz);
-      cast.spawn(c, 'esau', 'esau', T.tx - 0.5, T.tz + 1.5);
+      // 에서는 모래판 서쪽 (바로 앞에 서면 낮은 앵글에서 탑을 가렸다)
+      cast.spawn(c, 'esau', 'esau', T.tx - 2.0, T.tz + 0.9);
       turnTo(cast.a.esau, T.tx, T.tz);
       // 10단에서 말이 갈라진다
       sfx(c, 'crowd_language_confusion');
       c.renderer.shake(0.12, 0.8);
-      camAt(c, T.tx, 1.1, T.tz, 34, 1.0);
+      // 열 단 탑을 가까이 (확대 2 · 화각 1.25 = 보이는 폭 0.62): 탑(2.2배)이 화면 높이 1/4 이상
+      zoomTo(c, 2);
+      camAt(c, T.tx, 0.95, T.tz, 34, 1.25);
     } },
     { wait: 1.0 },
   ], [
@@ -570,13 +581,18 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
   const drag1 = track('haran');
   const drag2 = track('g3');
   const dragCam = new CamGlide();
-  /** 데라 단독 샷: 얼굴 높이에 바짝 (2배 확대), 곁의 식구·경비는 화면 밖으로 비킨다 */
+  /**
+   * 데라 단독 샷: 머리부터 발까지 들어오는 미디엄 샷 (확대 2 · 화각 1.0 → 데라가 화면 높이 1/3 이상, 얼굴이 카메라 쪽).
+   * 곁의 식구·경비는 비키고, 데라는 테라스 난간 앞 빈자리(남쪽이 비어 있는 곳)로 옮겨 앞을 가리는 것이 없게 한다
+   */
   const terahAlone = (): void => {
     const t = cast.a.terah;
     if (!t) return;
-    for (const k of ['sarai', 'lot', 'oldman', 'g3']) { const a = cast.a[k]; if (a) a.root.visible = false; }
-    zoomTo(c, 3);
-    camAt(c, t.root.position.x + 0.1, F.vy + 1.75, t.root.position.z, 26, 1.0);
+    for (const k of ['sarai', 'lot', 'oldman', 'g3', 'haran']) { const a = cast.a[k]; if (a) a.root.visible = false; }
+    // 테라스 동쪽 끝의 계단 기둥이 데라 앞(카메라 쪽)을 가렸다 → 가족석 서쪽 빈자리로 물러선다
+    t.root.position.set(FAM.terah.x - 0.5, FAM.terah.y, FAM.terah.z + 0.3);
+    zoomTo(c, 2);
+    camAt(c, t.root.position.x, F.vy + 0.95, t.root.position.z, 18, 1.0);
   };
 
   // 3장 손님(customer_answer) 회수: 던지기 전, 군중 속 노인의 한 줄 — 하란으로 치닫는 흐름을 끊지 않는다
@@ -607,22 +623,26 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       } },
       walkStep(c, cast, [throwA, throw1, throw2], 1.3, toPit, null),
       { do: () => {
-        // 화면이 하얗게 타고, 던진 자들이 불길에 쓰러진다
-        c.hud.flash({ r: 1, g: 0.95, b: 0.85, a: 1 }, 0.9);
+        // 화면이 잠깐 하얗게 타고(짧게 — 자막이 뜰 때는 걷혀 있다), 던진 자들이 불길에 쓰러진다.
+        // 아브람은 불 한가운데 결박된 채 화면 가운데에 남는다 (가마 입구 앞에서 1.0 위를 잡아 머리가 잘리지 않게)
+        c.hud.flash({ r: 1, g: 0.92, b: 0.8, a: 0.75 }, 0.45);
         sfx(c, 'fire_burst');
         sfx(c, 'body_fall');
-        c.particles?.emit('inferno_flame', F.px, 1.6, F.pz, 44);
+        c.particles?.emit('inferno_flame', F.px, 1.6, F.pz - 0.4, 30);
         c.particles?.emit('furnace_smoke', F.px, 5.5, F.pz - 2.5, 18);
         pose(cast.a.exec1, 'fallen');
         pose(cast.a.exec2, 'fallen');
-        const ab = cast.a.abram;
-        if (ab) ab.root.visible = false;
+        pose(cast.a.abram, 'bound');
+        camAt(c, F.px, F.py + 1.3, F.pz, 26, 1.0);
         c.renderer.shake(0.35, 0.5);
       } },
+      { wait: 0.6 },
     ],
     1: [
       // 사흘: 하늘빛 3단 디졸브 — 자막 대신 바람과 잦아드는 불 소리. 카메라는 불 속(가마 한가운데)을 내려다본다
       { do: () => {
+        const ab0 = cast.a.abram;
+        if (ab0) ab0.root.visible = false; // 사흘 디졸브 동안은 불 속에 보이지 않다가 그림자로 다시 걷는다
         camAt(c, F.px, F.py + 0.9, F.pz, 42, 1.0);
         c.hud.flash({ r: 0.08, g: 0.1, b: 0.25, a: 0.9 }, 0.8);
         c.audio.playAmbience('amb_fire_aftermath', 2.0);
@@ -727,7 +747,8 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       if (g) g.root.visible = false;
       // 아브람 때의 fire_burst 와 다른 소리 — 화면 밖에서 불이 확 붙는 소리만
       sfx(c, 'fire_ignite');
-      pose(cast.a.terah, 'cower');
+      // 불 쪽으로 손을 뻗는다 (움츠림은 팔이 얼굴을 가렸다 — 얼굴이 읽혀야 하는 단독 샷)
+      pose(cast.a.terah, 'offer');
       // 얼굴이 카메라를 향하게 (불은 화면 밖 오른쪽) — 데라의 얼굴만 본다
       const t = cast.a.terah;
       if (t) turnTo(t, t.root.position.x + 2.5, t.root.position.z + 5);
@@ -740,7 +761,8 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       const t = cast.a.terah;
       if (t) {
         turnTo(t, t.root.position.x + 1.0, t.root.position.z + 5);
-        camAt(c, t.root.position.x + 0.1, F.vy + 1.45, t.root.position.z, 30, 1.0);
+        // 무릎 꿇은 데라: 같은 미디엄 샷에서 조금 내려다본다 (확대 2 유지)
+        camAt(c, t.root.position.x, F.vy + 0.7, t.root.position.z, 24, 1.0);
       }
     } }],
   }, [
@@ -818,8 +840,10 @@ function ch8(c: SceneContext): Step[] {
         camel.x0 = camel.obj ? camel.obj.root.position.x : 0;
         sfx(c, 'camel_footstep');
         sfx(c, 'camel_bells');
-        // 성문 안쪽 행렬 뒷모습 → 성문 밖 별빛 길로 크레인 업
-        crane.set(G.x - 5.0, 1.4, G.z + 0.5, G.x + 6.0, 2.6, G.z).tilt(30, 12).framing(1.1, 1.8);
+        // 성문 안쪽 행렬 → 문을 지나 성문 밖 별빛 길로 (문 기둥과 행렬이 끝까지 가운데 60%)
+        crane.set(G.x - 2.4, 1.0, G.z + 0.3, G.x + 1.8, 1.3, G.z + 0.2).tilt(32, 22).framing(1.6, 2.0);
+        // 달빛 보조광·등불 풀이 행렬을 따라가게 (숨긴) 주인공을 문 밖 쪽으로
+        c.player.root.position.set(G.x + 1.5, 0, G.z + 0.8);
       } },
       walkStep(c, cast, tracks, 3.4, crane, 'stand', camelWalk),
     ],
@@ -829,6 +853,10 @@ function ch8(c: SceneContext): Step[] {
       openScene(c, cast);
       const ur = c.stageManager?.stage?.urDetails;
       if (ur) setP3(G, ur.anchors.eastGate.x, 0, ur.anchors.eastGate.z);
+      // 문 남쪽(카메라 쪽) 6 m 기둥·성벽이 행렬을 가렸다 → 장면 동안 걷어 낸다
+      if (ur?.setGateCut) { ur.setGateCut(true); afterCutsceneEnds(() => ur.setGateCut(false)); }
+      // (숨긴) 주인공을 문 안쪽으로 옮겨 둔다: 밤 등불 풀·달빛 보조광이 주인공 둘레를 비추므로 문 횃불이 행렬을 비춘다
+      c.player.root.position.set(G.x - 2.0, 0, G.z + 0.8);
       cast.spawn(c, 'terah', 'terah', G.x - 0.9, G.z, { face: Math.PI / 2, pose: 'offer' });
       cast.spawn(c, 'sarai', 'sarai', G.x - 2.6, G.z + 0.5, { face: Math.PI / 2 });
       cast.spawn(c, 'lot', 'lot_young', G.x - 2.6, G.z - 0.3, { face: Math.PI / 2 });
@@ -840,7 +868,9 @@ function ch8(c: SceneContext): Step[] {
       // 데라가 빗장을 벗긴다 — 숨죽인 긴장(bgm_tension)에서 길의 곡으로 (명세 audio.cues)
       sfx(c, 'foley_cloth_rustle');
       c.audio.playBgm(cueBgm(S, 'result') ?? 'bgm_nomad_journey', 2.0);
-      camAt(c, G.x - 5.0, 1.4, G.z + 0.5, 30, 1.1);
+      // 문 기둥과 행렬이 가운데 60% 에 (확대 2 · 화각 1.6 = 보이는 폭 0.8)
+      zoomTo(c, 2);
+      camAt(c, G.x - 2.4, 1.0, G.z + 0.3, 32, 1.6);
     } },
     { wait: 0.8 },
   ], [

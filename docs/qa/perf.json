@@ -5,7 +5,7 @@
       "chapter": 0,
       "calls": 74,
       "minCalls": 48,
-      "triangles": 120574,
+      "triangles": 119710,
       "geometries": 47,
       "textures": 25,
       "meshes": 97,
@@ -29,14 +29,14 @@
     "ur_workshop": {
       "book": 1,
       "chapter": 3,
-      "calls": 160,
+      "calls": 158,
       "minCalls": 83,
-      "triangles": 167492,
-      "geometries": 187,
+      "triangles": 163900,
+      "geometries": 184,
       "textures": 39,
       "meshes": 286,
-      "mergedMeshes": 29,
-      "mergedSources": 142,
+      "mergedMeshes": 28,
+      "mergedSources": 141,
       "unmerged": 6
     },
     "ur_furnace": {
@@ -81,12 +81,12 @@
     "esau_camp": {
       "book": 1,
       "chapter": 12,
-      "calls": 105,
-      "minCalls": 58,
-      "triangles": 116636,
-      "geometries": 77,
+      "calls": 106,
+      "minCalls": 59,
+      "triangles": 116684,
+      "geometries": 78,
       "textures": 49,
-      "meshes": 113,
+      "meshes": 114,
       "mergedMeshes": 10,
       "mergedSources": 27,
       "unmerged": 3
@@ -148,7 +148,7 @@
       "chapter": 1,
       "calls": 99,
       "minCalls": 57,
-      "triangles": 141078,
+      "triangles": 141066,
       "geometries": 78,
       "textures": 49,
       "meshes": 122,
@@ -213,7 +213,7 @@
     "abraham_tent": {
       "seconds": 8.1,
       "retainedGrowthMB": 0.21,
-      "allocRateMBs": 0.86
+      "allocRateMBs": 0.88
     },
     "ur_palace": {
       "seconds": 8.1,
@@ -222,13 +222,13 @@
     },
     "ur_workshop": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.18,
-      "allocRateMBs": 1.29
+      "retainedGrowthMB": 0.13,
+      "allocRateMBs": 1.3
     },
     "ur_furnace": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.11,
-      "allocRateMBs": 1.64
+      "retainedGrowthMB": 0.1,
+      "allocRateMBs": 1.62
     },
     "haran": {
       "seconds": 8.1,
@@ -237,13 +237,13 @@
     },
     "esau_field": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.13,
+      "retainedGrowthMB": 0.12,
       "allocRateMBs": 0.83
     },
     "esau_camp": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.06,
-      "allocRateMBs": 1.06
+      "retainedGrowthMB": 0.05,
+      "allocRateMBs": 1.07
     },
     "shechem_bethel": {
       "seconds": 8.1,
@@ -252,17 +252,17 @@
     },
     "egypt": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.09,
+      "retainedGrowthMB": 0.1,
       "allocRateMBs": 0.82
     },
     "siddim_hobah": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.05,
-      "allocRateMBs": 1.63
+      "retainedGrowthMB": 0.01,
+      "allocRateMBs": 1.62
     },
     "mamre": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.1,
+      "retainedGrowthMB": 0.11,
       "allocRateMBs": 1.01
     },
     "beersheba": {
@@ -272,8 +272,8 @@
     },
     "sodom": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.11,
-      "allocRateMBs": 1.18
+      "retainedGrowthMB": 0.12,
+      "allocRateMBs": 1.19
     },
     "moriah": {
       "seconds": 8.1,
@@ -282,7 +282,7 @@
     },
     "hebron_machpelah": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.1,
+      "retainedGrowthMB": 0.09,
       "allocRateMBs": 0.69
     },
     "nahor_well": {

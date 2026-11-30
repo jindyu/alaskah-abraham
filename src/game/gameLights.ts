@@ -53,7 +53,7 @@ export function torchIntensity(stageId: string | null | undefined, nowMs: number
  * 밤 보조광 세기 (밤 보정 1 일 때): 주인공 앞(카메라 쪽) 가까이 둔 작고 따뜻한 빛 — 어두운 바탕에서 주인공이 읽히게.
  * 따뜻한 색이라 렌더러 밤 보정이 '불빛 받은 곳'으로 보고 남겨 둔다. 닿는 거리가 짧아 바닥에 등불 웅덩이처럼 퍼지지 않는다
  */
-export const MOON_FILL_INTENSITY = 4;
+export const MOON_FILL_INTENSITY = 6;
 /** 등불 점광원 하나의 세기 (밤 보정 1 일 때) */
 export const LAMP_INTENSITY = 9;
 /** 주인공에서 이만큼(유닛) 넘게 떨어진 불빛 자리는 풀에 넣지 않는다 */
@@ -114,8 +114,8 @@ export function updateGameLights(
   } else if (night > 0.05) {
     torchLight.color.setHex(MOON_FILL_COLOR);
     torchLight.intensity = MOON_FILL_INTENSITY * night;
-    torchLight.distance = 3.4;
-    torchLight.position.set(px, 1.7, pz + 1.4);
+    torchLight.distance = 4.0;
+    torchLight.position.set(px, 1.8, pz + 1.4);
   } else {
     torchLight.intensity = 0;
   }

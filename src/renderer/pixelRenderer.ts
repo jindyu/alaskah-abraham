@@ -212,7 +212,7 @@ export const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
     sepia: 0, sepiaCol: [1, 1, 1], edgeFade: 0, edgeCol: [1, 1, 1], grain: 0,
   },
   legend: {
-    tint: [1.0, 0.86, 0.62], lift: [0.05, 0.03, 0.006], sat: 0.6, contrast: 0.92, vignette: 0.78, tintMix: 0.6,
+    tint: [1.0, 0.86, 0.62], lift: [0.06, 0.04, 0.012], sat: 0.6, contrast: 0.95, vignette: 0.55, tintMix: 0.6,
     sepia: 0.82, sepiaCol: [1.14, 0.88, 0.56], edgeFade: 0, edgeCol: [1, 1, 1], grain: 0.075,
   },
   memory: {
@@ -684,7 +684,8 @@ export class PixelRenderer {
     if (this.shakeEnabled && u.uGrain.value > 0) u.uGrainSeed.value = Math.floor(performance.now() / 83) % 977;
     // 밤 보정: 대기(atmosphere.ts)가 scene.userData.night 에 0~1 로 둔다
     const nt = this.scene.userData.night;
-    u.uNight.value = typeof nt === 'number' ? Math.min(1, Math.max(0, nt)) : 0;
+    // 전설층(세피아)은 밝기만 남기므로 밤 보정을 그대로 얹으면 탑·인형이 검게 묻힌다 → 세피아만큼 밤을 덜어 준다
+    u.uNight.value = (typeof nt === 'number' ? Math.min(1, Math.max(0, nt)) : 0) * (1 - 0.6 * u.uSepia.value);
     // 카메라를 눕힌 컷신(하늘이 보임)에서는 흐림을 줄임
     u.uTilt.value = this.fxTilt * Math.min(1, Math.max(0, (this.tilt - 30) / (BASE_TILT - 30)))
       * (this.interiorPresentation ? .22 : 1) / Math.sqrt(this.framing);

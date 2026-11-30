@@ -16,6 +16,7 @@ import { Player } from '../../../entities/player';
 import type { Step } from '../../cutscene/cutscene';
 import { focusBusy, runKit, stopAllKits, stopKit, type KitRunOpts } from './kitDriver';
 import { resultSteps } from './scenes';
+import { zoomTo } from '../../scenes/book1/sceneKit';
 import { noteError } from '../../../core/diagnostics';
 
 /** 1권 액션 모듈이 받는 것 (actionWiring 이 넘겨 줌) */
@@ -453,8 +454,39 @@ export class Rig {
     if (this.resultFlag || this.finishedFlag) return;
     this.resultFlag = true;
     const steps = resultSteps(this.n, this.c, this.ctx.getPick);
-    const all = lead && lead.length ? [...beatSteps(lead), ...steps] : steps;
-    this.play(all, () => { if (then) then(); else this.complete(); }, `book1_result_${this.n}`);
+    // 결과 장면의 첫 단계(무대·인물 배치·첫 카메라)를 먼저 돌리고, 그 구도 안에서 쌓인 대사·lead 를 읽힌다 —
+    // 쌓인 대사가 결과 장면 앞에 붙으면 직전 놀이 화면(넓은 고정 구도)에 자막만 여러 장 흘렀다
+    const pre = this.drainLines();
+    const head = steps.length > 0 && 'do' in steps[0] ? 1 : 0;
+    const all = [...steps.slice(0, head), ...this.reframed(pre), ...(lead && lead.length ? beatSteps(lead) : []), ...steps.slice(head)];
+    this.ctx.cutscene.play(all, () => { if (then) then(); else this.complete(); }, `book1_result_${this.n}`);
+  }
+
+  /**
+   * 쌓인 대사가 여러 줄이면 줄마다 같은 초점에서 넓게/가깝게(정수 확대 2) 번갈아 잡아, 고정된 한 구도에 자막만 흐르지 않게 한다.
+   * 끝나면 결과 장면이 정한 화각·확대로 되돌린다. 렌더러가 확대를 지원하지 않으면(테스트 대역) 그대로 둔다
+   */
+  private reframed(lines: Step[]): Step[] {
+    if (lines.length < 2) return lines;
+    const r = this.c?.renderer as { setZoom?: (z: number) => void; setFraming?: (f: number) => void; viewFraming?: number; camera?: { zoom?: number } } | undefined;
+    if (!r || typeof r.setZoom !== 'function' || typeof r.setFraming !== 'function') return lines;
+    // [결과 장면 첫 구도의 화각, 확대] — 첫 줄에서 읽어 두고 끝에 그대로 되돌린다
+    const base = new Float64Array(2);
+    const out: Step[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const k = i;
+      out.push({ do: () => {
+        if (k === 0) { base[0] = typeof r.viewFraming === 'number' ? r.viewFraming : 1; base[1] = r.camera?.zoom ?? 1; }
+        const close = k % 2 === 1;
+        if (!close) { zoomTo(this.c, base[1]); r.setFraming?.(base[0]); return; }
+        // 가깝게: 이미 확대 중이면 화각만 좁히고, 아니면 확대 2 + 화각 1.5배 (보이는 폭 0.75배)
+        if (base[1] >= 2) r.setFraming?.(Math.max(1, base[0] * 0.75));
+        else { zoomTo(this.c, 2); r.setFraming?.(Math.max(1, base[0] * 1.5)); }
+      } });
+      out.push(lines[i]);
+    }
+    out.push({ do: () => { zoomTo(this.c, base[1]); r.setFraming?.(base[0]); } });
+    return out;
   }
 
   /** 장을 마친다 (한 번만): kit 를 모두 내리고, 결과 자리의 층 전환을 하고, 장 흐름에 알린다 */

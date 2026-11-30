@@ -42,7 +42,7 @@ const INSTALL = (heartIdx) => {
   const dbg = window.__AGY_DEBUG__;
   const key = (code, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
   const tap = (code) => { key(code); key(code, 'keyup'); };
-  const S = (window.__qa = { mode: 'solve', held: false, n: 0, kitSeen: null, shot: false, pending: false, rh: null, rhLast: 0, picked: null });
+  const S = (window.__qa = { mode: 'solve', held: false, n: 0, kitSeen: null, shot: false, pending: false, rh: null, rhLast: 0, picked: null, lastTap: 0, hp: 0, stall: 0, bad: { k: '', set: [] }, last: null, slotSnap: null, slotBad: [] });
   setInterval(() => {
     S.n++;
     const h = dbg.hud;
@@ -51,21 +51,52 @@ const INSTALL = (heartIdx) => {
       tap('Enter'); return;
     }
     const m = h.minigame;
-    if (!m) { if (S.held) { key('KeyE', 'keyup'); S.held = false; } S.rh = null; return; }
+    if (!m) { if (S.held) { key('KeyE', 'keyup'); S.held = false; } S.rh = null; S.last = null; S.slotSnap = null; S.slotBad = []; S.bad = { k: '', set: [] }; return; }
     S.kitSeen = m.kind;
     if (!S.shot) { S.shot = true; S.pending = true; S.mode = 'watch'; }
     if (S.mode !== 'solve') return;
     const now = performance.now();
     switch (m.kind) {
-      case 'timing': if (m.marker >= m.zoneStart && m.marker <= m.zoneEnd && S.n % 4 === 0) tap('KeyE'); break;
+      case 'timing': if (m.marker >= m.zoneStart && m.marker <= m.zoneEnd && now - S.lastTap > 220) { tap('KeyE'); S.lastTap = now; } break;
       case 'charge':
         if (m.progress >= (m.zoneStart + m.zoneEnd) / 2) { if (S.held) { key('KeyE', 'keyup'); S.held = false; } }
         else if (!S.held) { key('KeyE'); S.held = true; }
         break;
-      case 'hold': if (!S.held) { key('KeyE'); S.held = true; } break;
-      case 'sequence': if (m.items.length > 0) { if (S.n % 5 === 0) tap('Digit' + Math.min(9, m.cursor + 1)); } else if (S.n % 5 === 0) tap('KeyE'); break;
-      case 'slots': if (S.n % 5 === 0) { if (m.step < m.steps) tap('Digit' + (m.step + 1)); else tap('Enter'); } break;
-      case 'cards': if (S.n % 12 === 0) tap('Digit' + (1 + ((S.n / 12) % Math.max(1, m.items.length)))); break;
+      case 'hold': {
+        // 끊지 않고 계속 누른다. 대사가 첫 누름을 가져가 게이지가 안 차면(≈0.4초 정체) 한 번 떼고 다시 누른다.
+        if (!S.held) { key('KeyE'); S.held = true; S.hp = m.progress; S.stall = 0; }
+        else if (m.progress > S.hp + 0.001) { S.hp = m.progress; S.stall = 0; }
+        else if (++S.stall > 10) { key('KeyE', 'keyup'); S.held = false; }
+        break;
+      }
+      case 'sequence': {
+        if (m.items.length === 0) { if (S.n % 5 === 0) tap('KeyE'); break; }
+        if (S.n % 8 !== 0) break;
+        const VERBS = ['먹고', '마시고', '일어나', '갔다'];
+        const key2 = 'seq' + m.step; if (S.bad.k !== key2) S.bad = { k: key2, set: [] };
+        if (S.last && S.last.k === key2) S.bad.set.push(S.last.i); // 같은 차례가 그대로면 앞 선택은 오답
+        let i = m.items.findIndex((t, j) => m.items.length === 4 && typeof t === 'string' && t.includes(VERBS[Math.min(3, m.step)]) && !S.bad.set.includes(j));
+        if (i < 0) i = m.items.findIndex((_t, j) => !m.selected[j] && !S.bad.set.includes(j));
+        if (i < 0) i = m.items.findIndex((_t, j) => !S.bad.set.includes(j));
+        if (i < 0) { S.bad.set = []; i = 0; }
+        S.last = { k: key2, i }; tap('Digit' + Math.min(9, i + 1)); break;
+      }
+      case 'slots': {
+        if (S.n % 6 !== 0) break;
+        if (m.step >= m.steps) { S.slotSnap = m.selected.slice(); tap('Enter'); break; }
+        if (S.slotSnap) { m.selected.forEach((v, j) => { if (S.slotSnap[j] && !v && !S.slotBad.includes(j)) S.slotBad.push(j); }); S.slotSnap = null; }
+        const i = m.items.findIndex((_t, j) => !m.selected[j] && !S.slotBad.includes(j));
+        if (i >= 0) tap('Digit' + Math.min(9, i + 1)); else S.slotBad = [];
+        break;
+      }
+      case 'cards': {
+        if (S.n % 12 !== 0) break;
+        const key2 = 'card' + m.step; if (S.bad.k !== key2) S.bad = { k: key2, set: [] };
+        if (S.last && S.last.k === key2) S.bad.set.push(S.last.i);
+        let i = m.items.findIndex((_t, j) => !S.bad.set.includes(j));
+        if (i < 0) { S.bad.set = []; i = 0; }
+        S.last = { k: key2, i }; tap('Digit' + Math.min(9, i + 1)); break;
+      }
       case 'rhythm': {
         // 짧게 ≈150ms, 길게 ≈950ms. 박자가 넘어가면(긴 박자는 누른 채 성공 판정) 바로 뗀다. 박자 사이 300ms 쉼.
         if (S.rh) {
@@ -154,6 +185,10 @@ async function captureChapter(browser, ch, portrait) {
       for (let once = 0; once < 1; once++) {
         // 다른 작업자의 소스 변경으로 개발 서버가 페이지를 새로 읽으면 자동 플레이어가 사라진다 — 다시 심는다
         if (!(await evalRetry(page, () => !!window.__qa))) { await evalRetry(page, () => { window.__qa = null; }).catch(() => {}); await page.evaluate(INSTALL, HEART_IDX); note(ch, `${tagk}reload`, 'page reloaded mid-run; bot reinstalled'); }
+        if (process.env.TRACE && Date.now() - (captureChapter.lt ?? 0) > 1500) {
+          captureChapter.lt = Date.now();
+          console.log('   trace', JSON.stringify(await evalRetry(page, () => { const d = window.__AGY_DEBUG__; const m = d.hud.minigame; return { tag: d.cutscene.running ? d.cutscene.tag : null, mg: m && { k: m.kind, p: +m.progress.toFixed(2), mk: +m.marker.toFixed(2), z: [m.zoneStart, m.zoneEnd], st: m.step + '/' + m.steps, cur: m.cursor, it: m.items, lb: m.label, nt: m.notice }, ch: d.hud.choice && { pr: d.hud.choice.prompt, o: d.hud.choice.options.map((x) => x.label ?? x.text ?? x) }, dlg: d.hud.activeDialogue?.text?.slice(0, 40), ids: window.__abraham.interactionIds() }; })));
+        }
         const tag = await cutTag(page);
         if (tag && tag.startsWith('book1_result')) {
           resultTagSeen = true;

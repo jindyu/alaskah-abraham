@@ -24,6 +24,8 @@ export type EyeDepth = 'deep' | 'shallow';
 export const FIGURINE_SCALE = 0.4;
 /** 바벨탑 최대 단 수 */
 export const TOWER_LEVELS = 10;
+/** 탑이 무너질 때 서 있는 아랫단 수 (금은 4~7단에 있다) */
+const COLLAPSE_KEEP = 7;
 /** 3장에서 아브람이 눈을 깎는 신상 (urDetails.idols.smallIdols 의 번호) — 5장이 같은 번호로 표식을 찾는다 */
 export const CARVED_IDOL_INDEX = 1;
 
@@ -70,13 +72,15 @@ interface TentVisuals {
   figurines: Array<{ kind: FigurineKind; actor: Actor }>;
   tower: { group: THREE.Group; layers: THREE.Group[]; crack: THREE.Object3D; rubble: THREE.Object3D } | null;
   shadow: THREE.Group | null;
+  /** 그림자 뒤 장막 벽에 번진 화롯불 (검은 염소털 벽 위에서도 그림자가 읽히게) */
+  shadowWall: THREE.Mesh | null;
   flare: FlareState | null;
 }
 const tentState = new WeakMap<AbrahamTentStage, TentVisuals>();
 function visualsOf(t: AbrahamTentStage): TentVisuals {
   let v = tentState.get(t);
   if (!v) {
-    v = { figurines: [], tower: null, shadow: null, flare: null };
+    v = { figurines: [], tower: null, shadow: null, shadowWall: null, flare: null };
     tentState.set(t, v);
   }
   return v;
@@ -161,9 +165,10 @@ function buildTower(t: AbrahamTentStage): NonNullable<TentVisuals['tower']> {
   // 금: 탑 중턱의 검은 틈
   const crack = new THREE.Group();
   const dark = flat(0x1a120c);
-  slab(crack, dark, 0.05, LH * 4.2, 0.27, 0.03, LH * 2.6, 0.02);
-  slab(crack, dark, -0.02, LH * 5.6, 0.25, 0.12, 0.02, 0.02);
-  slab(crack, dark, -0.08, LH * 5.6, 0.24, 0.02, LH * 1.4, 0.02);
+  slab(crack, dark, 0.05, LH * 4.2, 0.27, 0.05, LH * 2.6, 0.03);
+  slab(crack, dark, -0.03, LH * 5.6, 0.25, 0.18, 0.035, 0.03);
+  slab(crack, dark, -0.11, LH * 5.6, 0.24, 0.04, LH * 1.4, 0.03);
+  slab(crack, dark, 0.12, LH * 3.4, 0.30, 0.04, LH * 1.0, 0.03);
   crack.visible = false;
   group.add(crack);
   // 무너진 모래: 탑 밑동에서 화로 쪽으로 흩어진 덩이
@@ -195,12 +200,13 @@ export function setBabelTower(c: SceneContext, level: number, collapsed = false)
   const n = Math.max(0, Math.min(TOWER_LEVELS, Math.round(level)));
   for (let i = 0; i < TOWER_LEVELS; i++) {
     const L = tw.layers[i];
-    const standing = collapsed ? i < Math.min(n, 4) : i < n;
-    const fallen = collapsed && i >= 4 && i < n;
+    // 무너질 때: 금(4~7단)이 남은 몸통 위에 보이게 아래 일곱 단은 서 있고, 윗단만 화로 쪽으로 무너진다
+    const standing = collapsed ? i < Math.min(n, COLLAPSE_KEEP) : i < n;
+    const fallen = collapsed && i >= COLLAPSE_KEEP && i < n;
     L.visible = standing || fallen;
     if (fallen) {
       // 윗단은 화로 쪽으로 미끄러져 기울어진 채 낮게 쌓인다 (결정적인 흩어짐)
-      const k = i - 4;
+      const k = i - COLLAPSE_KEEP;
       L.position.set(-0.18 - k * 0.09, 0.02 + (k % 2) * 0.05, 0.12 + ((k * 3) % 5) * 0.05);
       L.rotation.set(0.35 * ((k % 3) - 1), 0.6 * k, 0.5 + 0.12 * k);
     } else {
@@ -249,15 +255,27 @@ export function setWallShadow(c: SceneContext, on: boolean): void {
   const v = visualsOf(t);
   if (!v.shadow) {
     if (!on) return;
-    const s = buildSilhouette({ crown: true, bow: true, armUp: true, color: 0x140a06, opacity: 0.62 });
+    const s = buildSilhouette({ crown: true, bow: true, armUp: true, color: 0x100604, opacity: 0.9 });
     s.name = 'wall_shadow_nimrod';
     // 뒷벽(z=-5.5, 두께 0.3) 바로 앞, 모래판 뒤쪽 — 납작하게 눌러 벽에 붙인다
-    s.position.set(t.anchors.sandTable.x - 0.2, 0.05, -5.3);
+    s.position.set(t.anchors.sandTable.x - 0.2, 0.05, -5.18);
     s.scale.set(1.55, 1.6, 0.05);
+    s.traverse((o) => { o.renderOrder = 2; }); // 벽의 불빛(renderOrder 1) 위에 그린다
     t.root.add(s);
     v.shadow = s;
+    // 그림자 뒤 벽에 번진 화롯불: 검은 장막 벽에서 검은 그림자가 묻히지 않게, 그림자 둘레를 따뜻하게 밝힌다
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 3.0),
+      new THREE.MeshBasicMaterial({ color: 0xc87a3a, transparent: true, opacity: 0.85, depthWrite: false, fog: false }),
+    );
+    wall.name = 'wall_shadow_fire';
+    wall.position.set(t.anchors.sandTable.x - 0.2, 1.55, -5.24);
+    wall.renderOrder = 1;
+    t.root.add(wall);
+    v.shadowWall = wall;
   }
   v.shadow.visible = on;
+  if (v.shadowWall) v.shadowWall.visible = on;
 }
 
 /** 벽 그림자의 키 배율 (0~1, 결과 장면이 자라나는 연출에 쓴다. 할당 없음) */

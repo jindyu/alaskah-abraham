@@ -98,8 +98,8 @@ describe('장 시간대: stageVariant → 시간대', () => {
     expect(variantStartTime(undefined)).toBeNull();
   });
 
-  it('1권 장마다 의도한 시간: 4 저녁(→ 밤 → 새벽), 5·8 밤, 12 저녁, 나머지는 무대 기본(낮·장막 밤·들판 해 질 녘)', () => {
-    const want: Record<number, string | null> = { 0: null, 1: null, 2: null, 3: null, 4: 'dusk', 5: 'night', 6: null, 7: null, 8: 'night', 9: null, 10: null, 11: null, 12: 'dusk' };
+  it('1권 장마다 의도한 시간: 4 저녁(→ 밤 → 새벽), 5·8 밤, 10 새벽, 12 저녁, 나머지는 무대 기본(낮·장막 밤·들판 해 질 녘)', () => {
+    const want: Record<number, string | null> = { 0: null, 1: null, 2: null, 3: null, 4: 'dusk', 5: 'night', 6: null, 7: null, 8: 'night', 9: null, 10: 'dawn', 11: null, 12: 'dusk' };
     for (const c of getBook1Spec().chapters) expect(book1ChapterTime(c.chapter, c.stageVariant), `${c.chapter}장`).toBe(want[c.chapter]);
   });
 

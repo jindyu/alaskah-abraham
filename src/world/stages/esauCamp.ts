@@ -8,7 +8,7 @@ import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { Dressing, distToPolyline } from './dressing';
 import * as P from '../props';
-import { Emitter, hillSilhouette, sheepVox, pt, type Pt } from '../props/book1Props';
+import { Emitter, glowPatches, hillSilhouette, sheepVox, pt, type Pt } from '../props/book1Props';
 
 export interface EsauCampStage {
   root: THREE.Group;
@@ -174,8 +174,9 @@ export function buildEsauCampStage(): EsauCampStage {
   b.box(PX, 1.92, PZ, 0.28, 0.18, 0.28, 0x221a14, { tex: 'metal' });
 
   // 걸려있는 묵직한 쇠솥 (Cauldron Body) — 12장의 대표 소품: 화면 가운데서 한눈에 읽히는 크기
-  b.box(PX, 0.6, PZ, 1.25, 0.7, 1.25, 0x1c1a18, { tex: 'stone' });
-  b.box(PX, 1.3, PZ, 1.4, 0.1, 1.4, 0x2e2a26, { tex: 'metal' }); // 솥 테
+  // 저녁 빛에서도 검은 덩어리로 묻히지 않게 그을린 구릿빛 쇠 (아래 불빛을 받아 윤곽이 산다)
+  b.box(PX, 0.6, PZ, 1.25, 0.7, 1.25, 0x4a382a, { tex: 'metal' });
+  b.box(PX, 1.3, PZ, 1.4, 0.1, 1.4, 0x8a6a48, { tex: 'metal' }); // 솥 테 (밝은 놋쇠 띠)
   // 솥 귓볼 및 걸쇠 체인
   b.box(PX, 1.4, PZ, 0.08, 0.55, 0.08, 0x3a3430);
   // 국자 (솥 테에 걸침)
@@ -192,7 +193,12 @@ export function buildEsauCampStage(): EsauCampStage {
   sb.box(PX - 0.25, 1.36, PZ + 0.16, 0.28, 0.12, 0.28, 0xdd4828);
   sb.box(PX + 0.2, 1.36, PZ - 0.2, 0.24, 0.14, 0.24, 0xee5c34);
   sb.box(PX + 0.1, 1.34, PZ + 0.26, 0.2, 0.1, 0.2, 0xc6381e);
-  stewMesh.add(sb.build());
+  const stewG = sb.build();
+  // 끓는 죽은 스스로 붉게 빛난다 — 저녁 어스름에서도 솥 위가 한눈에 붉다
+  // (복셀 재질은 무대끼리 공유하므로 이 메시에만 무늬 없는 제 재질을 준다 — 무대를 치울 때 함께 버려진다)
+  const stewMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a1a08 });
+  stewG.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = stewMat; });
+  stewMesh.add(stewG);
   root.add(stewMesh);
 
   col.addBox(PX, PZ, 1.9, 1.9);
@@ -218,9 +224,14 @@ export function buildEsauCampStage(): EsauCampStage {
   b.box(HILL.x + 2.6, hillTop - 0.1, HILL.z + 0.8, 0.5, 0.08, 0.5, 0x1a1410);
 
   // 모닥불 광원
-  const fireLight = new THREE.PointLight(0xff6622, 2.2, 8.0);
-  fireLight.position.set(PX, 0.8, PZ);
+  // 솥 아래 불(솥 몸통 밖, 낮게) + 카메라 쪽 위에서 솥·국자·두 자리를 비추는 따뜻한 빛: 솥이 화면의 주인공으로 읽히게
+  const fireLight = new THREE.PointLight(0xff6622, 4.0, 9.0, 1.3);
+  fireLight.position.set(PX, 0.32, PZ + 0.9);
   root.add(fireLight);
+  const potLight = new THREE.PointLight(0xffa060, 7.0, 10.0, 1.2);
+  potLight.position.set(PX + 0.3, 2.6, PZ + 2.0);
+  root.add(potLight);
+  root.add(glowPatches([[PX, PZ + 0.4, 3.2], [PX, PZ + 0.6, 1.6]], 0xff7a30, 0.55));
 
   // ─────────────────────────────────────────────────────────────
   // 3. 야곱의 나무 의자와 국자 소품
@@ -314,7 +325,7 @@ export function buildEsauCampStage(): EsauCampStage {
       steam.update(dt, time);
       // 팥죽 표면 보글보글 애니메이션
       stewMesh.position.y = Math.sin(time * 6.0) * 0.02;
-      fireLight.intensity = 2.0 + Math.sin(time * 9.0) * 0.4 + Math.cos(time * 14.0) * 0.2;
+      fireLight.intensity = 4.0 + Math.sin(time * 9.0) * 0.6 + Math.cos(time * 14.0) * 0.3;
     },
   };
 }

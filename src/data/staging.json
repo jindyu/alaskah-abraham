@@ -185,9 +185,9 @@
         {"focus": [-17, -16.6], "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "아브람", "style": "voice", "ko": "왕도 신상도 아니라면… 누가 이 모든 것을 움직입니까.", "en": "If not the king, and not the idols… then who moves all of this?", "hold": 4.6},
         {"focus": [-19.6, -15.4], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "해가 지붕 끝에 걸려 있었다. 달은 아직 동쪽에 희미했다.", "en": "The sun hung at the edge of the roof. The moon was still faint in the east.", "hold": 4.6}
       ] },
-    {"book": 1, "chapter": 5, "stage": "ur_workshop", "title": {"ko": "제4장 · 도끼\n무너진 우상들", "en": "Chapter 4 · The Axe\nThe Fallen Idols"}, "tilt": 16, "bgm": "bgm_shadow_intrigue", "start": [1.0, -4.0],
+    {"book": 1, "chapter": 5, "stage": "ur_workshop", "title": {"ko": "제4장 · 도끼\n무너진 우상들", "en": "Chapter 4 · The Axe\nThe Fallen Idols"}, "tilt": 26, "framing": 1.1, "bgm": "bgm_shadow_intrigue", "start": [1.0, -4.0], "camStart": [1.3, -6.4],
       "beats": [
-        {"focus": [1.2, -6.0], "sfx": "wood_door_open", "role": "setup", "frameLayer": "memory", "src": "tradition", "cite": "창세기 라바 38:13", "ko": "이튿날 데라는 먼 길을 나서며, 공방을 아브람에게 맡겼다.", "en": "The next day Terah set out on a journey and left the workshop in Abram's hands.", "hold": 4.7},
+        {"focus": [1.3, -6.4], "sfx": "wood_door_open", "role": "setup", "frameLayer": "memory", "src": "tradition", "cite": "창세기 라바 38:13", "ko": "이튿날 데라는 먼 길을 나서며, 공방을 아브람에게 맡겼다.", "en": "The next day Terah set out on a journey and left the workshop in Abram's hands.", "hold": 4.7},
         {"focus": [1.4, -7.8], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "밤이 되어 공방은 비었다.", "en": "Night fell, and the workshop was empty.", "hold": 3.5},
         {"focus": [1.4, -8.8], "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "아브람", "style": "voice", "ko": "어쩐다…", "en": "What should I do…", "hold": 3.2},
         {"focus": [3.9, -8.2], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "신상들 앞 상은 비어 있었고, 구석에는 도끼가 기대 서 있었다.", "en": "The table before the idols stood empty, and in the corner an axe leaned against the wall.", "hold": 4.8}
@@ -223,7 +223,7 @@
         {"walk": [0, 2], "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "주민", "style": "voice", "ko": "하란입니다.", "en": "It is Haran.", "hold": 3.2},
         {"focus": [-3, 6], "sfx": "water_draw", "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "데라", "style": "voice", "ko": "여기 머문다. 물을 길어 오고, 장막을 쳐라.", "en": "We stay here. Fetch water, and pitch the tents.", "hold": 4.0}
       ] },
-    {"book": 1, "chapter": 10, "stage": "abraham_tent", "title": {"ko": "제9장 · 아브라함의 장막\n꺼져 가는 불", "en": "Chapter 9 · Abraham's Tent\nThe Dying Fire"}, "tilt": 16, "bgm": "bgm_ancient_memory", "start": [-1.0, 0.6],
+    {"book": 1, "chapter": 10, "stage": "abraham_tent", "title": {"ko": "제9장 · 아브라함의 장막\n꺼져 가는 불", "en": "Chapter 9 · Abraham's Tent\nThe Dying Fire"}, "tilt": 16, "zoom": 2, "framing": 1.3, "bgm": "bgm_ancient_memory", "start": [-1.2, 1.0],
       "cast": [{"id": "abraham", "at": [-2.6, -2.6], "face": [-2.4, -1]}],
       "beats": [
         {"focus": [-2.4, -1], "sfx": "kindling_fire", "role": "setup", "frameLayer": "present", "src": "story", "ko": "이야기가 그쳤다. 화로가 다시 사그라들고 있었다.", "en": "The story stopped. The brazier was dying down again.", "hold": 4.4},

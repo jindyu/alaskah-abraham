@@ -31,10 +31,15 @@ export const holdForVoice = (hold: number, duration: number): number => Math.max
 /** 어떤 Cutscene 이든 끝나면(정상 종료·중단) 한 번 부를 콜백들 — 연출 뒤에 장 대본을 곧바로 잇는 데 쓴다 (폴링 틈 없음) */
 let endWaiters: Array<() => void> = [];
 export function afterCutsceneEnds(cb: () => void): void { endWaiters.push(cb); }
-function flushEndWaiters(): void {
-  if (endWaiters.length === 0) return;
+/** 지금까지 걸린 콜백을 떼어 낸다 (끝난 장면 몫). 그 뒤에 걸리는 것은 다음 장면이 끝날 때 */
+function takeEndWaiters(): Array<() => void> {
+  if (endWaiters.length === 0) return EMPTY_WAITERS;
   const list = endWaiters;
   endWaiters = [];
+  return list;
+}
+const EMPTY_WAITERS: Array<() => void> = [];
+function flushEndWaiters(list: Array<() => void> = takeEndWaiters()): void {
   for (let i = 0; i < list.length; i++) {
     try { list[i](); } catch (e) { noteError('cutscene:waiter', e); }
   }
@@ -310,10 +315,13 @@ export class Cutscene {
     this.caption = null;
     this.skip = false;
     if (was) this.runEnd();
+    // 끝난 장면 몫의 콜백만 부른다: 완료 콜백(done)이 곧바로 다음 장면을 시작하면 그 첫 단계가 건 콜백
+    // (예: 확대·성문 걷기 되돌리기)은 다음 장면이 끝날 때까지 남아야 한다 — 함께 부르면 새 장면의 연출이 첫 프레임에 풀렸다
+    const ended = was ? takeEndWaiters() : EMPTY_WAITERS;
     const done = this.onDone;
     this.onDone = null;
     if (done) done();
-    if (was) flushEndWaiters();
+    if (was) flushEndWaiters(ended);
   }
 
   /** 남은 단계를 건너뛰고 끝난 것으로 친다 (QA·개발 훅용): abort 와 같되 완료 콜백(onDone)을 부른다 */

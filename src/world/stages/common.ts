@@ -167,6 +167,11 @@ export interface FarFieldOpts {
   ground?: number;
   /** 무대 둘레 능선(테두리): 무대 가장자리 안쪽부터 솟아오른다. 남쪽(카메라 쪽)은 south 배율로 낮춘다 */
   rim?: { min: number; max: number; south?: number; openNorth?: boolean };
+  /**
+   * 능선을 두지 않을 사각형 (x0,x1,z0,z1) — 무대 바닥이 그대로 보이고, 둘레 3 유닛 안에서는 능선이 낮아져 이어진다.
+   * 예: 우르 성벽 안 동쪽 길과 동문 밖 길 (원경 테두리가 성벽 안까지 들어와 길과 사람을 덮었다)
+   */
+  keepOut?: ReadonlyArray<readonly [number, number, number, number]>;
 }
 
 /** 무대 빌드 때만 쓰는 정적 생성 코드 (step() 과 무관) */
@@ -191,6 +196,12 @@ export function buildFarField(root: THREE.Object3D, half: number, o: FarFieldOpt
   // 사구·구릉의 옆면은 윗면과 거의 같은 밝기로 — 얇은 단이 어두운 줄무늬(띠)로 읽히지 않고 완만한 능선처럼 보이게 (암벽만 또렷한 단)
   const sideSoft = kind === 2 ? 0.4 : 0.7;
   const rim = o.rim;
+  const keepOut = o.keepOut;
+  const inKeepOut = (x: number, z: number): boolean => {
+    if (!keepOut) return false;
+    for (const r of keepOut) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true;
+    return false;
+  };
   const rimStart = rim ? 2 : -1; // 무대 가장자리 몇 유닛 안쪽부터 솟을지
   const inner = half - rimStart, outer = half + depth;
   const NEAR_CELL = 0.5, FAR_CELL = 1, SPLIT = 14;
@@ -221,6 +232,14 @@ export function buildFarField(root: THREE.Object3D, half: number, o: FarFieldOpt
     h += smooth01(d / 9) * maxH * (0.1 + ridge * 1.0) * (kind === 2 ? 1.2 : 1);
     h += (fbm(x / 6 + o.seed, z / 6, 917 + o.seed, 2) - 0.4) * (kind === 0 ? 0.9 : 1.3) * smooth01((d + 1) / 4);
     void t;
+    if (keepOut) {
+      let dmin = Infinity;
+      for (const r of keepOut) {
+        const dx = Math.max(r[0] - x, 0, x - r[1]), dz = Math.max(r[2] - z, 0, z - r[3]);
+        dmin = Math.min(dmin, Math.hypot(dx, dz));
+      }
+      h *= smooth01(dmin / 3);
+    }
     return Math.max(0.05, quant > 0 ? Math.round(h / quant) * quant : h);
   };
 
@@ -311,7 +330,7 @@ export function buildFarField(root: THREE.Object3D, half: number, o: FarFieldOpt
     for (let z = -outer; z < outer; z += NEAR_CELL) {
       const cx = x + NEAR_CELL / 2, cz = z + NEAR_CELL / 2;
       const m = Math.max(Math.abs(cx), Math.abs(cz));
-      if (m < inner || m > nearEnd || skipOpen(cx, cz)) continue;
+      if (m < inner || m > nearEnd || skipOpen(cx, cz) || inKeepOut(cx, cz)) continue;
       addCell(cx, cz, NEAR_CELL);
     }
   }
@@ -319,7 +338,7 @@ export function buildFarField(root: THREE.Object3D, half: number, o: FarFieldOpt
     for (let z = -outer; z < outer; z += FAR_CELL) {
       const cx = x + FAR_CELL / 2, cz = z + FAR_CELL / 2;
       const m = Math.max(Math.abs(cx), Math.abs(cz));
-      if (m <= nearEnd || m > outer) continue;
+      if (m <= nearEnd || m > outer || inKeepOut(cx, cz)) continue;
       addCell(cx, cz, FAR_CELL);
     }
   }

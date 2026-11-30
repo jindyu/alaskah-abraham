@@ -3,6 +3,7 @@ import type { Step, CaptionStyle } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
 import { Actor } from '../../../entities/actor';
 import { wearHideCloak } from '../book1/visuals';
+import { zoomTo } from '../book1/sceneKit';
 import { VoxelBuilder } from '../../../world/voxel';
 import { PAL } from '../../../world/palette';
 import data from '../../../data/staging.json';
@@ -39,8 +40,13 @@ export interface StagingChapter {
   stage: string;
   title: { ko: string; en: string };
   tilt: number;
+  /** 도입 근접 (선택): 정수 확대 배율과 화각 — 실제 보이는 폭 = framing / zoom. 끝나면 되돌린다 */
+  zoom?: number;
+  framing?: number;
   bgm: string;
   start: Pt;
+  /** 첫 화면 카메라 초점 (선택, 없으면 start) — 주인공 자리와 첫 구도의 중심이 다를 때 */
+  camStart?: Pt;
   cast?: StagingCast[];
   beats: StagingBeat[];
 }
@@ -141,14 +147,16 @@ function placeActor(root: THREE.Object3D | null, a: Actor, at: Pt, face?: Pt): v
 /** 한 장의 연출 대본을 Cutscene 단계 배열로 만든다 */
 export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: GetPickFn): Step[] {
   const actors = new Map<string, Actor>();
-  let fx = s.start[0];
-  let fz = s.start[1];
+  let fx = s.camStart ? s.camStart[0] : s.start[0];
+  let fz = s.camStart ? s.camStart[1] : s.start[1];
   const steps: Step[] = [];
   let titleCleared = false;
 
   steps.push({ do: () => {
     c.hud.cinematicTitle = s.title.ko;
     c.renderer.setTilt(s.tilt);
+    if (s.framing) (c.renderer as { setFraming?: (f: number) => void }).setFraming?.(s.framing);
+    if (s.zoom && s.zoom > 1) zoomTo(c, s.zoom);
     c.player.root.position.set(s.start[0], 0, s.start[1]);
     c.setCameraFocus(fx, FOCUS_Y, fz);
     c.audio.playBgm(s.bgm);
@@ -257,6 +265,7 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
 
   steps.push({ do: () => {
     c.renderer.resetTilt();
+    if (s.zoom && s.zoom > 1) zoomTo(c, 1);
     c.hud.cinematicTitle = null;
   } });
   return steps;

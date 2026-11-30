@@ -151,9 +151,8 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   }
   // 마룻대 (뒤쪽 기둥 위를 잇는 보)
   b.box(0, 3.55, -5.4, TX * 2 + 0.4, 0.12, 0.14, PAL.wood[1], { tex: 'wood' });
-  // 앞 처마 보 + 술 (카메라를 가리지 않게 얇게)
-  stripedPanel(b, 0, 2.95, 5.5, TX * 2 + 0.6, 0.16, 0.18, 'x', 0.6);
-  for (let k = 0; k < 25; k++) b.box(-TX + 0.2 + k * 0.48, 2.62, 5.5, 0.1, 0.33, 0.05, k % 2 ? 0xc89a4c : 0x92301f, { tex: 'wool', ao: false });
+  // 앞 처마 보는 두지 않는다: 50° 카메라에서 입구 앞 주인공(z≈4.3)의 머리 위를 가로질러 가렸다. 술 장식은 양 끝 기둥에만
+  for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) b.box(sg * (TX - 0.25 - k * 0.24), 2.62, 5.5, 0.1, 0.33, 0.05, k % 2 ? 0xc89a4c : 0x92301f, { tex: 'wool', ao: false });
   // 앞 모서리 차양 (좁고 짧게: 사냥감 장대·입구를 가리지 않는 바깥쪽)
   for (const sg of [-1, 1]) for (let k = 0; k < 3; k++) {
     stripedPanel(b, sg * (TX - 0.5), 3.0 - k * 0.35, 5.6 + k * 0.4, 1.0, 0.1, 0.45, 'x', 0.5);
@@ -203,12 +202,24 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   b.box(hx + 1.5, 0, hz + 0.6, 0.8, 0.22, 0.3, PAL.bark[3], { tex: 'bark' });
   b.box(hx + 1.55, 0.22, hz + 0.6, 0.7, 0.2, 0.28, PAL.bark[2], { tex: 'bark' });
   col.addCircle(hx, hz, 0.95);
-  const hearthLight = new THREE.PointLight(0xff8a3a, 4.0, 14.0);
+  // 감쇠를 낮춰(1.3) 화로 빛이 장막 안 깔개·인물까지 닿게 — 밤이어도 주인공·모래판이 한눈에 읽힌다
+  const hearthLight = new THREE.PointLight(0xff8a3a, 5.0, 14.0, 1.3);
   hearthLight.position.set(hx, 0.9, hz);
   root.add(hearthLight);
   const embers = new Emitter(26, hx, 0.4, hz, 0.5, 1.1, 2.4, 0xffa040, 2, 0.95, true);
   const smoke = new Emitter(14, hx, 0.9, hz, 0.4, 0.55, 4.2, 0x6a6460, 3, 0.28, false);
   root.add(embers.points, smoke.points);
+
+  // ── 장막 안 등잔대 (화로와 모래판 사이 뒤쪽): 장막 안 전체를 따뜻하게 받쳐 주는 두 번째 불빛 ──
+  const LX = 0.4, LZ = -2.3;
+  b.box(LX, 0, LZ, 0.36, 0.12, 0.36, 0x6a625a, { tex: 'stone' });
+  b.box(LX, 0.12, LZ, 0.08, 1.5, 0.08, PAL.wood[2], { tex: 'wood' });
+  b.box(LX, 1.62, LZ, 0.36, 0.08, 0.36, 0x8a6a3a, { tex: 'metal' });
+  b.box(LX, 1.7, LZ, 0.14, 0.16, 0.14, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  col.addCircle(LX, LZ, 0.25);
+  const lampLight = new THREE.PointLight(0xffb060, 4.2, 11.0, 1.2);
+  lampLight.position.set(LX, 2.0, LZ + 0.4);
+  root.add(lampLight);
 
   // ── 양가죽 깔개 ──
   sheepskinRug(b, -4.1, -2.6, 0.3, 1.0);
@@ -374,6 +385,10 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   const legendG = lb.build();
   legendG.visible = false;
   root.add(legendG);
+  // 모래판 등잔 둘의 빛: 탑과 모형 도시를 앞에서 비춘다 (1장에만 — 광원 수는 그대로, 세기만 바꾼다)
+  const legendLight = new THREE.PointLight(0xffb868, 0, 9.0, 1.2);
+  legendLight.position.set(TABLE.x + 0.4, 2.2, TABLE.z + 1.9);
+  root.add(legendLight);
   const legendGlow = glowPatches([[TABLE.x, TABLE.z, 2.6]], 0xffc070, 0.35);
   legendGlow.visible = false;
   root.add(legendGlow);
@@ -429,6 +444,7 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
     fire = dying ? 0.32 : 1;
     embers.points.visible = !dying;
     legendG.visible = legendGlow.visible = variant === 1;
+    legendLight.intensity = variant === 1 ? 6 : 0;
     dawnG.visible = dawnLight.visible = dying;
     (hearthGlow.material as THREE.Material & { opacity: number }).opacity = dying ? 0.35 : 0.9;
     // 10장: 집어 들 활은 화로 곁에 꺼내 놓은 것 (벽 걸이가 아니라) — 화로·아브라함·활이 한 화면에
@@ -448,7 +464,7 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
     get variant() { return variant; },
     applyChapter,
     update(dt: number, time: number) {
-      hearthLight.intensity = (3.8 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12) * fire;
+      hearthLight.intensity = (5.0 + Math.sin(time * 9.0) * 0.45 + Math.cos(time * 14.0) * 0.25 + Math.sin(time * 23.0) * 0.12) * fire;
       embers.update(dt, time);
       smoke.update(dt, time);
       // 모래판 바벨탑: 장 논리(visuals)가 처음 쌓을 때 생긴다 — 찾아서 모래판을 채우는 크기로 (한 번)
