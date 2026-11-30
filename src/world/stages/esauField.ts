@@ -8,7 +8,7 @@ import { buildFarField, buildHorizonPlane, tintColor } from './common';
 import { buildStageGroundPlane } from './scenery12';
 import { distToPolyline } from './dressing';
 import { buildNomadTent } from '../props/biblicalProps';
-import { buildStars, moundVox, tallGrass, thornBush, flatPath, pathOf, pt, strataRock, acaciaTree, tamariskTree, glowPatches, type Path, type Pt } from '../props/book1Props';
+import { buildStars, moundVox, tallGrass, thornBush, flatPath, pathOf, pt, strataRock, huntRack, acaciaTree, tamariskTree, glowPatches, type Path, type Pt } from '../props/book1Props';
 import * as P from '../props';
 
 /** 들판 (1권 11장): 해 질 녘 → 밤. 64x64, 발자국 길 → 매복 덤불 → 니므롯 사냥 야영 → 추격로 → 야곱의 장막 방향 출구 */
@@ -43,6 +43,7 @@ export interface EsauFieldStage {
 }
 
 const HALF = 32;
+const FIELD_GRASS = [0x6a8a3c, 0x5a7a34, 0x7a9444, 0x8a8a44];
 const TRAIL = pathOf(-22, 24, -16, 19, -10, 15, -4, 10, 1, 5, 5, 0, 8, -4);
 const WADI = pathOf(-34, 8, -22, 11, -12, 8, -2, 12, 8, 10, 18, 13, 34, 17);
 const CAMP = pt(17, -19);
@@ -246,7 +247,7 @@ export function buildEsauFieldStage(): EsauFieldStage {
         let near = false;
         for (const h of HIDE) if (Math.hypot(gx - h.x, gz - h.z) < 1.8) near = true;
         if (near || Math.abs(gx) > 29 || Math.abs(gz) > 29) continue;
-        tallGrass(b, gx, gz, 0.75, 1.3 + hash2(sd, sg, 3293) * 0.8);
+        tallGrass(b, gx, gz, 0.6, 0.8 + hash2(sd, sg, 3293) * 0.8, FIELD_GRASS);
       }
     }
   }
@@ -261,12 +262,14 @@ export function buildEsauFieldStage(): EsauFieldStage {
   for (let gz = -29; gz <= 29; gz += 2.4) {
     for (let gx = -29; gx <= 29; gx += 2.4) {
       const x = gx + (hash2(gx * 10, gz * 10, 3241) - 0.5) * 1.8, z = gz + (hash2(gx * 10, gz * 10, 3243) - 0.5) * 1.8;
-      if (fbm(x / 8 + 3, z / 8, 3245, 2) < 0.5) continue;
+      if (fbm(x / 8 + 3, z / 8, 3245, 2) < 0.56) continue;
       if (distToPolyline(x, z, wadiFlat) < 3.2 || distToPolyline(x, z, trailFlat) < 1.4 || distToPolyline(x, z, chaseFlat) < 1.2) continue;
       if (Math.hypot(x - CAMP.x, z - CAMP.z) < 8 || Math.hypot(x - ENCOUNTER.x, z - ENCOUNTER.z) < 3.5) continue;
-      tallGrass(b, x, z, 0.7, 0.9 + hash2(gx, gz, 3247) * 0.6);
+      tallGrass(b, x, z, 0.55, 0.6 + hash2(gx, gz, 3247) * 0.7, FIELD_GRASS);
     }
   }
+  // 사냥 길 시작 (스폰 곁): 활 걸이와 잡은 사슴
+  huntRack(b, col, -25.2, 21.2, 0.4);
   // 사냥 길 옆에 낮게 꺾인 풀 (누군가 지나간 흔적)
   for (let k = 0; k < 6; k++) {
     const s = TRAIL[k], e = TRAIL[k + 1];

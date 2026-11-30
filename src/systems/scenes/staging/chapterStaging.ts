@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Step, CaptionStyle } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
 import { Actor } from '../../../entities/actor';
+import { wearHideCloak } from '../book1/visuals';
 import { VoxelBuilder } from '../../../world/voxel';
 import { PAL } from '../../../world/palette';
 import data from '../../../data/staging.json';
@@ -157,6 +158,8 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
       const a = new Actor(m.id);
       actors.set(m.id, a);
       placeActor(root, a, m.at, m.face);
+      // 1권의 니므롯은 처음 등장할 때부터 짐승 가죽옷을 입는다 (10·11장의 가죽옷 회수를 미리 심어 둔다)
+      if (s.book === 1 && m.id === 'nimrod') wearHideCloak(a);
     }
   } });
   steps.push({ wait: 0.9 });

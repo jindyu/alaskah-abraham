@@ -8,7 +8,7 @@ import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { Dressing, distToPolyline } from './dressing';
 import * as P from '../props';
-import { Emitter, hillSilhouette, pt, type Pt } from '../props/book1Props';
+import { Emitter, hillSilhouette, sheepVox, pt, type Pt } from '../props/book1Props';
 
 export interface EsauCampStage {
   root: THREE.Group;
@@ -274,6 +274,21 @@ export function buildEsauCampStage(): EsauCampStage {
   P.bush(b, col, -14.5, 14.5, 1.0, PAL.shrub);
   P.bush(b, col, 15.5, 14.0, 1.0, PAL.shrub);
 
+  // 남쪽 전경: 낮은 울타리, 장작 더미, 양 (화면 아래쪽 빈 모래 채움). 충돌은 경계 안쪽만
+  for (let x = -9; x <= 9.01; x += 1.2) {
+    if (Math.abs(x) < 2.4) continue; // 가운데 길은 터 둠
+    b.box(x, 0, 14.6, 0.12, 0.8, 0.12, PAL.wood[1], { tex: 'wood' });
+    b.box(x + 0.6, 0.3, 14.6, 1.2, 0.07, 0.07, PAL.wood[2], { tex: 'wood' });
+    b.box(x + 0.6, 0.6, 14.6, 1.2, 0.07, 0.07, PAL.wood[2], { tex: 'wood' });
+  }
+  for (let k = 0; k < 3; k++) {
+    b.box(-6.4, k * 0.24, 11.6, 1.1, 0.22, 0.34, PAL.bark[3], { tex: 'bark' });
+    b.box(-6.3, k * 0.24, 12.0, 1.0, 0.22, 0.34, PAL.bark[2], { tex: 'bark' });
+  }
+  b.box(-6.4, 0.72, 11.8, 0.9, 0.2, 0.3, PAL.bark[3], { tex: 'bark' });
+  for (let k = 0; k < 6; k++) sheepVox(b, 5.5 + (k % 3) * 1.4 + hash2(k, 1, 8801) * 0.5, 11.2 + Math.floor(k / 3) * 1.3 + hash2(k, 2, 8801) * 0.4, hash2(k, 3, 8801) * 6.28, 1.15);
+  b.box(2.0, 0, 10.0, 1.6, 0.03, 1.0, 0x8a2a1c, { tex: 'wool', ao: false });
+  b.box(2.0, 0.03, 10.0, 1.2, 0.02, 0.6, 0xd8b058, { tex: 'wool', ao: false });
   scatterGroundCover(b, col, { seed: 888, half: 24, count: 200, tufts: [0x6a7a3c, 0x7a8a48, 0x56683a], pebbles: [0x8a6a48, 0x705038, 0xa08058] });
   root.add(b.build());
 

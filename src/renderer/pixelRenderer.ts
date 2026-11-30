@@ -18,7 +18,7 @@ export const VIEW_UNITS = urlNum('view', DESIGN_VIEW_UNITS, 4, 40);
 /** 세로 화면에서 가로로 최소 담을 월드 유닛 수 (폰 세로에서 주변 NPC·소품이 잘리지 않게 약 15유닛) */
 const PORTRAIT_FIT_UNITS = 15;
 /** 세로 화면에서 플레이어를 화면 위에서 이 비율 높이에 둔다 (아래 약 40% 는 조작·대화창 몫) */
-const PORTRAIT_FOCUS_FROM_TOP = 0.36;
+const PORTRAIT_FOCUS_FROM_TOP = 0.42;
 /** 평소 카메라 기울기 (도). 컷신에서만 setTilt로 낮춰 하늘·원경을 보여줌 */
 export const BASE_TILT = 50;
 /** 카메라 가까운·먼 면. 윤곽선 깊이 문턱이 이 범위를 쓴다 */
@@ -140,8 +140,8 @@ interface PresetDef { tint: [number, number, number]; lift: [number, number, num
 const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
   // 자연색 + 화로 주황 키라이트, 비네트 0.35
   present: { tint: [1.0, 0.92, 0.8], lift: [0.015, 0.006, 0], sat: 1.0, contrast: 1.03, vignette: 0.35, tintMix: 0.55 },
-  // 세피아: 색조 1.0/0.85/0.65, 채도 0.45
-  legend: { tint: [1.0, 0.85, 0.65], lift: [0.02, 0.01, 0], sat: 0.45, contrast: 1.04, vignette: 0.4, tintMix: 1.0 },
+  // 세피아: 더 따뜻한 색조 1.0/0.8/0.54, 채도 0.34, 낮은 대비, 진한 비네트 (현재 밤 장막과 확실히 다른 층)
+  legend: { tint: [1.0, 0.8, 0.54], lift: [0.05, 0.028, 0.004], sat: 0.34, contrast: 0.88, vignette: 0.62, tintMix: 1.0 },
   // 따뜻한 회상: 채도 0.85, 따뜻한 리프트, 가장자리가 부드럽게 바램
   memory: { tint: [1.0, 0.94, 0.84], lift: [0.05, 0.028, 0.006], sat: 0.85, contrast: 1.0, vignette: 0.55, tintMix: 0.6 },
 };

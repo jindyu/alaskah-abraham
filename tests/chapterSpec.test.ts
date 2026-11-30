@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import sfxManifest from '../src/data/sfxManifest.json';
 import { getBook1Spec, validateBookSpec, allBeats, chapterBeats, normalizeLine } from '../src/data/chapterSpec/schema';
 import { resolvePortraitKey } from '../src/ui/portraits';
 import { STAGING } from '../src/systems/scenes/staging/chapterStaging';
@@ -32,13 +35,53 @@ describe('1권 장 명세 (chapterSpec/book1.json)', () => {
     }
   });
 
-  it('도입은 4줄 이하, 그 장의 결과 낱말이 없고, 마지막 줄이 목표다', () => {
+  it('도입은 4줄 이하, 그 장의 결과 낱말이 없고, 목표는 패널(goal)에만 — 마지막 줄은 할 일을 암시하는 장면 안의 한 줄', () => {
     for (const c of spec.chapters) {
       expect(c.intro.length, `${c.chapter}장`).toBeLessThanOrEqual(4);
       expect(c.introForbidden.length, `${c.chapter}장 금지어`).toBeGreaterThan(0);
       for (const b of c.intro) for (const w of c.introForbidden) expect(b.text.includes(w), `${c.chapter}장 도입에 「${w}」`).toBe(false);
-      expect(c.intro[c.intro.length - 1].text).toBe(c.goal.ko);
+      expect(c.goal.ko.trim().length, `${c.chapter}장 목표`).toBeGreaterThan(0);
+      expect(c.goal.en.trim().length, `${c.chapter}장 목표 영어`).toBeGreaterThan(0);
+      const last = c.intro[c.intro.length - 1];
+      expect(last.text, `${c.chapter}장 도입 마지막 줄이 목표 문구를 되풀이`).not.toBe(c.goal.ko);
+      // 서술(화자 없음)이 「~하자.」로 끝나면 목표를 한 번 더 말하는 것이다 — 인물의 말이나 그림이어야 한다
+      if (!last.speaker) expect(last.text.trim(), `${c.chapter}장 도입 마지막 줄이 지시문`).not.toMatch(/자\.?$/);
     }
+  });
+
+  it('읽기 부담: 6장 니므롯의 물음은 카드 위젯(prompts)에, 12장 회수 대사는 네 동사 사이(afterStep)에 있다', () => {
+    const cards = spec.chapters[6].kit.find((k) => k.id === 'element_cards')!;
+    expect(cards.prompts?.length).toBe(cards.count);
+    for (const p of cards.prompts!) expect(p.speaker).toBe('니므롯');
+    for (const id of ['round_fire', 'round_water', 'round_cloud', 'round_wind']) expect(spec.chapters[6].interactions.find((i) => i.id === id)!.lines).toEqual([]);
+    const verbs = spec.chapters[12].kit.find((k) => k.id === 'four_verbs')!;
+    expect(verbs.afterStep?.map((a) => a.payoff)).toEqual(['nimrod_strike', 'esau_heart_2']);
+    // 결과·상호작용 대사 수 상한 (1차 채점에서 읽기가 많았던 장)
+    const spoken = (n: number) => chapterBeats(spec.chapters[n]).filter((b) => !/:(intro|payoff|choice|kit)/.test(b.where)).length;
+    expect(spoken(6), '6장').toBeLessThanOrEqual(4);
+    expect(spoken(12), '12장').toBeLessThanOrEqual(5);
+  });
+
+  it('소리: 모든 배경음·환경음·스팅어 키가 실제 파일이고, 순간별 음악(cues)이 장 안의 자리를 가리킨다', () => {
+    const root = path.resolve(__dirname, '../public/audio');
+    const sfx = new Set(Object.keys(sfxManifest as Record<string, unknown>));
+    for (const c of spec.chapters) {
+      const a = c.audio;
+      const bgms = [a.bgm, a.preludeBgm, ...(a.cues ?? []).map((q) => q.bgm)].filter((k): k is string => !!k);
+      const ambs = [a.ambience, a.preludeAmbience, a.lateAmbience, ...(a.cues ?? []).map((q) => q.ambience)].filter((k): k is string => !!k);
+      for (const k of bgms) expect(fs.existsSync(path.join(root, 'bgm', `${k}.ogg`)), `${c.chapter}장 ${k}`).toBe(true);
+      for (const k of ambs) expect(fs.existsSync(path.join(root, 'ambience', `${k}.ogg`)), `${c.chapter}장 ${k}`).toBe(true);
+      for (const k of a.stingers) expect(sfx.has(k), `${c.chapter}장 스팅어 ${k}`).toBe(true);
+    }
+    // 장면마다 다른 스팅어 (같은 소리가 다른 뜻으로 쓰이지 않게) — 0·11장의 니므롯 수미상관만 같다
+    const st = spec.chapters.map((c) => c.audio.stingers[0]);
+    const dup = st.filter((k, i) => st.indexOf(k) !== i);
+    expect(dup).toEqual(['sting_ominous']);
+    // 순간별 음악 (2차 계획): 4장은 빛기둥에서만 부르심의 곡, 12장 본편은 침묵
+    expect(spec.chapters[4].audio.bgm).toBeNull();
+    expect(spec.chapters[4].audio.cues).toEqual([{ at: 'result', bgm: 'bgm_divine_call' }]);
+    expect(spec.chapters[12].audio.bgm).toBeNull();
+    expect(spec.chapters[9].audio.cues?.[0]).toEqual({ at: 'terah_death', bgm: 'bgm_lament' });
   });
 
   it('첫 화면이 이것이 아브라함이 손자에게 들려주는 이야기임을 밝힌다', () => {

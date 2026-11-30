@@ -158,7 +158,7 @@ describe('색 보정 프리셋', () => {
     const src = (await import('node:fs')).readFileSync('src/renderer/pixelRenderer.ts', 'utf8');
     expect(src).toContain('setGradePreset(name: GradePreset');
     for (const k of ['present', 'legend', 'memory']) expect(src).toContain(`${k}:`);
-    expect(src).toMatch(/legend: \{ tint: \[1\.0, 0\.85, 0\.65\], [^}]*sat: 0\.45/);
+    expect(src).toMatch(/legend: \{ tint: \[1\.0, 0\.8, 0\.54\], [^}]*sat: 0\.34/);
     expect(src).toMatch(/memory: \{[^}]*sat: 0\.85/);
     expect(src).toMatch(/present: \{[^}]*vignette: 0\.35/);
   });

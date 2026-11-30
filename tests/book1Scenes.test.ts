@@ -6,6 +6,7 @@ import { Actor } from '../src/entities/actor';
 import {
   createBook1ResultSteps, createBook1ResultEndSteps, spawnFigurine, clearFigurines, figurineOf, setBabelTower, setWallShadow, fireFlare, markIdol,
   placeKeepsake, eyeDepthOf, keepsakeOf, CARVED_IDOL_INDEX, FIGURINE_SCALE,
+  createTerahDeathSteps, wearHideCloak,
   createFurnaceMiracleSteps, createHaranSteps, createNimrodTrialSteps, createEsauLentilStewSteps, createUrDepartureSteps, createNightCallingSteps, createBook1IntroSteps,
 } from '../src/systems/scenes/book1';
 
@@ -243,6 +244,74 @@ describe('1권 결과 장면: 9점 장 형식 F4', () => {
   });
 });
 
+describe('1권 2차 연출 (읽기·소리·시간대)', () => {
+  it('9장 데라의 죽음: 명세 대사 그대로, 슬픔의 곡·sting_grief, 다가갔다가 물러나는 카메라, 깨끗한 정리', () => {
+    const ctx = makeCtx({ stage: 'haran' });
+    const caps = run(createTerahDeathSteps(ctx.c, () => undefined), ctx);
+    expect(caps).toEqual(getChapterSpec(9)!.interactions.find((i) => i.id === 'terah_death')!.lines.map((b) => b.text));
+    const ev = ctx.ev;
+    expect(ev.some((e) => e.kind === 'bgm' && e.key === 'bgm_lament')).toBe(true);
+    const grief = ev.findIndex((e) => e.kind === 'sfx' && e.key === 'sting_grief');
+    expect(grief).toBeGreaterThan(ev.findIndex((e) => e.kind === 'caption'));
+    expect(ev.filter((e) => e.kind === 'cam' && e.anim).length).toBeGreaterThan(2);
+    expect(ev.filter((e) => e.step > 0 && (e.kind === 'actor:pose' || e.kind === 'actor:emote')).length).toBeGreaterThanOrEqual(2);
+    expect(ctx.player.root.visible).toBe(true);
+    const left: string[] = [];
+    (ctx.sm.stage!.root as THREE.Object3D).traverse((o) => { if (o.userData.b1Temp) left.push(o.name); });
+    expect(left).toEqual([]);
+    // 무대 세부가 없어도 돈다
+    const bare = makeCtx({ stage: 'haran', bare: true });
+    expect(() => run(createTerahDeathSteps(bare.c, () => undefined), bare)).not.toThrow();
+  });
+
+  it('2장 니므롯은 짐승 가죽 겉옷을 두른다 (11·12장 가죽옷 회수의 씨앗), 두 번 입히지 않는다', () => {
+    const a = new Actor('n', 'nimrod');
+    wearHideCloak(a);
+    wearHideCloak(a);
+    let n = 0;
+    a.root.traverse((o) => { if (o.name === 'b1_hide_cloak') n++; });
+    expect(n).toBe(1);
+    const ctx = makeCtx({ stage: 'ur_palace' });
+    const steps = createBook1ResultSteps(2, ctx.c, () => undefined) as any[];
+    steps[0].do();
+    let worn = 0;
+    (ctx.sm.stage!.root as THREE.Object3D).traverse((o) => { if (o.name === 'b1_hide_cloak') worn++; });
+    expect(worn).toBe(1);
+  });
+
+  it('4장은 빛기둥에서 부르심의 곡이 시작되고(바라보는 동안은 침묵), 7장 하란 때는 아브람 때와 다른 불 소리, 사흘에는 바람과 잦아든 불', () => {
+    const c4 = makeCtx({ stage: 'ur_workshop' });
+    run(createBook1ResultSteps(4, c4.c, () => undefined), c4);
+    const firstBgm = c4.ev.findIndex((e) => e.kind === 'bgm');
+    expect(c4.ev[firstBgm].key).toBe('bgm_divine_call');
+    expect(c4.ev[firstBgm].step).toBeGreaterThan(0);
+    const c7 = makeCtx({ stage: 'ur_furnace' });
+    run(createBook1ResultSteps(7, c7.c, () => undefined), c7);
+    const k = c7.ev.filter((e) => e.kind === 'sfx').map((e) => e.key);
+    expect(k.filter((x) => x === 'fire_burst').length).toBe(1);
+    expect(k).toContain('fire_ignite');
+    expect(c7.ev.some((e) => e.kind === 'amb' && e.key === 'amb_fire_aftermath')).toBe(true);
+  });
+
+  it('12장 마지막 정지: 원경 장막 곁의 불빛은 꺼지고 솥 곁에만 불빛, 끝나면 되돌린다', () => {
+    const ctx = makeCtx({ stage: 'esau_camp' });
+    const root = ctx.sm.stage!.root as THREE.Group;
+    const far = new THREE.PointLight(0xffaa66, 2);
+    far.position.set(12, 4, -21);
+    root.add(far);
+    const steps = createBook1ResultSteps(12, ctx.c, () => undefined) as any[];
+    let sawDark = false;
+    const fade = steps.findIndex((s) => typeof s.do === 'function' && String(s.do).includes('fadeTo(false'));
+    steps.forEach((s, i) => {
+      if (typeof s.do === 'function') s.do(); else if (typeof s.animate === 'number') { s.frame(0); s.frame(1); }
+      if (i === fade) { sawDark = far.intensity === 0 && !!root.getObjectByName('b1_pot_glow'); }
+    });
+    expect(sawDark).toBe(true);
+    expect(far.intensity).toBe(2);
+    expect(root.getObjectByName('b1_pot_glow')).toBeUndefined();
+  });
+});
+
 describe('1권 결과 장면: 선택 회수', () => {
   it('7장: 3장 노인 손님(customer_answer)의 갈래마다 군중 속 노인의 반응이 다르다', () => {
     const spec = getChapterSpec(7)!;
@@ -253,10 +322,12 @@ describe('1권 결과 장면: 선택 회수', () => {
       const caps = run(createBook1ResultSteps(7, ctx.c, (id) => (id === 'customer_answer' ? tag : undefined)), ctx);
       const extra = payoffLines(7, 'customer_answer', tag).map((b) => b.text);
       expect(extra.length).toBeGreaterThan(0);
-      // 명세 대사 + 그 갈래의 회수 대사만, 회수 대사는 니므롯의 "우연이다" 뒤에
+      // 명세 대사 + 그 갈래의 회수 대사만, 회수 대사는 던지기 전 군중 속에서 (니므롯 → 하란으로 치닫는 흐름을 끊지 않는다)
       expect(caps.filter((x) => !extra.includes(x))).toEqual(spec.result.lines.map((b) => b.text));
       for (const x of extra) expect(caps).toContain(x);
-      expect(caps.indexOf(extra[0])).toBeGreaterThan(caps.indexOf('우연이다! 우연이야!'));
+      expect(caps.indexOf(extra[extra.length - 1])).toBeLessThan(caps.indexOf(spec.result.lines[0].text));
+      const uh = caps.indexOf('우연이다! 우연이야!');
+      expect(caps.slice(uh, uh + 6).some((x) => extra.includes(x)), '우연이다 → 하란 사이에 노인이 끼지 않는다').toBe(false);
       seen.add(caps.join('|'));
     }
     expect(seen.size).toBe(tags.length);

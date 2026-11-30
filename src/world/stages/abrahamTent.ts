@@ -6,7 +6,7 @@ import { Px, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
 import { buildFarField, buildHorizonPlane, tintColor } from './common';
 import { buildStageGroundPlane } from './scenery12';
-import { Emitter, buildStars, sheepskinRug, stripedPanel, rope, stake, goatTent, camelVox, sheepVox, jarStack, dryStoneWall, glowPatches, pt, type Pt } from '../props/book1Props';
+import { Emitter, buildStars, sheepskinRug, stripedPanel, bandedPanel, rope, stake, goatTent, camelVox, sheepVox, jarStack, dryStoneWall, glowPatches, pt, type Pt } from '../props/book1Props';
 
 /** 브엘세바 아브라함의 장막 (밤, 1권 액자 '현재'층): 안쪽을 보여 주려고 남쪽(카메라 쪽)이 열려 있고 지붕은 뒤쪽 한 줄만 둔다 */
 export interface AbrahamTentAnchors {
@@ -114,19 +114,21 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   stripedPanel(b, 0, 0, TZN, TX * 2 + 0.4, 3.0, 0.3, 'x', 0.6, true);
   stripedPanel(b, 0, 3.0, TZN, TX * 2 + 0.6, 0.18, 0.5, 'x', 0.6);
   col.addBox(0, TZN, TX * 2 + 0.4, 0.4);
-  stripedPanel(b, -TX, 0, 0, 0.3, 2.6, 11.0, 'z', 0.6, true);
-  stripedPanel(b, -TX, 2.6, 0, 0.5, 0.16, 11.0, 'z', 0.6);
+  bandedPanel(b, -TX, 0, 0, 0.3, 2.6, 11.0, 'z', 0.6);
+  bandedPanel(b, -TX, 2.6, 0, 0.5, 0.16, 11.0, 'z', 0.6);
   col.addBox(-TX, 0, 0.4, 11.0);
   // 동쪽: 뒤쪽 절반만 벽, 앞쪽은 걷어 올려 밖이 보임 (z -5.5..-1.0 벽, -1.0..5.5 트임)
   stripedPanel(b, TX, 0, -3.3, 0.3, 2.6, 4.4, 'z', 0.6, true);
   stripedPanel(b, TX, 2.6, -3.3, 0.5, 0.16, 4.4, 'z', 0.6);
   col.addBox(TX, -3.3, 0.4, 4.4);
   // 처마: 벽 바깥으로 비스듬히 내려오는 천(계단식) + 안쪽 짧은 처마 → 위에서 보면 줄무늬 천막 윤곽
-  for (let k = 0; k < 5; k++) {
-    stripedPanel(b, -TX - 0.35 - k * 0.4, 2.5 - k * 0.5, 0, 0.42, 0.1, 11.4, 'z', 0.6);
-    stripedPanel(b, TX + 0.35 + k * 0.4, 2.5 - k * 0.5, -3.3, 0.42, 0.1, 4.6, 'z', 0.6);
-    stripedPanel(b, 0, 2.5 - k * 0.5, TZN - 0.4 - k * 0.4, TX * 2 + 1.0, 0.1, 0.42, 'x', 0.6);
+  for (let k = 0; k < 2; k++) {
+    bandedPanel(b, -TX - 0.35 - k * 0.5, 2.4 - k * 0.7, 0, 0.5, 0.08, 11.4, 'z', 0.6);
+    stripedPanel(b, TX + 0.35 + k * 0.5, 2.4 - k * 0.7, -3.3, 0.5, 0.08, 4.6, 'z', 0.6);
+    stripedPanel(b, 0, 2.4 - k * 0.7, TZN - 0.4 - k * 0.5, TX * 2 + 1.0, 0.08, 0.5, 'x', 0.6);
   }
+  // 서쪽 바깥 기둥 열: 줄무늬 천 아래로 드러나는 장대 리듬
+  for (let z = -5; z <= 5.01; z += 1.25) b.box(-TX - 1.3, 0, z, 0.1, 1.9 - Math.abs(z) * 0.03, 0.1, PAL.wood[0], { tex: 'wood', ao: false });
   col.addBox(-TX - 1.1, 0, 2.2, 11.4);
   col.addBox(TX + 1.1, -3.3, 2.2, 4.6);
   col.addBox(0, TZN - 1.1, TX * 2 + 1.0, 2.2);
@@ -297,6 +299,23 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   b.box(3.4, 0, 9.0, 0.5, 0.7, 0.5, 0xa86a44, { tex: 'soil' });
   // 입구 앞 작은 모닥불 자리 (식은 재)
   b.box(-2.2, 0, 7.4, 0.8, 0.08, 0.8, 0x2a221c);
+  // 근경 (카메라 쪽 모래): 깔개·항아리·안장 주머니·낮은 화로 불씨
+  b.box(-1.0, 0.01, 6.9, 2.6, 0.04, 1.5, 0x92301f, { tex: 'wool', ao: false });
+  b.box(-1.0, 0.05, 6.9, 2.0, 0.02, 0.9, 0xc89a4c, { tex: 'wool', ao: false });
+  b.box(3.0, 0.01, 7.0, 2.0, 0.04, 1.3, 0x2c5a88, { tex: 'wool', ao: false });
+  b.box(3.0, 0.05, 7.0, 1.4, 0.02, 0.7, 0xb8a888, { tex: 'wool', ao: false });
+  b.box(-6.0, 0.01, 6.6, 1.8, 0.04, 1.2, 0x7a2418, { tex: 'wool', ao: false });
+  b.box(5.2, 0, 6.4, 0.5, 0.55, 0.4, 0x6a5238, { tex: 'wool' });
+  b.box(5.7, 0, 6.5, 0.45, 0.5, 0.4, 0x92301f, { tex: 'wool' });
+  b.box(5.45, 0.5, 6.45, 0.7, 0.14, 0.3, 0xb8a888, { tex: 'wool' });
+  jarStack(b, -5.4, 7.5, 2);
+  b.box(-4.4, 0, 7.4, 0.5, 0.7, 0.5, 0xa86a44, { tex: 'soil' });
+  b.box(-4.4, 0.7, 7.4, 0.24, 0.08, 0.24, 0x5a3a28, { tex: 'soil', ao: false });
+  // 낮은 화로: 다리 셋 + 숯 (바닥에 붉은 빛이 번진다. 화덕보다 훨씬 어둡게)
+  for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [0, 0.22]] as const) b.box(1.5 + lx, 0, 7.8 + lz, 0.06, 0.3, 0.06, 0x2a221c, { tex: 'metal', ao: false });
+  b.box(1.5, 0.3, 7.8, 0.6, 0.1, 0.6, 0x3a3028, { tex: 'metal' });
+  b.box(1.5, 0.4, 7.8, 0.44, 0.06, 0.44, 0xd04a14, { tex: 'flame', jitter: 0, ao: false });
+  root.add(glowPatches([[1.5, 7.8, 1.9]], 0xc85a20, 0.38));
 
   // 빛: 화로 밑 빛무리 + 장막 트임에서 모래로 흘러나온 불빛 + 먼 모닥불
   root.add(glowPatches([[HEARTH.x, HEARTH.z, 2.6], [HEARTH.x, HEARTH.z, 1.3]], 0xff7a28, 0.9));

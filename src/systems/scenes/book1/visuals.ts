@@ -441,3 +441,27 @@ export function dropGarment(c: SceneContext, x: number, z: number): THREE.Object
   host.add(g);
   return g;
 }
+
+/**
+ * 니므롯의 짐승 가죽 겉옷 (전승: 아담의 가죽옷 — 야살 7:24-30, 27). 2장 행렬·6장 왕좌·7장 풀무불의 니므롯이 두르고,
+ * 11장 「…저 옷」·12장 「니므롯의 옷」 회수가 이 옷을 가리킨다. 몸통(자세를 따라 움직이는 부분)에 붙이고, 두 번 입히지 않는다.
+ */
+export function wearHideCloak(actor: Actor | undefined): void {
+  if (!actor) return;
+  const body = (actor as unknown as { body?: THREE.Group }).body ?? actor.root;
+  if (body.getObjectByName('b1_hide_cloak')) return;
+  const b = new VoxelBuilder(93, false);
+  const fur = 0x8a5a2e, dark = 0x4e3018, pale = 0xc8a06a;
+  b.box(0, 0.36, -0.25, 0.7, 0.72, 0.08, fur, { tex: 'wool' }); // 등에 늘어진 가죽
+  b.box(0, 0.73, -0.02, 0.74, 0.1, 0.46, fur, { tex: 'wool' }); // 어깨를 덮은 목둘레
+  b.box(-0.16, 0.5, -0.3, 0.12, 0.1, 0.02, dark); // 얼룩
+  b.box(0.18, 0.24, -0.3, 0.14, 0.12, 0.02, dark);
+  b.box(0.02, 0.06, -0.3, 0.1, 0.08, 0.02, dark);
+  for (const k of [-1, 1]) {
+    b.box(k * 0.2, 0.52, 0.18, 0.1, 0.3, 0.04, fur, { tex: 'wool' }); // 가슴 앞으로 늘어뜨린 앞발
+    b.box(k * 0.2, 0.35, 0.19, 0.11, 0.06, 0.05, pale); // 발톱 끝
+  }
+  const g = b.build();
+  g.name = 'b1_hide_cloak';
+  body.add(g);
+}

@@ -12,7 +12,7 @@ import { Actor } from '../../entities/actor';
 import { Pigeon, KidGoat, Camel } from '../../entities/animals';
 import { Px, TD, ditherPick } from '../textures';
 import { fbm, hash2, valueNoise } from '../../core/rng';
-import { buildStars, pathOf, pt, type Path, type Pt } from '../props/book1Props';
+import { buildStars, nightGlow, pathOf, pt, type Path, type Pt } from '../props/book1Props';
 
 export interface UrAnimal {
   root: THREE.Group;
@@ -493,6 +493,21 @@ export function buildUrStage(): UrStage {
   P.pot(b, 26.2, 6.6, 1.2, PAL.clay[2]); P.pot(b, 26.9, 7.0, 1.0, PAL.clay[1]); P.pot(b, 26.4, 7.5, 0.9, PAL.clay[2]);
   P.sack(b, 27.4, 6.9, 0.4);
   buildSky(root);
+
+  // 밤 전용 불빛: 순찰 길 횃불 + 동문 횃불 + 공방 안 기름 등잔 (후광은 하늘이 어두울 때만 보임, StageManager 별 처리와 같은 방식)
+  P.torchPost(b, col, 9.0, -0.9);
+  P.torchPost(b, col, 15.0, 8.2);
+  LAMPS.push({ x: 9.0, y: 1.8, z: -0.9, kind: 'torch' }, { x: 15.0, y: 1.8, z: 8.2, kind: 'torch' });
+  const lampXZ: [number, number][] = [[WX - 3.2, WZ - 2.95], [WX + 3.2, WZ - 2.95], [WX - 5.3, WZ - 0.8], [WX + 5.3, WZ - 0.8]];
+  for (const [lx, lz] of lampXZ) {
+    b.box(lx, 1.5, lz, 0.3, 0.1, 0.22, 0x8a5a38, { tex: 'soil', ao: false });
+    b.box(lx, 1.6, lz, 0.12, 0.14, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
+  const glowPts: [number, number, number][] = [
+    [29.0, 2.1, 0.5], [29.0, 2.1, 5.6], [-14.5, 2.1, 3.5], [1.5, 2.1, 8.8], [7.5, 2.1, 8.8], [22.2, 2.1, 1.5], [22.2, 2.1, 5.5], [9.0, 2.1, -0.9], [15.0, 2.1, 8.2],
+  ];
+  for (const [lx, lz] of lampXZ) glowPts.push([lx, 1.7, lz]);
+  root.add(nightGlow(glowPts, 0xffa848, 40));
 
   root.add(b.build());
 

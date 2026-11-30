@@ -39,7 +39,20 @@ export interface KitSpec {
   items?: string[];
   /** 반복 횟수 (단·라운드·지점 수) */
   count?: number;
+  /**
+   * cards: 라운드마다 위젯의 물음 칸에 띄우는 상대의 말 (대화창에 따로 읽히지 않는다 — 읽기 부담을 줄인다).
+   * prompts[i] = i 번째 라운드. speaker 가 있으면 「화자: 말」로 그린다.
+   */
+  prompts?: Beat[];
+  /**
+   * sequence: 단계(step, 0부터)를 마친 뒤 읽힐 대사. payoff=선택 id 면 그 선택이 이 장에서 회수되는 갈래 대사,
+   * lines 면 그 대사. 대사를 조작 사이에 나누어 읽기를 끊는다 (12장 네 동사).
+   */
+  afterStep?: Array<{ step: number; payoff?: string; lines?: Beat[] }>;
 }
+
+/** 장 안의 한 순간에 바뀌는 음악·환경음 (at = 상호작용 id · kit id · 'result' · 'resultEnd') */
+export interface AudioCue { at: string; bgm?: string | null; ambience?: string | null }
 
 export interface PickCondition { pick: string; is: string | string[] }
 
@@ -105,7 +118,7 @@ export interface ChapterSpec {
   frameBadge: Bilingual;
   timeBudgetMin: number;
   signatureProp: string;
-  /** 목표 핀 문구 — 도입의 마지막 자막과 같다 */
+  /** 목표 핀·패널 문구 (명시적인 할 일). 도입은 이것을 되풀이하지 않는다 — 마지막 자막은 할 일을 암시하는 장면 안의 한 줄 */
   goal: Bilingual;
   /** 도입에 나오면 안 되는 그 장의 결과 낱말 */
   introForbidden: string[];
@@ -121,7 +134,11 @@ export interface ChapterSpec {
   interactions: InteractionSpec[];
   choices: ChoiceSpec[];
   result: { lines: Beat[]; endLines?: Beat[]; direction: string };
-  audio: { bgm: string; ambience: string; stingers: string[]; preludeAmbience?: string; lateAmbience?: string };
+  /**
+   * 소리 (1권은 이것이 기준 — chapterFlow 가 깐다). bgm=null 은 침묵(환경음만).
+   * cues = 장 안의 순간에 바뀌는 음악 (결과 장면·장면 함수가 그 순간에 튼다).
+   */
+  audio: { bgm: string | null; ambience: string; stingers: string[]; preludeBgm?: string | null; preludeAmbience?: string | null; lateAmbience?: string; cues?: AudioCue[] };
   /** 장 끝의 다리 대사 (현재층) */
   outroBridge?: Beat[];
 }
@@ -160,6 +177,10 @@ export function chapterBeats(c: ChapterSpec): Array<{ where: string; beat: Beat 
   push('intro', c.intro);
   push('prelude', c.prelude);
   push('preludeAfterChoice', c.preludeAfterChoice);
+  for (const k of c.kit) {
+    push(`kit:${k.id}:prompts`, k.prompts);
+    for (const a of k.afterStep ?? []) push(`kit:${k.id}:after${a.step}`, a.lines);
+  }
   for (const i of c.interactions) push(`int:${i.id}`, i.lines);
   for (const ch of c.choices) {
     for (const o of ch.options) push(`choice:${ch.id}:${o.tag}`, o.lines);
@@ -222,17 +243,34 @@ export function validateBookSpec(spec: BookSpec, opts: ValidateOptions = {}): st
   for (const c of spec.chapters) {
     const tag = `${c.chapter}장`;
     if (c.intro.length < 1 || c.intro.length > 4) err.push(`${tag}: 도입 자막 ${c.intro.length}개 (1~4)`);
+    if (!c.goal?.ko?.trim() || !c.goal?.en?.trim()) err.push(`${tag}: 목표(goal) 없음`);
     const last = c.intro[c.intro.length - 1];
-    if (!last || last.text !== c.goal.ko || last.en !== c.goal.en) err.push(`${tag}: 도입 마지막 자막이 목표와 다르다`);
+    // 목표는 패널에만 — 도입 마지막 줄은 할 일을 암시하는 장면 안의 한 줄이지 목표 문구의 되풀이가 아니다
+    if (last && (last.text === c.goal.ko || (!last.speaker && /자\.?$/.test(last.text.trim())))) err.push(`${tag}: 도입 마지막 줄이 목표를 되풀이한다 (${last.text})`);
     if (!c.introForbidden.length) err.push(`${tag}: introForbidden 없음`);
     for (const b of c.intro) for (const w of c.introForbidden) if (b.text.includes(w)) err.push(`${tag}: 도입에 결과 낱말 「${w}」 (${b.text})`);
     if (c.kit.length < 1) err.push(`${tag}: kit 없음`);
     if (c.timeBudgetMin < 3 || c.timeBudgetMin > 7) err.push(`${tag}: 시간 예산 ${c.timeBudgetMin}분 (3~7)`);
     if (!c.signatureProp) err.push(`${tag}: 시그니처 소품 없음`);
-    if (!c.audio.bgm || !c.audio.ambience || c.audio.stingers.length < 1) err.push(`${tag}: 소리 선언 부족`);
+    if (c.audio.bgm === undefined || c.audio.bgm === '' || !c.audio.ambience || c.audio.stingers.length < 1) err.push(`${tag}: 소리 선언 부족`);
     if (c.result.lines.length < 1 || !c.result.direction) err.push(`${tag}: 결과 장면 없음`);
     const intIds = new Set(c.interactions.map((i) => i.id));
     const kitIds = new Set(c.kit.map((k) => k.id));
+    for (const q of c.audio.cues ?? []) {
+      if (!(intIds.has(q.at) || kitIds.has(q.at) || q.at === 'result' || q.at === 'resultEnd')) err.push(`${tag}: 소리 cue at=${q.at} 가 장 안에 없다`);
+      if (q.bgm === undefined && q.ambience === undefined) err.push(`${tag}: 소리 cue ${q.at} 에 바꿀 소리가 없다`);
+    }
+    for (const k of c.kit) {
+      if (k.prompts && k.count && k.prompts.length !== k.count) err.push(`${tag}: ${k.id} prompts ${k.prompts.length}개 ≠ count ${k.count}`);
+      for (const a of k.afterStep ?? []) {
+        if (k.count !== undefined && (a.step < 0 || a.step >= k.count)) err.push(`${tag}: ${k.id} afterStep ${a.step} 가 단계 밖`);
+        if (!a.payoff && !a.lines?.length) err.push(`${tag}: ${k.id} afterStep ${a.step} 에 대사가 없다`);
+        if (a.payoff) {
+          const q = spec.chapters.flatMap((x) => x.choices).find((x) => x.id === a.payoff);
+          if (!q?.payoffs.some((p) => (p.book ?? 1) === 1 && p.chapter === c.chapter)) err.push(`${tag}: ${k.id} afterStep 의 회수 ${a.payoff} 가 이 장에 없다`);
+        }
+      }
+    }
     for (const ch of c.choices) {
       if (!(intIds.has(ch.at) || kitIds.has(ch.at) || ch.at === 'prelude' || ch.at === 'result')) err.push(`${ch.id}: at=${ch.at} 가 장 안에 없다`);
       if (ch.options.length < 2) err.push(`${ch.id}: 1지선다`);

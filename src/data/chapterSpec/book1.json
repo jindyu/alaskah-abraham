@@ -55,16 +55,10 @@
     },
     {
      "speaker": "아브라함",
-     "text": "에서냐. 들어오너라. 불부터 살리고 앉거라.",
-     "en": "Esau, is that you? Come in. Tend the fire first, then sit.",
+     "text": "에서냐. 사냥감은 걸어 두고, 불부터 살리거라.",
+     "en": "Esau, is that you? Hang up your game, and tend the fire first.",
      "src": "story",
      "style": "voice"
-    },
-    {
-     "text": "사냥감을 걸어 두고, 화로에 장작을 넣자.",
-     "en": "Hang up the game, then feed the brazier with wood.",
-     "src": "story",
-     "style": "narration"
     }
    ],
    "kit": [
@@ -106,14 +100,6 @@
        "en": "Grandfather, tell me about Chaldea!",
        "src": "story",
        "style": "voice"
-      },
-      {
-       "speaker": "아브라함",
-       "text": "셈 어른께 들은 노아 이야기부터 하마. 인형을 놓아 보거라.",
-       "en": "I will begin with Noah, as Shem told it to me. Set out the figures.",
-       "src": "tradition",
-       "cite": "야살 9:5-6",
-       "style": "voice"
       }
      ]
     },
@@ -126,11 +112,12 @@
      "anchor": "sand_table",
      "lines": [
       {
-       "text": "노아가 포도주에 취해 누웠다. 함은 떠벌렸고, 셈과 야벳은 덮어 드렸다.",
-       "en": "Noah lay drunk with wine. Ham told of it; Shem and Japheth covered him.",
-       "src": "bible",
-       "cite": "창 9:20-21",
-       "style": "narration"
+       "speaker": "아브라함",
+       "text": "셈 어른께 들은 이야기다. 노아가 취해 눕자, 함은 떠벌리고 셈과 야벳은 덮어 드렸지.",
+       "en": "Shem told me this. When Noah lay drunk, Ham spread the tale, and Shem and Japheth covered him.",
+       "src": "tradition",
+       "cite": "야살 9:5-6; 창 9:20-23",
+       "style": "voice"
       }
      ]
     },
@@ -293,10 +280,11 @@
      "style": "voice"
     },
     {
-     "text": "모래판의 탑에 벽돌을 박자에 맞춰 열 단 쌓아 올리자.",
-     "en": "Stack ten tiers of bricks on the sand tower, in time with the beat.",
+     "speaker": "아브라함",
+     "text": "벽돌을 쥐어라. 그들이 쌓던 대로, 한 단씩 박자에 맞춰.",
+     "en": "Take a brick. Stack it the way they did, one tier at a time, in rhythm.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -428,7 +416,7 @@
     "bgm": "bgm_nimrod_empire",
     "ambience": "amb_tent",
     "stingers": [
-     "sting_revelation"
+     "fx_name_proclamation"
     ]
    },
    "outroBridge": [
@@ -482,16 +470,10 @@
     },
     {
      "speaker": "데라",
-     "text": "아브람, 이 상자를 들어라. 왕의 얼굴이 들었다. 흔들지 마라.",
-     "en": "Abram, carry this crate. The king's face is inside. Don't shake it.",
+     "text": "아브람, 이 상자를 들어라. 왕의 얼굴이 들었다. 북소리에 맞춰 걷고, 흔들지 마라.",
+     "en": "Abram, carry this crate. The king's face is inside. Walk to the drum, and don't shake it.",
      "src": "story",
      "style": "voice"
-    },
-    {
-     "text": "신상 상자를 들고, 행렬의 걸음에 맞춰 왕좌 앞까지 걸어가자.",
-     "en": "Carry the idol crate and keep pace with the procession up to the throne.",
-     "src": "story",
-     "style": "narration"
     }
    ],
    "kit": [
@@ -699,7 +681,7 @@
       "style": "voice"
      }
     ],
-    "direction": "니므롯이 왕좌에서 일어나 팔을 들고(command), 데라는 무릎 꿇고 고개를 숙인다(kneel), 아브람은 상자를 든 채 서 있다. 카메라: 왕좌 → 데라 → 아브람 순으로 팬. 효과음: crowd_cheer, war_drum_stinger, 상자 내려놓는 소리(wood_chest_close). 스팅어 fx_ominous_sting."
+    "direction": "니므롯이 왕좌에서 일어나 팔을 들고(command), 데라는 무릎 꿇고 고개를 숙인다(kneel), 아브람은 상자를 든 채 서 있다. 카메라: 왕좌 → 데라 → 아브람 순으로 팬. 효과음: crowd_cheer, war_drum_stinger, 상자 내려놓는 소리(wood_chest_close). 스팅어 fx_ominous_sting. 니므롯은 짐승 가죽 겉옷을 두르고 있다(11장 「저 옷」·12장 「니므롯의 옷」 회수의 씨앗, visuals.wearHideCloak)."
    },
    "audio": {
     "bgm": "bgm_nimrod_empire",
@@ -754,10 +736,11 @@
      "style": "narration"
     },
     {
-     "text": "끌로 신상의 눈을 깎고, 가게에 온 손님을 맞자.",
-     "en": "Carve the idols' eyes with the chisel, and serve the customer at the shop.",
+     "speaker": "데라",
+     "text": "눈은 네가 파라. 손님이 오면 네가 맞고.",
+     "en": "You carve the eyes. And if a customer comes, you serve him.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -983,7 +966,7 @@
        "book": 1,
        "chapter": 7,
        "kind": "stage",
-       "description": "7장 풀무불 군중 속에 같은 노인이 서 있고, 갈래마다 다른 반응을 보인다.",
+       "description": "7장 풀무불: 아브람이 던져지기 전, 군중 속 같은 노인이 갈래마다 다른 한 줄을 한다(결과 장면 첫머리). 「나이를 물음」 갈래는 기적 뒤 노인이 신상을 발치에 내려놓는 동작으로 한 번 더 보인다(자막 없음).",
        "lines": {
         "나이를 물음": [
          {
@@ -992,12 +975,6 @@
           "en": "That is the young man who asked if I would serve a thing made yesterday, at sixty…",
           "src": "story",
           "style": "voice"
-         },
-         {
-          "text": "노인이 품에서 신상을 꺼내 슬며시 발치에 내려놓았다.",
-          "en": "The old man drew an idol from his robe and quietly set it at his feet.",
-          "src": "story",
-          "style": "narration"
          }
         ],
         "말없이 판매": [
@@ -1046,7 +1023,7 @@
     "bgm": "bgm_shadow_intrigue",
     "ambience": "amb_workshop",
     "stingers": [
-     "sting_ominous"
+     "knife_raise_tension"
     ]
    }
   },
@@ -1098,8 +1075,8 @@
      "style": "voice"
     },
     {
-     "text": "마당에 서서 해와 달과 별을 차례로 오래 바라보자.",
-     "en": "Stand in the yard and gaze long at the sun, the moon, and the stars in turn.",
+     "text": "해가 지붕 끝에 걸려 있었다. 달은 아직 동쪽에 희미했다.",
+     "en": "The sun hung at the edge of the roof. The moon was still faint in the east.",
      "src": "story",
      "style": "narration"
     }
@@ -1310,10 +1287,16 @@
     "direction": "마지막 별을 다 바라보면 새벽 직전 지붕 위로 빛기둥이 내린다(fx_divine_presence). 아브람이 무릎을 꿇었다가(kneel) 고개를 든다. 카메라: 아브람에서 하늘로 틸트업 후 천천히 내려옴. 효과음: fx_divine_presence, 바람, 공방 아래 개 짖는 소리 없이 정적. 말씀은 금빛 자막 + 화음(녹음 없음, D3). 선택 직후 화면이 따뜻하게 바래며 outroBridge 회고. 스팅어 sting_divine."
    },
    "audio": {
-    "bgm": "bgm_divine_call",
+    "bgm": null,
     "ambience": "amb_desert_night",
     "stingers": [
      "sting_divine"
+    ],
+    "cues": [
+     {
+      "at": "result",
+      "bgm": "bgm_divine_call"
+     }
     ]
    },
    "outroBridge": [
@@ -1375,8 +1358,8 @@
      "style": "voice"
     },
     {
-     "text": "신상들 앞에 밀가루 그릇을 차리고, 구석의 도끼를 들자.",
-     "en": "Set the bowl of flour before the idols, then pick up the axe in the corner.",
+     "text": "신상들 앞 상은 비어 있었고, 구석에는 도끼가 기대 서 있었다.",
+     "en": "The table before the idols stood empty, and in the corner an axe leaned against the wall.",
      "src": "story",
      "style": "narration"
     }
@@ -1662,10 +1645,10 @@
     "direction": "밤 → 아침 디졸브. 데라가 문을 열고 들어와 부서진 조각 사이에 멈춰 선다(cower), 아브람은 큰 신상 곁에 선다. 마지막 줄에서 데라가 아브람의 손목을 붙잡는다. 카메라: 도끼를 쥔 큰 신상의 그림자 → 데라 얼굴로 돌리 인. 효과음: wood_door_open, 파편 밟는 소리(footstep_stone), 손목 잡는 소리(foley_rope_tie). 스팅어 sting_ominous."
    },
    "audio": {
-    "bgm": "bgm_danger_pursuit",
+    "bgm": "bgm_shadow_intrigue",
     "ambience": "amb_workshop",
     "stingers": [
-     "sting_ominous"
+     "idol_break_03"
     ]
    }
   },
@@ -1703,12 +1686,6 @@
      "style": "voice"
     },
     {
-     "text": "니므롯의 왕좌홀. 대신들이 양쪽에 늘어서 있었다.",
-     "en": "Nimrod's throne hall. Courtiers lined both sides.",
-     "src": "story",
-     "style": "narration"
-    },
-    {
      "speaker": "데라",
      "text": "소신이 직접 결박해 끌고 왔습니다. 부디 가문에는…",
      "en": "I bound him myself and brought him here. Please, spare the family…",
@@ -1716,10 +1693,11 @@
      "style": "voice"
     },
     {
-     "text": "왕의 물음에 하나씩 답해, 우상이 신이 아님을 밝히자.",
-     "en": "Answer the king's questions one by one and show that idols are not gods.",
+     "speaker": "데라",
+     "text": "…묻는 말에만 답해라. 제발.",
+     "en": "…Answer only what he asks. Please.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -1727,7 +1705,7 @@
      "id": "element_cards",
      "kind": "cards",
      "verb": "논증하다",
-     "description": "니므롯이 불·물·구름·바람을 차례로 내세우면, 손에 든 카드(불·물·구름·바람·사람) 중 그것을 이기는 하나를 고른다 (4라운드). 틀리면 왕이 비웃고 같은 라운드를 다시 고른다.",
+     "description": "니므롯의 물음(prompts — 카드 위젯의 물음 칸에 라운드마다 하나)이 불·물·구름·바람을 차례로 내세우면, 손에 든 카드(불·물·구름·바람·사람) 중 그것을 이기는 하나를 고른다 (4라운드). 물음은 대화창이 아니라 위젯에 뜬다. 틀리면 왕이 비웃고 같은 라운드를 다시 고른다.",
      "feedback": "맞으면 카드가 금빛으로 뒤집히고 대신들 술렁임(crowd_murmur), 틀리면 카드가 잿빛으로 바래고 니므롯 웃음, 즉시 재선택.",
      "items": [
       "불",
@@ -1736,7 +1714,41 @@
       "바람",
       "사람"
      ],
-     "count": 4
+     "count": 4,
+     "prompts": [
+      {
+       "speaker": "니므롯",
+       "text": "불에 절하라! 불은 모든 것을 삼킨다.",
+       "en": "Bow to fire! Fire devours all.",
+       "src": "tradition",
+       "cite": "창세기 라바 38:13",
+       "style": "voice"
+      },
+      {
+       "speaker": "니므롯",
+       "text": "물이라? 좋다, 물에 절하라.",
+       "en": "Water? Very well, bow to water.",
+       "src": "tradition",
+       "cite": "창세기 라바 38:13",
+       "style": "voice"
+      },
+      {
+       "speaker": "니므롯",
+       "text": "구름이라… 그럼 구름에 절하라.",
+       "en": "Clouds… then bow to the clouds.",
+       "src": "tradition",
+       "cite": "창세기 라바 38:13",
+       "style": "voice"
+      },
+      {
+       "speaker": "니므롯",
+       "text": "바람에 절하라!",
+       "en": "Bow to the wind!",
+       "src": "tradition",
+       "cite": "창세기 라바 38:13",
+       "style": "voice"
+      }
+     ]
     }
    ],
    "interactions": [
@@ -1747,15 +1759,7 @@
      "goalText": "왕 앞에 서자",
      "goalEn": "Stand before the king",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "데라",
-       "text": "소신의 아들이… 왕의 형상을 부수었나이다.",
-       "en": "Your servant's son… has broken the king's image.",
-       "src": "story",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     },
     {
      "id": "round_fire",
@@ -1764,16 +1768,7 @@
      "goalText": "왕의 물음에 답하자 (0/4)",
      "goalEn": "Answer the king (0/4)",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "니므롯",
-       "text": "불에 절하라! 불은 모든 것을 삼킨다.",
-       "en": "Bow to fire! Fire devours all.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     },
     {
      "id": "round_water",
@@ -1782,16 +1777,7 @@
      "goalText": "왕의 물음에 답하자 (1/4)",
      "goalEn": "Answer the king (1/4)",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "니므롯",
-       "text": "물이라? 좋다, 물에 절하라.",
-       "en": "Water? Very well, bow to water.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     },
     {
      "id": "round_cloud",
@@ -1800,16 +1786,7 @@
      "goalText": "왕의 물음에 답하자 (2/4)",
      "goalEn": "Answer the king (2/4)",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "니므롯",
-       "text": "구름이라… 그럼 구름에 절하라.",
-       "en": "Clouds… then bow to the clouds.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     },
     {
      "id": "round_wind",
@@ -1818,24 +1795,7 @@
      "goalText": "왕의 물음에 답하자 (3/4)",
      "goalEn": "Answer the king (3/4)",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "니므롯",
-       "text": "바람에 절하라!",
-       "en": "Bow to the wind!",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "그 바람을 숨 쉬며 견디는 것은 사람입니다.",
-       "en": "It is man who breathes that wind and endures it.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     },
     {
      "id": "wrong_card",
@@ -1861,24 +1821,15 @@
      "goalText": "왕의 마지막 물음에 답하자",
      "goalEn": "Answer the king's final question",
      "anchor": "throne_steps",
-     "lines": [
-      {
-       "speaker": "니므롯",
-       "text": "말장난은 그만. 나는 불에 절한다.",
-       "en": "Enough wordplay. I bow to fire.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      }
-     ]
+     "lines": []
     }
    ],
    "choices": [
     {
      "id": "palace_answer",
      "at": "verdict_threat",
-     "prompt": "왕이 묻는다. “누가 너를 내 손에서 건지겠느냐.”",
-     "promptEn": "The king asks, \"Who will save you from my hand?\"",
+     "prompt": "니므롯: “말장난은 그만. 누가 너를 내 손에서 건지겠느냐.”",
+     "promptEn": "Nimrod: \"Enough wordplay. Who will save you from my hand?\"",
      "options": [
       {
        "tag": "담대히 선포",
@@ -1998,9 +1949,10 @@
      },
      {
       "speaker": "니므롯",
-      "text": "끌고 가라. 풀무불이다!",
-      "en": "Take him. The furnace!",
-      "src": "story",
+      "text": "나는 불에 절한다. 끌고 가라, 풀무불이다!",
+      "en": "I bow to fire. Take him — the furnace!",
+      "src": "tradition",
+      "cite": "창세기 라바 38:13",
       "style": "voice"
      }
     ],
@@ -2064,10 +2016,11 @@
      "style": "voice"
     },
     {
-     "text": "묶인 몸으로 가마까지 걸어가며, 세 번 멈춰 기도하자.",
-     "en": "Walk to the kiln with your hands bound, stopping three times to pray.",
+     "speaker": "호위병",
+     "text": "걸어라. 가마까지는 네 발로 가야 한다.",
+     "en": "Walk. You go to the kiln on your own feet.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -2175,13 +2128,6 @@
       "style": "narration"
      },
      {
-      "text": "사흘 동안 아무도 가마에 다가가지 못했다.",
-      "en": "For three days no one could go near the kiln.",
-      "src": "tradition",
-      "cite": "야살 12장",
-      "style": "narration"
-     },
-     {
       "text": "아브람이 걸어 나왔다. 손목을 묶은 줄만 타서 끊어져 있었다.",
       "en": "Abram walked out. Only the cords that bound his wrists had burned away.",
       "src": "tradition",
@@ -2225,17 +2171,10 @@
       "style": "voice"
      },
      {
-      "text": "하란은 불 속에 던져졌고, 다시 나오지 못했다.",
-      "en": "Haran was thrown into the fire, and he did not come out again.",
+      "text": "하란은 불 속에 던져졌고, 아버지 데라보다 먼저 우르에서 죽었다.",
+      "en": "Haran was thrown into the fire, and died in Ur before his father Terah.",
       "src": "tradition",
-      "cite": "야살 12장",
-      "style": "narration"
-     },
-     {
-      "text": "하란은 그 아버지 데라보다 먼저 본토 갈대아 우르에서 죽었더라.",
-      "en": "Haran died before his father Terah, in the land of his birth, Ur of the Chaldeans.",
-      "src": "bible",
-      "cite": "창 11:28",
+      "cite": "야살 12장; 창 11:28",
       "style": "narration"
      },
      {
@@ -2246,7 +2185,7 @@
       "style": "voice"
      }
     ],
-    "direction": "장미 동산·넷째 사람 없음. 던져지는 순간 화면이 하얗게 타고(flash) 던진 병사 둘이 불길에 휩싸여 쓰러진다(실루엣). 사흘 경과는 하늘색 3단 디졸브. 불 속 그림자 하나가 걷다 걸어 나오고, 끊어진 밧줄이 땅에 떨어지는 클로즈업(시그니처 소품 burned_cords). 니므롯은 뒷걸음질(cower), 하란은 끌려 나와 가마 앞에서 머뭇거린다. 하란의 장면은 불길 쪽을 보지 않고 데라의 얼굴에 머무는 카메라로 처리(비명 녹음 쓰지 않음). 효과음: fire_burst, fire_protection, body_fall, crowd_murmur, 스팅어 sting_grief. 데라의 마지막 줄 뒤 3초 정적."
+    "direction": "장미 동산·넷째 사람 없음. 던져지는 순간 화면이 하얗게 타고(flash) 던진 병사 둘이 불길에 휩싸여 쓰러진다(실루엣). 사흘 경과는 하늘색 3단 디졸브 — 바람 소리와 함께 불 소리가 잦아든다(amb_fire_aftermath). 노인(3장 손님)은 던지기 전 군중 속 한 줄. 불 속 그림자 하나가 걷다 걸어 나오고, 끊어진 밧줄이 땅에 떨어지는 클로즈업(시그니처 소품 burned_cords). 니므롯은 뒷걸음질(cower), 하란은 끌려 나와 가마 앞에서 머뭇거린다. 하란의 장면은 불길 쪽을 보지 않고 데라의 얼굴에 머무는 카메라로 처리(비명 녹음 쓰지 않음). 효과음: fire_burst(아브람), fire_ignite(하란 — 같은 소리를 두 번 쓰지 않는다), fire_protection, body_fall, crowd_murmur, 스팅어 sting_grief. 데라의 마지막 줄 뒤 3초 정적."
    },
    "audio": {
     "bgm": "bgm_judgment_fire",
@@ -2338,8 +2277,8 @@
      "style": "voice"
     },
     {
-     "text": "봇짐을 꾸리고, 순찰을 피해 식구들을 동문까지 이끌자.",
-     "en": "Pack the bundle, then lead the family past the patrols to the east gate.",
+     "text": "골목 끝에서 횃불 두 개가 엇갈려 지나갔다. 순찰이었다.",
+     "en": "At the end of the alley two torches crossed paths. The patrol.",
      "src": "story",
      "style": "narration"
     }
@@ -2707,12 +2646,19 @@
     "direction": "마지막 그늘을 지나면 동문. 데라가 앞장서 빗장을 벗기고(stand→walk), 사래가 어린 롯의 손을 잡고, 아브람이 낙타 고삐를 끈다. 카메라: 성문 안쪽에서 행렬 뒷모습 → 성문 밖 별빛 길로 크레인 업. 효과음: wood_door_open, camel_footstep, camel_bells(작게). 스팅어 sting_release."
    },
    "audio": {
-    "bgm": "bgm_nomad_journey",
+    "bgm": "bgm_tension",
     "ambience": "amb_desert_night",
     "stingers": [
      "sting_release"
     ],
-    "preludeAmbience": "amb_tent"
+    "preludeAmbience": "amb_tent",
+    "cues": [
+     {
+      "at": "result",
+      "bgm": "bgm_nomad_journey"
+     }
+    ],
+    "preludeBgm": "bgm_ancient_memory"
    }
   },
   {
@@ -2764,10 +2710,11 @@
      "style": "voice"
     },
     {
-     "text": "물을 긷고 장막 말뚝을 박아, 식구들이 머물 자리를 세우자.",
-     "en": "Draw water and drive in the tent stakes to make a place for the family to stay.",
+     "speaker": "데라",
+     "text": "여기 머문다. 물을 길어 오고, 장막을 쳐라.",
+     "en": "We stay here. Fetch water, and pitch the tents.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -2864,6 +2811,13 @@
      "goalEn": "Enter your father's tent",
      "anchor": "terah_tent",
      "lines": [
+      {
+       "speaker": "데라",
+       "text": "…가나안은, 네가 가거라.",
+       "en": "…Canaan — you go.",
+       "src": "story",
+       "style": "voice"
+      },
       {
        "text": "데라는 이백오 세를 살고 하란에서 죽었다.",
        "en": "Terah lived two hundred and five years, and he died in Haran.",
@@ -3002,10 +2956,16 @@
     "direction": "돌무지 위로 해가 뜬다. 아브람이 지팡이를 짚고 일어서고(stand), 사래와 롯이 장막을 걷는다. pack_keepsake 소품이 돌무지 곁에 남는다. 카메라: 돌무지 클로즈 → 언덕 아래로 떠나는 일행까지 길게 물러남. 효과음: burial_earth, camel_call, travel_caravan. 스팅어 sting_release. 곧바로 outroBridge(현재층)."
    },
    "audio": {
-    "bgm": "bgm_lament",
+    "bgm": "bgm_desert_exile",
     "ambience": "amb_desert_day",
     "stingers": [
-     "sting_release"
+     "ending_resolve"
+    ],
+    "cues": [
+     {
+      "at": "terah_death",
+      "bgm": "bgm_lament"
+     }
     ]
    },
    "outroBridge": [
@@ -3064,10 +3024,11 @@
      "style": "narration"
     },
     {
-     "text": "꺼져 가는 화로를 다시 살리자.",
-     "en": "Bring the dying brazier back to life.",
+     "speaker": "아브라함",
+     "text": "얘야, 불 좀 다시 살려 다오. 손이 시리구나.",
+     "en": "Child, bring the fire back for me. My hands are cold.",
      "src": "story",
-     "style": "narration"
+     "style": "voice"
     }
    ],
    "kit": [
@@ -3228,7 +3189,7 @@
        "book": 1,
        "chapter": 12,
        "kind": "line",
-       "description": "12장 야곱의 장막에서 에서가 맹세 전에 내뱉는 말이 다르다.",
+       "description": "12장 야곱의 장막: 네 동사 중 「마시고」를 마친 뒤 에서가 내뱉는 말이 갈래마다 다르다 (kit four_verbs.afterStep).",
        "lines": {
         "복수 다짐": [
          {
@@ -3278,7 +3239,7 @@
     "bgm": "bgm_ancient_memory",
     "ambience": "amb_tent",
     "stingers": [
-     "sting_grief"
+     "isaac_rebekah_meet"
     ]
    }
   },
@@ -3331,8 +3292,8 @@
      "style": "voice"
     },
     {
-     "text": "몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자.",
-     "en": "Stay low, follow the tracks, and close in on the hunting party.",
+     "text": "풀 위에 발자국이 이어져 있었다. 무거운 사내의 걸음이었다.",
+     "en": "Footprints ran on through the grass. The stride of a heavy man.",
      "src": "story",
      "style": "narration"
     }
@@ -3560,7 +3521,7 @@
        "book": 1,
        "chapter": 12,
        "kind": "line",
-       "description": "12장 야곱의 장막에서 에서가 들판의 일을 한 줄로 말한다 (야곱의 관찰 뒤).",
+       "description": "12장 야곱의 장막: 네 동사 중 「먹고」를 마친 뒤 에서가 들판의 일을 한 줄로 말한다 (kit four_verbs.afterStep).",
        "lines": {
         "매복": [
          {
@@ -3649,12 +3610,18 @@
     "direction": "죽이는 장면은 플레이어 조작이 아니다(D4): 해 질 녘 역광 실루엣 두 개가 엉키는 0.6초 → 컷 → 빈 들판에 가죽옷만 남은 화면. 피·타격 클로즈업 없음. 에서가 떨리는 손을 내려다봄(kneel→stand), 가죽옷을 집어 들고 달림. 카메라: 실루엣 와이드 → 에서 손 클로즈 → 등 뒤 들판의 횃불로 팬. 효과음: body_fall(멀리), horn_chase, footstep_run. 스팅어 sting_ominous. 이어 chase_escape kit, 끝나면 endLines."
    },
    "audio": {
-    "bgm": "bgm_danger_pursuit",
+    "bgm": "bgm_tension",
     "ambience": "amb_field_day",
     "stingers": [
      "sting_ominous"
     ],
-    "lateAmbience": "amb_field_night"
+    "lateAmbience": "amb_field_night",
+    "cues": [
+     {
+      "at": "chase_horn",
+      "bgm": "bgm_danger_pursuit"
+     }
+    ]
    }
   },
   {
@@ -3663,6 +3630,7 @@
    "title": "제11장 · 장막",
    "titleEn": "Chapter 11 · The Tent",
    "stage": "esau_camp",
+   "stageVariant": "evening",
    "hero": "esau",
    "frameLayer": "present",
    "frameBadge": {
@@ -3703,12 +3671,6 @@
      "src": "bible",
      "cite": "창 25:30",
      "style": "voice"
-    },
-    {
-     "text": "지친 몸을 끌고, 솥이 끓는 야곱의 장막까지 걸어가자.",
-     "en": "Drag your weary body to Jacob's tent, where the pot is simmering.",
-     "src": "story",
-     "style": "narration"
     }
    ],
    "kit": [
@@ -3723,7 +3685,7 @@
      "id": "four_verbs",
      "kind": "sequence",
      "verb": "먹고 마시고 일어나 갔다",
-     "description": "창 25:34의 네 동사 「먹고 / 마시고 / 일어나 / 갔다」를 E로 하나씩 실행한다. 한 동사마다 에서의 동작이 하나씩.",
+     "description": "창 25:34의 네 동사 「먹고 / 마시고 / 일어나 / 갔다」를 E로 하나씩 실행한다. 한 동사마다 에서의 동작이 하나씩. 「먹고」 뒤에 11장 nimrod_strike 회수, 「마시고」 뒤에 10장 esau_heart_2 회수 한 줄씩(afterStep).",
      "feedback": "동사마다 stew_eat / 물 마시는 소리 / 천막 자락 소리 / 발소리, 화면 아래 동사가 하나씩 금빛으로 채워짐.",
      "items": [
       "먹고",
@@ -3731,7 +3693,17 @@
       "일어나",
       "갔다"
      ],
-     "count": 4
+     "count": 4,
+     "afterStep": [
+      {
+       "step": 0,
+       "payoff": "nimrod_strike"
+      },
+      {
+       "step": 1,
+       "payoff": "esau_heart_2"
+      }
+     ]
     }
    ],
    "interactions": [
@@ -3743,12 +3715,6 @@
      "goalEn": "Ask Jacob for the stew",
      "anchor": "stew_pot",
      "lines": [
-      {
-       "text": "야곱은 형의 손에 묻은 피와 가죽옷을 말없이 보았다.",
-       "en": "Jacob silently took in the blood on his brother's hands and the garment.",
-       "src": "story",
-       "style": "narration"
-      },
       {
        "speaker": "야곱",
        "text": "형의 장자권으로 내 팥죽을 사시오.",
@@ -3764,14 +3730,6 @@
        "src": "bible",
        "cite": "창 25:32",
        "style": "voice"
-      },
-      {
-       "speaker": "야곱",
-       "text": "맹세하시오.",
-       "en": "Swear it.",
-       "src": "bible",
-       "cite": "창 25:33",
-       "style": "voice"
       }
      ]
     },
@@ -3782,15 +3740,7 @@
      "goalText": "먹고 마시고 일어나 가자",
      "goalEn": "Eat, drink, rise, and go",
      "anchor": "stew_pot",
-     "lines": [
-      {
-       "text": "야곱이 떡과 팥죽을 에서에게 주었다.",
-       "en": "Jacob gave Esau bread and lentil stew.",
-       "src": "bible",
-       "cite": "창 25:34",
-       "style": "narration"
-      }
-     ]
+     "lines": []
     }
    ],
    "choices": [
@@ -3823,18 +3773,10 @@
        "trait": "care",
        "lines": [
         {
-         "text": "에서는 언덕 쪽을 한 번 돌아보았다. 말발굽 소리가 가까워졌다.",
-         "en": "Esau looked back once toward the hill. The hoofbeats were drawing closer.",
+         "text": "에서는 언덕 쪽을 한 번 돌아보고서야 맹세했다.",
+         "en": "Only after one look back toward the hill did Esau swear.",
          "src": "story",
          "style": "narration"
-        },
-        {
-         "speaker": "에서",
-         "text": "…맹세한다. 어서 다오.",
-         "en": "…I swear. Hurry, give it here.",
-         "src": "bible",
-         "cite": "창 25:33",
-         "style": "voice"
         }
        ]
       },
@@ -3907,32 +3849,25 @@
       "style": "voice"
      },
      {
-      "speaker": "에서",
-      "text": "할아버지 장막? 오늘따라 불이 안 보이네.",
-      "en": "Grandfather's tent? There's no light there tonight.",
-      "src": "story",
-      "style": "voice"
-     },
-     {
       "text": "그날 저녁 그 장막의 일은, 이 이야기의 끝에서 말하겠다.",
       "en": "What happened in that tent that evening, I will tell at the end of this story.",
       "src": "story",
       "style": "narration"
-     },
-     {
-      "text": "이야기는 다시 하란으로 돌아간다. 약속을 따라 걸은 아브람의 생애로.",
-      "en": "The story returns to Haran — to the life Abram walked by the promise.",
-      "src": "story",
-      "style": "narration"
      }
     ],
-    "direction": "네 동사를 마치면 에서가 장막 입구에 서서 언덕을 본다. 야곱은 솥 곁에서 남은 죽을 그릇에 덜어 덮는다(stir_pot→offer). 카메라: 장막 안 두 형제 → 에서 어깨 너머 → 언덕 위 불 꺼진 아브라함의 장막 원경으로 천천히 줌 (5초 이상 정지). 효과음: stew_bowl, horse_gallop(멀어짐), 바람. 스팅어 sting_grief 대신 무음 2초 후 bgm_hope_legacy 한 소절. 마지막 줄은 검은 화면 자막 → 2권."
+    "direction": "네 동사를 마치면 에서가 장막 입구에 서서 언덕을 본다. 야곱은 솥 곁에서 남은 죽을 그릇에 덜어 덮는다(stir_pot→offer). 카메라: 장막 안 두 형제 → 에서 어깨 너머 → 언덕 위 불 꺼진 아브라함의 장막 원경으로 천천히 줌 (5초 이상 정지 — 원경 장막 곁에는 불빛이 없고, 화면 안의 불은 야곱의 솥 곁 화톳불뿐). 효과음: stew_bowl, horse_gallop(멀어짐), 바람. 스팅어 sting_grief 대신 무음 2초 후 bgm_hope_legacy 한 소절. 마지막 줄은 검은 화면 자막 → 2권."
    },
    "audio": {
-    "bgm": "bgm_peaceful",
+    "bgm": null,
     "ambience": "amb_desert_night",
     "stingers": [
      "sting_revelation"
+    ],
+    "cues": [
+     {
+      "at": "resultEnd",
+      "bgm": "bgm_hope_legacy"
+     }
     ]
    }
   }
