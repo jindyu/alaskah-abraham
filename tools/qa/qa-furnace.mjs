@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { waitFor } from './lib.mjs';
+import { waitFor, gotoChapter, waitFrames } from './lib.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
@@ -36,11 +36,11 @@ async function runQa() {
   await waitFor(page, () => !!window.__abraham && !!window.__AGY_DEBUG__, { timeout: 20000 });
 
   await sleep(1500); // 장 흐름이 첫 장을 다 세울 때까지
-  // 1. 인트로 자막 스킵
-  for (let i = 0; i < 7; i++) {
-    await page.keyboard.press('Space');
-    await sleep(250);
-  }
+  // 1. 1권 7장(색인 7, 풀무불)으로 정식 이동: 인트로·컷신을 정리하고 무대가 자리 잡게 한다 (0장 장막 상태에서 찍지 않기 위해)
+  const at = await gotoChapter(page, 1, 7, { port: PORT });
+  if (!at.ok) throw new Error(`1권 7장(색인 7) 이동 실패: ${JSON.stringify(at)}`);
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => window.__abraham.skipCutscenes()); await sleep(300); }
+  await waitFrames(page, 30);
   await sleep(600);
 
   // 2. 풀무불 결과 장면(7장, 장 명세 result) 트리거 — 장미 동산·넷째 사람 없음, 하란의 죽음은 데라의 얼굴로

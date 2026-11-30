@@ -1,69 +1,95 @@
 {
   "stages": {
-    "ur_workshop": {
+    "abraham_tent": {
       "book": 1,
       "chapter": 0,
-      "calls": 114,
-      "minCalls": 62,
-      "triangles": 182240,
-      "geometries": 165,
-      "textures": 42,
-      "meshes": 220,
-      "mergedMeshes": 18,
-      "mergedSources": 112,
+      "calls": 73,
+      "minCalls": 47,
+      "triangles": 120610,
+      "geometries": 46,
+      "textures": 25,
+      "meshes": 84,
+      "mergedMeshes": 3,
+      "mergedSources": 6,
       "unmerged": 0
     },
     "ur_palace": {
       "book": 1,
-      "chapter": 6,
-      "calls": 103,
-      "minCalls": 42,
-      "triangles": 75416,
-      "geometries": 69,
-      "textures": 43,
-      "meshes": 113,
-      "mergedMeshes": 12,
-      "mergedSources": 46,
-      "unmerged": 12
+      "chapter": 2,
+      "calls": 45,
+      "minCalls": 31,
+      "triangles": 76080,
+      "geometries": 22,
+      "textures": 26,
+      "meshes": 62,
+      "mergedMeshes": 0,
+      "mergedSources": 0,
+      "unmerged": 0
+    },
+    "ur_workshop": {
+      "book": 1,
+      "chapter": 3,
+      "calls": 152,
+      "minCalls": 80,
+      "triangles": 193208,
+      "geometries": 179,
+      "textures": 41,
+      "meshes": 241,
+      "mergedMeshes": 23,
+      "mergedSources": 135,
+      "unmerged": 6
     },
     "ur_furnace": {
       "book": 1,
       "chapter": 7,
-      "calls": 159,
-      "minCalls": 85,
-      "triangles": 49614,
-      "geometries": 96,
-      "textures": 43,
-      "meshes": 144,
+      "calls": 163,
+      "minCalls": 88,
+      "triangles": 49830,
+      "geometries": 98,
+      "textures": 44,
+      "meshes": 146,
       "mergedMeshes": 16,
-      "mergedSources": 66,
+      "mergedSources": 67,
       "unmerged": 9
     },
     "haran": {
       "book": 1,
       "chapter": 9,
-      "calls": 118,
-      "minCalls": 67,
-      "triangles": 165036,
-      "geometries": 109,
-      "textures": 44,
-      "meshes": 165,
+      "calls": 126,
+      "minCalls": 69,
+      "triangles": 167804,
+      "geometries": 115,
+      "textures": 45,
+      "meshes": 171,
       "mergedMeshes": 12,
-      "mergedSources": 74,
+      "mergedSources": 75,
       "unmerged": 3
+    },
+    "esau_field": {
+      "book": 1,
+      "chapter": 11,
+      "calls": 141,
+      "minCalls": 66,
+      "triangles": 240952,
+      "geometries": 171,
+      "textures": 47,
+      "meshes": 260,
+      "mergedMeshes": 38,
+      "mergedSources": 157,
+      "unmerged": 5
     },
     "esau_camp": {
       "book": 1,
-      "chapter": 11,
-      "calls": 104,
-      "minCalls": 43,
-      "triangles": 112388,
-      "geometries": 73,
-      "textures": 44,
-      "meshes": 115,
+      "chapter": 12,
+      "calls": 109,
+      "minCalls": 62,
+      "triangles": 116672,
+      "geometries": 77,
+      "textures": 47,
+      "meshes": 113,
       "mergedMeshes": 10,
-      "mergedSources": 32,
-      "unmerged": 8
+      "mergedSources": 27,
+      "unmerged": 3
     },
     "shechem_bethel": {
       "book": 2,
@@ -71,8 +97,8 @@
       "calls": 91,
       "minCalls": 46,
       "triangles": 142222,
-      "geometries": 59,
-      "textures": 45,
+      "geometries": 63,
+      "textures": 47,
       "meshes": 106,
       "mergedMeshes": 3,
       "mergedSources": 28,
@@ -84,8 +110,8 @@
       "calls": 86,
       "minCalls": 49,
       "triangles": 148752,
-      "geometries": 62,
-      "textures": 46,
+      "geometries": 66,
+      "textures": 47,
       "meshes": 98,
       "mergedMeshes": 5,
       "mergedSources": 13,
@@ -96,9 +122,9 @@
       "chapter": 5,
       "calls": 148,
       "minCalls": 84,
-      "triangles": 108420,
-      "geometries": 116,
-      "textures": 48,
+      "triangles": 108432,
+      "geometries": 120,
+      "textures": 49,
       "meshes": 156,
       "mergedMeshes": 25,
       "mergedSources": 66,
@@ -107,11 +133,11 @@
     "mamre": {
       "book": 2,
       "chapter": 8,
-      "calls": 108,
+      "calls": 106,
       "minCalls": 62,
-      "triangles": 174016,
-      "geometries": 65,
-      "textures": 48,
+      "triangles": 173972,
+      "geometries": 69,
+      "textures": 49,
       "meshes": 101,
       "mergedMeshes": 8,
       "mergedSources": 19,
@@ -122,9 +148,9 @@
       "chapter": 1,
       "calls": 99,
       "minCalls": 57,
-      "triangles": 141066,
-      "geometries": 74,
-      "textures": 48,
+      "triangles": 141078,
+      "geometries": 78,
+      "textures": 49,
       "meshes": 122,
       "mergedMeshes": 7,
       "mergedSources": 42,
@@ -136,8 +162,8 @@
       "calls": 114,
       "minCalls": 65,
       "triangles": 89654,
-      "geometries": 62,
-      "textures": 48,
+      "geometries": 66,
+      "textures": 49,
       "meshes": 105,
       "mergedMeshes": 6,
       "mergedSources": 23,
@@ -149,8 +175,8 @@
       "calls": 95,
       "minCalls": 53,
       "triangles": 155372,
-      "geometries": 86,
-      "textures": 49,
+      "geometries": 90,
+      "textures": 50,
       "meshes": 123,
       "mergedMeshes": 13,
       "mergedSources": 32,
@@ -162,8 +188,8 @@
       "calls": 67,
       "minCalls": 42,
       "triangles": 165888,
-      "geometries": 40,
-      "textures": 49,
+      "geometries": 44,
+      "textures": 50,
       "meshes": 75,
       "mergedMeshes": 1,
       "mergedSources": 2,
@@ -174,9 +200,9 @@
       "chapter": 4,
       "calls": 104,
       "minCalls": 60,
-      "triangles": 159782,
-      "geometries": 93,
-      "textures": 49,
+      "triangles": 159770,
+      "geometries": 97,
+      "textures": 50,
       "meshes": 129,
       "mergedMeshes": 11,
       "mergedSources": 37,
@@ -184,70 +210,80 @@
     }
   },
   "heap": {
-    "ur_workshop": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.08,
-      "allocRateMBs": 0.89
+    "abraham_tent": {
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.21,
+      "allocRateMBs": 0.82
     },
     "ur_palace": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.11,
-      "allocRateMBs": 1.18
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.17,
+      "allocRateMBs": 0.92
+    },
+    "ur_workshop": {
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.13,
+      "allocRateMBs": 1.23
     },
     "ur_furnace": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.05,
-      "allocRateMBs": 1.33
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.1,
+      "allocRateMBs": 1.51
     },
     "haran": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.02,
-      "allocRateMBs": 0.98
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.06,
+      "allocRateMBs": 0.95
+    },
+    "esau_field": {
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.14,
+      "allocRateMBs": 0.73
     },
     "esau_camp": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.09,
-      "allocRateMBs": 0.78
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.06,
+      "allocRateMBs": 1
     },
     "shechem_bethel": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.06,
-      "allocRateMBs": 0.71
+      "retainedGrowthMB": 0.19,
+      "allocRateMBs": 0.77
     },
     "egypt": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.08,
-      "allocRateMBs": 0.8
+      "retainedGrowthMB": 0.1,
+      "allocRateMBs": 0.74
     },
     "siddim_hobah": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.03,
-      "allocRateMBs": 1.58
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.05,
+      "allocRateMBs": 1.56
     },
     "mamre": {
-      "seconds": 8,
-      "retainedGrowthMB": 0.09,
-      "allocRateMBs": 1.01
+      "seconds": 8.1,
+      "retainedGrowthMB": 0.11,
+      "allocRateMBs": 0.96
     },
     "beersheba": {
       "seconds": 8.1,
       "retainedGrowthMB": 0.02,
-      "allocRateMBs": 0.91
+      "allocRateMBs": 0.88
     },
     "sodom": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.09,
-      "allocRateMBs": 1.2
+      "retainedGrowthMB": 0.1,
+      "allocRateMBs": 1.17
     },
     "moriah": {
       "seconds": 8.1,
-      "retainedGrowthMB": 0.04,
-      "allocRateMBs": 0.73
+      "retainedGrowthMB": 0.01,
+      "allocRateMBs": 0.7
     },
     "hebron_machpelah": {
       "seconds": 8.1,
       "retainedGrowthMB": 0.09,
-      "allocRateMBs": 0.71
+      "allocRateMBs": 0.66
     },
     "nahor_well": {
       "seconds": 8.1,
