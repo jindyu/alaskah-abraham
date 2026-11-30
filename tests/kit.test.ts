@@ -1,7 +1,7 @@
 /** 손맛 kit 로직: 성공·빗나감·재시도·완료·이어하기 재생 */
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ChargeSwing, DebateCards, HoldAction, PatrolStealth, SequenceInput, SlotPicker, TimingBar,
+  ChargeSwing, DebateCards, HoldAction, KeepBand, OrderedPick, PatrolStealth, SequenceInput, SlotPicker, TimingBar,
   clearKitEdges, createKitInput, type Kit, type KitOutcome, type KitResult,
 } from '../src/systems/actions/kit';
 
@@ -234,11 +234,128 @@ describe('PatrolStealth', () => {
   });
 });
 
+describe('TimingBar settle · oneWay (9.4 — 한 번의 왕복에 한 번)', () => {
+  it('settle: 판정 뒤 표식이 처음에서 쉬고, 그동안의 누름은 판정하지 않는다', () => {
+    const k = new TimingBar({ label: 'x', steps: 3, period: 1.2, settle: 0.5 }); const t = track(k); k.start();
+    const inp = createKitInput();
+    waitMarker(k, inp, true); press(k, inp);
+    expect(t.fb).toEqual(['success']);
+    expect(k.settling).toBe(true);
+    expect(k.state.marker).toBe(0);
+    press(k, inp); press(k, inp); // 쉬는 동안 — 판정 없음
+    expect(t.fb).toEqual(['success']);
+    tick(k, inp, 40); // 0.5초가 지나면 다시 움직인다
+    expect(k.settling).toBe(false);
+    expect(k.state.marker).toBeGreaterThan(0);
+  });
+  it('oneWay: 차오르는 표식을 금빛에서 멈추면 success, 1 까지 두면 지나쳐 miss 후 처음부터', () => {
+    const k = new TimingBar({ label: 'x', steps: 1, zoneStart: 0.6, zoneEnd: 0.8, period: 1, oneWay: true }); const t = track(k); k.start();
+    const inp = createKitInput();
+    tick(k, inp, 70); // 1초 넘게 두었다 — 탔다
+    expect(t.fb).toEqual(['miss']);
+    tick(k, inp, 30); // settle 기본 0.3초
+    waitMarker(k, inp, true); press(k, inp);
+    expect(t.fb).toEqual(['miss', 'success']);
+    expect(k.done).toBe(true);
+    expect(t.res!.outcomes).toEqual(['miss', 'success']);
+    const k2 = new TimingBar({ label: 'x', steps: 1, oneWay: true }); k2.replay(['miss', 'success']);
+    expect(k2.done).toBe(true);
+  });
+});
+
+describe('ChargeSwing settle · setZone', () => {
+  it('판정 뒤 settle 동안은 눌러도 차지 않고, setZone 으로 다음 구간을 바꾼다', () => {
+    const k = new ChargeSwing({ label: 'x', steps: 2, zoneStart: 0.5, zoneEnd: 0.7, fillTime: 1, settle: 0.5 }); const t = track(k); k.start();
+    const inp = createKitInput(); inp.held = true;
+    for (let i = 0; i < 600 && k.state.progress < 0.6; i++) k.update(DT, inp);
+    inp.held = false; inp.release = true; k.update(DT, inp); inp.release = false;
+    expect(t.fb).toEqual(['success']);
+    k.setZone(0.2, 0.4);
+    expect(k.state.zoneStart).toBe(0.2);
+    expect(k.settling).toBe(true);
+    inp.held = true; tick(k, inp, 20);
+    expect(k.state.progress).toBe(0); // 들어 올리는 중
+    tick(k, inp, 25);
+    expect(k.state.progress).toBeGreaterThan(0);
+  });
+});
+
+describe('KeepBand (지키기)', () => {
+  it('누르면 오르고 떼면 내려가며, 금빛 안에 머문 시간이 need 만큼 모이면 success', () => {
+    const k = new KeepBand({ label: 'x', need: 1, rise: 0.6, fall: 0.4, zoneStart: 0.4, zoneEnd: 0.7 }); const t = track(k); k.start();
+    expect(k.state.kind).toBe('keep');
+    const inp = createKitInput();
+    for (let i = 0; i < 1200 && !k.done; i++) {
+      const mid = (k.state.zoneStart + k.state.zoneEnd) / 2;
+      inp.held = k.state.marker < mid;
+      k.update(DT, inp);
+    }
+    expect(k.done).toBe(true);
+    expect(t.fb).toEqual(['success']);
+    expect(k.state.progress).toBe(1);
+  });
+  it('끝까지 넘치면 miss — 게이지가 떨어지고 모은 시간을 조금 잃지만 막히지 않는다 (3초 안에 다시 구간)', () => {
+    const k = new KeepBand({ label: 'x', need: 2, rise: 0.8, fall: 0.4, zoneStart: 0.4, zoneEnd: 0.7 }); const t = track(k); k.start();
+    const inp = createKitInput(); inp.held = true;
+    for (let i = 0; i < 600 && t.fb.length === 0; i++) k.update(DT, inp);
+    expect(t.fb).toEqual(['miss']);
+    expect(k.state.marker).toBeLessThan(0.5);
+    const p = k.state.progress;
+    inp.held = false;
+    let back = -1;
+    for (let i = 0; i < 180; i++) { inp.held = k.state.marker < 0.5; k.update(DT, inp); if (k.inBand) { back = i; break; } }
+    expect(back).toBeGreaterThanOrEqual(0);
+    expect(back * DT).toBeLessThan(3);
+    expect(k.state.progress).toBeGreaterThanOrEqual(p);
+  });
+  it('톡톡(tap): 길게 눌러도 오르지 않고, 누를 때마다 tap 만큼 오른다', () => {
+    const k = new KeepBand({ label: 'x', need: 1, tap: 0.2, fall: 0.2 }); k.start();
+    expect(k.state.tap).toBe(true);
+    const inp = createKitInput(); inp.held = true;
+    tick(k, inp, 30);
+    expect(k.state.marker).toBe(0);
+    press(k, inp);
+    expect(k.state.marker).toBeCloseTo(0.2, 1);
+  });
+  it('바람(gust)은 정해진 곡선이라 같은 입력이면 같은 결과 · replay 는 결과열만으로 되살린다', () => {
+    const run = (): number[] => {
+      const k = new KeepBand({ label: 'x', need: 3, gust: 0.4 }); k.start();
+      const inp = createKitInput(); const out: number[] = [];
+      for (let i = 0; i < 120; i++) { inp.held = i % 40 < 20; k.update(DT, inp); out.push(k.state.marker); }
+      return out;
+    };
+    expect(run()).toEqual(run());
+    const k = new KeepBand({ label: 'x', need: 3 }); const t = track(k);
+    k.replay(['miss', 'success']);
+    expect(k.done).toBe(true);
+    expect(t.res!.outcomes).toEqual(['miss', 'success']);
+  });
+});
+
+describe('OrderedPick (뒤섞인 낱말 순서 고르기)', () => {
+  it('알림 문구를 바꿀 수 있고, 지금 차례만 다시 한다', () => {
+    const k = new OrderedPick('x', ['a', 'b', 'c'], [2, 0, 1], '먼저 물감을 고르자'); const t = track(k); k.start();
+    const inp = createKitInput();
+    press(k, inp);
+    expect(k.state.notice).toBe('먼저 물감을 고르자');
+    clearKitEdges(inp); inp.pick = 0; k.update(DT, inp); // 자리 0 = 'c' — 틀림
+    clearKitEdges(inp); inp.pick = k.correctIndex; k.update(DT, inp);
+    expect(t.fb).toEqual(['miss', 'success']);
+  });
+});
+
 describe('프레임 할당', () => {
   it('update 는 state·items 배열을 바꾸지 않는다', () => {
     const k = new SlotPicker({ label: 'x', items: ['a', 'b'], pick: 1 });
     const items = k.state.items, sel = k.state.selected, inp = createKitInput();
     k.start(); tick(k, inp, 120);
     expect(k.state.items).toBe(items); expect(k.state.selected).toBe(sel);
+  });
+  it('KeepBand·TimingBar(settle) 의 update 는 상태 객체를 바꾸지 않는다', () => {
+    for (const k of [new KeepBand({ label: 'x', need: 9, gust: 0.3 }), new TimingBar({ label: 'x', steps: 9, settle: 0.3 })]) {
+      const st = k.state, inp = createKitInput();
+      k.start(); for (let i = 0; i < 240; i++) { inp.held = i % 30 < 15; inp.press = i % 30 === 0; k.update(DT, inp); }
+      expect(k.state).toBe(st);
+    }
   });
 });

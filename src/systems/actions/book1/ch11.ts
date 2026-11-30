@@ -1,5 +1,6 @@
 import { PatrolStealth, type VisionCone } from '../kit/patrolStealth';
 import { HoldAction } from '../kit/holdAction';
+import { KeepBand } from '../kit/keepBand';
 import type * as THREE from 'three';
 import type { Rig, Pt } from './rig';
 import { withConeDecals } from './coneDecal';
@@ -8,7 +9,8 @@ import { resultEndSteps } from './scenes';
 /**
  * 11장 · 들판 (에서, 현재 다음 날). 웅크린 걸음으로 발자국 추적(시야·경계 게이지 — 들키면 직전 덤불로) →
  * 가죽옷 보기(8장 esau_heart_1: 들판에 나선 이유 한 줄 / 10장 esau_heart_2: 니므롯을 알아본 순간의 한 줄) →
- * 늙은 왕 → nimrod_strike 선택(물러서려 함은 경외 갈래만) → 결과 장면(실루엣·컷) →
+ * 늙은 왕 → 덤불 속에서 숨을 죽이고 시위를 당겨 버티기(지키기 — 너무 당기면 시위가 삐걱여 다시; 10장에서 손질한 활) →
+ * nimrod_strike 선택(물러서려 함은 경외 갈래만) → 결과 장면(실루엣·컷) →
  * 추격 탈출(8장 순찰 kit 재사용): 덤불까지 → 덤불에서 숨 참기(길게 누르기) → 출구 → 맺음 줄 → 장을 마친다.
  */
 /** 무대 앵커 중 시야를 놓는 데 쓰는 것 (esau_field anchors 의 부분) */
@@ -54,6 +56,7 @@ export const CH11_PIN_BUSH = '덤불로';
 export const CH11_PIN_EXIT = '야곱의 장막으로';
 export const CH11_TASK_TRACK = '몸을 낮추고 발자국을 따라 능선까지';
 export const CH11_TASK_RUN = '덤불에서 덤불로, 야곱의 장막 쪽으로';
+export const CH11_TASK_AIM = '숨을 죽이고 시위를 당긴 채 버티자';
 
 /**
  * 추격 길 (10장 esau_heart_2 회수 — 결정적): 복수 다짐이면 와디 쪽 먼 덤불(hideSpots[2])까지 횃불 하나가 더 훑는 긴 길,
@@ -70,11 +73,11 @@ export function setupCh11(r: Rig): void {
   const START = r.at('trail_start'), RIDGE = r.at('ridge'), THICKET = r.at('thicket'), EXIT = r.at('exit');
   const ENC = r.at('encounter'), WADI = r.at('wadi');
   const garment = r.interaction('see_garment'), king = r.interaction('old_king'), horn = r.interaction('chase_horn'), hide = r.interaction('hide_bush');
-  const track = r.kitSpec('track_footprints'), chase = r.kitSpec('chase_escape');
+  const track = r.kitSpec('track_footprints'), chase = r.kitSpec('chase_escape'), aimK = r.kitSpec('ambush_draw');
   /** 0 추적 · 1 가죽옷 · 2 늙은 왕 · 3 결과 · 4 덤불로 · 5 숨 참기 · 6 출구로 · 7 끝 */
   let stage = 0;
   const refresh = (): void => {
-    const g = [CH11_TASK_TRACK, garment.goalText, king.goalText, king.goalText, horn.goalText, hide.goalText, CH11_TASK_RUN, CH11_TASK_RUN];
+    const g = [CH11_TASK_TRACK, garment.goalText, king.goalText, CH11_TASK_AIM, horn.goalText, hide.goalText, CH11_TASK_RUN, CH11_TASK_RUN];
     r.goal(g[stage]);
   };
   refresh();
@@ -180,17 +183,30 @@ export function setupCh11(r: Rig): void {
     act: () => { if (stage === 5) breath.start(); },
   });
 
+  // 매복: 숨을 죽이고 시위를 당겨 버틴다 (지키기 — 떨림, 너무 당기면 시위가 삐걱여 무리가 돌아볼 뻔 — 다시). 다 버티면 선택
+  const draw = r.kit('ambush_draw', new KeepBand({ label: aimK.verb, need: 3, rise: 0.55, fall: 0.38, zoneStart: 0.54, zoneEnd: 0.8, gust: 0.24, gustRate: 2.9 }), {
+    at: THICKET,
+    feedback: (o) => {
+      if (o !== 'success') { r.sfx('bush_rustle'); r.shake(0.06, 0.15); return; }
+      r.sfx('arrow_release');
+    },
+    done: () => {
+      if (stage !== 3) return;
+      r.choose('nimrod_strike', (o) => r.playLines(o.lines, () => r.playResult(() => {
+        stage = 4;
+        refresh();
+        r.ctx.interactions.get(horn.id)?.act();
+        legA.start();
+      })));
+    },
+  });
   r.add(king.id, THICKET, {
     label: () => (stage === 2 ? king.label : null), goal: () => stage === 2, r: 2.0,
     act: () => {
       if (stage !== 2) return;
       stage = 3;
-      r.playLines(king.lines, () => r.choose('nimrod_strike', (o) => r.playLines(o.lines, () => r.playResult(() => {
-        stage = 4;
-        refresh();
-        r.ctx.interactions.get(horn.id)?.act();
-        legA.start();
-      }))));
+      refresh();
+      r.playLines(king.lines, () => draw.start());
     },
   });
 }

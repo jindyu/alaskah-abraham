@@ -64,8 +64,9 @@ const FALLBACK: Record<string, Record<string, Pt>> = {
     east_gate: { x: 31.5, z: 3.0 },
   },
   ur_furnace: {
-    spawn: { x: 0, z: 2.0 }, walk_start: { x: 0, z: 12.0 },
-    furnace_path_1: { x: 0.8, z: 9.0 }, furnace_path_2: { x: -0.6, z: 6.0 }, furnace_path_3: { x: 0.4, z: 3.0 }, furnace_mouth: { x: 0, z: 0.0 },
+    // 결박된 걸음: 군중 사이 길(|x| < 2.9) 끝에서 가마까지 17 u — 기도 지점 사이가 열기 한 주기보다 길어 걷는 동안 열기가 몰아친다
+    spawn: { x: 0, z: 2.0 }, walk_start: { x: 0, z: 17.0 },
+    furnace_path_1: { x: 0.8, z: 11.6 }, furnace_path_2: { x: -0.6, z: 7.6 }, furnace_path_3: { x: 0.4, z: 3.8 }, furnace_mouth: { x: 0, z: 0.0 },
     crowd: { x: -4.0, z: 5.0 },
   },
   haran: {
@@ -77,7 +78,7 @@ const FALLBACK: Record<string, Record<string, Pt>> = {
     wadi: { x: -4, z: 3 }, hiding_bush: { x: 1.0, z: 3.0 }, exit: { x: 26.5, z: 26 }, encounter: { x: 11.5, z: -10.5 },
   },
   esau_camp: {
-    spawn: { x: 0, z: 4.8 }, walk_start: { x: 0, z: 15 }, stew_pot: { x: 0, z: 0.5 },
+    spawn: { x: 0, z: 4.8 }, walk_start: { x: 0, z: 18 }, stew_pot: { x: 0, z: 0.5 },
   },
 };
 

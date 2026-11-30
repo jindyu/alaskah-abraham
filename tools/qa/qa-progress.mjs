@@ -58,11 +58,16 @@ try {
   check(!mg, '논증 카드를 끝까지 풀었다');
   // 왕의 판결 → 궁정 대답 선택창 → 첫 갈래(담대히 선포)
   await page.evaluate((i) => window.__abraham.activate(i), verdictId); await sleep(400);
-  let choiceOpen = false;
-  for (let i = 0; i < 60 && !choiceOpen; i++) {
+  let choiceOpen = false, eDown = false;
+  for (let i = 0; i < 120 && !choiceOpen; i++) {
     await page.evaluate(() => window.__abraham.skipCutscenes());
+    // 대신들이 무릎 꿇으라 누른다 — 서서 버티기(길게 누르기)가 열리면 E 를 눌러 채운다
+    const holding = await page.evaluate(() => window.__AGY_DEBUG__.hud.minigame?.kind === 'hold');
+    if (holding && !eDown) { await page.keyboard.down('KeyE'); eDown = true; }
+    else if (!holding && eDown) { await page.keyboard.up('KeyE'); eDown = false; }
     choiceOpen = await page.evaluate(() => !!window.__AGY_DEBUG__.hud.choice); if (!choiceOpen) await sleep(250);
   }
+  if (eDown) await page.keyboard.up('KeyE');
   check(choiceOpen, '궁정 대답 선택창이 열렸다');
   await page.keyboard.press('Digit1'); await sleep(500);
   // 대답 대사·결과 장면을 넘기고 다음 장으로

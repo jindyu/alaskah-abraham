@@ -1,4 +1,61 @@
 {
+  "0": {
+    "intro": "ok",
+    "kit": "kind=charge",
+    "result": "9 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=charge",
+    "portrait result": "1 captions captured"
+  },
+  "1": {
+    "intro": "ok",
+    "kit": "kind=charge",
+    "result": "5 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=charge",
+    "portrait result": "1 captions captured"
+  },
+  "2": {
+    "intro": "ok",
+    "kit": "kind=charge",
+    "walk_kit": "finished via anchor teleport",
+    "result": "2 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=charge",
+    "portrait result": "1 captions captured"
+  },
+  "3": {
+    "intro": "ok",
+    "kit": "kind=timing",
+    "result": "2 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=timing",
+    "portrait result": "1 captions captured"
+  },
+  "4": {
+    "intro": "ok",
+    "kit": "kind=hold",
+    "result": "2 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=hold",
+    "portrait result": "1 captions captured"
+  },
+  "5": {
+    "intro": "ok",
+    "kit": "kind=timing",
+    "result": "1 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=timing",
+    "portrait result": "1 captions captured"
+  },
+  "6": {
+    "intro": "ok",
+    "kit": "kind=cards",
+    "result": "2 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=cards",
+    "portrait result": "1 captions captured"
+  },
   "7": {
     "intro": "ok",
     "kit": "kind=hold",
@@ -12,9 +69,43 @@
     "kit": "kind=slots",
     "walk_kit": "finished via anchor teleport",
     "esau_heart_1": "index=2 tag=정 (planting 정 for ch10/11)",
-    "result": "4 captions captured",
+    "result": "3 captions captured",
     "portrait intro": "ok",
     "portrait kit": "kind=slots",
+    "portrait result": "1 captions captured"
+  },
+  "9": {
+    "intro": "ok",
+    "kit": "kind=charge",
+    "result": "1 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=charge",
+    "portrait result": "1 captions captured"
+  },
+  "10": {
+    "intro": "ok",
+    "kit": "kind=rhythm",
+    "result": "1 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=rhythm",
+    "portrait result": "1 captions captured"
+  },
+  "11": {
+    "intro": "ok",
+    "kit": "kind=stealth",
+    "walk_kit": "finished via anchor teleport",
+    "result": "3 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=stealth",
+    "portrait result": "1 captions captured"
+  },
+  "12": {
+    "intro": "ok",
+    "kit": "kind=hold",
+    "walk_kit": "finished via anchor teleport",
+    "result": "4 captions captured",
+    "portrait intro": "ok",
+    "portrait kit": "kind=hold",
     "portrait result": "1 captions captured"
   }
 }

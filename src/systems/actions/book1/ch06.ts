@@ -1,11 +1,13 @@
 import { DebateCards, type DebateRound } from '../kit/debateCards';
 import type { Rig } from './rig';
+import { GazeHold } from './ch04';
 import type { Beat } from '../../../data/chapterSpec/schema';
 
 /**
  * 6장 · 고발 (우르 왕좌홀, 아브람). 왕 앞에 서기(데라의 고발 — 5장 terah_answer 회수, 니므롯의 첫 마디 — 2장 bow_nimrod 회수) →
- * 원소 논증 카드 4라운드(불→물→구름→바람→사람, 창세기 라바 38:13 — 틀리면 같은 라운드를 다시) →
- * 왕의 마지막 말 → palace_answer 선택(세 갈래, 아버지를 감쌈은 2권에 침묵으로 맞섬으로 읽힌다) → 결과 장면.
+ * 원소 논증 카드 4라운드(불→물→구름→바람→사람, 창세기 라바 38:13 — 라운드마다 이기는 카드를 고른 뒤 니므롯이 「어째서냐」 묻고
+ * 그 까닭 카드를 하나 더 고른다. 틀리면 같은 물음을 다시) →
+ * 왕의 마지막 말 → 대신들이 무릎 꿇으라 누르는 동안 서서 버티기(길게 누르기 — 다 차기 전에 손을 떼면 흔들려 다시 이어) → palace_answer 선택(세 갈래, 아버지를 감쌈은 2권에 침묵으로 맞섬으로 읽힌다) → 결과 장면.
  */
 const ROUNDS = ['round_fire', 'round_water', 'round_cloud', 'round_wind'];
 
@@ -41,10 +43,25 @@ export const SINGLED_OUT = {
   correct: 3,
 } as const;
 
+/**
+ * 라운드마다 이기는 카드를 고른 뒤의 「어째서냐」 물음과 까닭 카드 (새 문자열 — 번역 추가). 정답: 앞 것을 이기는 까닭
+ * (물은 불을 끄고, 구름은 물을 머금어 나르고, 바람은 구름을 흩고, 사람은 바람을 숨으로 품고 견딘다 — 창세기 라바 38:13).
+ */
+export const REASONS: ReadonlyArray<{ ask: string; cards: readonly string[]; correct: number }> = [
+  { ask: '어째서 물이냐?', cards: ['물은 더 차갑다', '물은 불을 끈다', '물은 더 흔하다'], correct: 1 },
+  { ask: '어째서 구름이냐?', cards: ['구름은 물을 머금어 나른다', '구름은 더 높이 떠 있다', '구름은 해를 가린다'], correct: 0 },
+  { ask: '어째서 바람이냐?', cards: ['바람은 보이지 않는다', '바람은 더 빠르다', '바람은 구름을 흩는다'], correct: 2 },
+  { ask: '어째서 사람이냐?', cards: ['사람은 바람을 숨으로 품고 견딘다', '사람은 말을 할 줄 안다', '사람은 바람보다 오래 산다'], correct: 0 },
+];
+
+/** 서서 버티는 초 · 목표 패널 둘째 줄 (새 문자열) */
+export const STAND_SECONDS = 2.4;
+export const CH6_TASK_STAND = '무릎 꿇으라는 손길에도 서서 버티자';
+
 export function setupCh6(r: Rig): void {
   const STEPS = r.at('throne_steps');
   const accuse = r.interaction('accusation'), verdict = r.interaction('verdict_threat'), wrong = r.interaction('wrong_card');
-  const cards = r.kitSpec('element_cards');
+  const cards = r.kitSpec('element_cards'), standK = r.kitSpec('stand_firm');
   const items = cards.items ?? [];
   // 2장에서 고개를 들었으면 니므롯이 한 번 더 (다섯째 라운드, 뒤섞인 카드)
   const singled = r.pick('bow_nimrod') !== undefined && r.pick('bow_nimrod') === r.optionTag('bow_nimrod', 1) && items.length >= 5;
@@ -67,24 +84,31 @@ export function setupCh6(r: Rig): void {
   }
   r.add(wrong.id, STEPS, { label: () => null, goal: () => false, act: () => r.say(wrong.lines) });
 
-  // 불·물·구름·바람·사람 — 라운드마다 앞 것을 이기는 카드가 정답 (불→물, 물→구름, 구름→바람, 바람→사람). 카드 순서는 라운드마다 섞인다
-  const rounds: DebateRound[] = ROUNDS.map((id, i) => {
+  // 불·물·구름·바람·사람 — 라운드마다 앞 것을 이기는 카드가 정답 (불→물, 물→구름, 구름→바람, 바람→사람). 카드 순서는 라운드마다 섞인다.
+  // 이기는 카드 뒤에는 「어째서냐」 — 그 까닭 카드 (kit 라운드: 2i = 원소, 2i+1 = 까닭)
+  const rounds: DebateRound[] = [];
+  ROUNDS.forEach((id, i) => {
     const q = prompts[i] ?? r.interaction(id).lines[0];
     const { cards: c, correct } = roundCards(items, i);
-    return { cards: c, correct, prompt: q?.text, asker: q?.speaker };
+    rounds.push({ cards: c, correct, prompt: q?.text, asker: q?.speaker });
+    const why = REASONS[i];
+    if (why) rounds.push({ cards: why.cards.slice(), correct: why.correct, prompt: why.ask, asker: q?.speaker });
   });
+  const PAIRED = rounds.length;
   // 고개 든 갈래만: 니므롯이 콕 집어 다시 묻는다 (물음은 위젯에, 아브람의 대답은 맞혔을 때 한 줄)
   if (singled) rounds.push({ cards: SINGLED_OUT.order.map((k) => items[k]), correct: SINGLED_OUT.correct, prompt: SINGLED_OUT.ask.text, asker: SINGLED_OUT.ask.speaker });
-  const kit = r.kit('element_cards', new DebateCards({ label: cards.verb, rounds }), {
+  const debate = new DebateCards({ label: cards.verb, rounds });
+  const kit = r.kit('element_cards', debate, {
     at: STEPS,
     feedback: (o) => {
+      const k = debate.roundIndex;
+      const reason = k < PAIRED && REASONS.length > 0 && k % 2 === 1;
       if (o === 'success') {
-        if (round < ROUNDS.length) r.ctx.interactions.get(ROUNDS[round])?.act();
-        else r.say([SINGLED_OUT.answer as unknown as Beat]);
-        round++;
-        r.sfx('seal_contract');
+        if (k >= PAIRED) { r.say([SINGLED_OUT.answer as unknown as Beat]); round++; }
+        else if (reason || REASONS.length === 0) { r.ctx.interactions.get(ROUNDS[round])?.act(); round++; }
+        r.sfx(reason || k >= PAIRED ? 'seal_contract' : 'ui_confirm');
         r.sfx('crowd_murmur');
-        r.burst('glory_sparkles', STEPS, 1.4, 12);
+        r.burst('glory_sparkles', STEPS, 1.4, reason ? 12 : 6);
       } else {
         r.ctx.interactions.get(wrong.id)?.act();
         r.sfx('crowd_murmur');
@@ -117,7 +141,18 @@ export function setupCh6(r: Rig): void {
     act: () => {
       if (stage !== 2) return;
       stage = 3;
-      r.playLines(verdict.lines, () => r.choose('palace_answer', (o) => r.playLines(o.lines, () => r.playResult())));
+      r.goal(CH6_TASK_STAND);
+      r.playLines(verdict.lines, () => stand.start());
     },
+  });
+  // 서서 버티기: 대신들이 어깨를 누른다 — 길게 눌러 버틴다 (다 차기 전에 떼면 흔들려 다시 이어). 다 차면 마지막 물음
+  const stand = r.kit('stand_firm', new GazeHold(standK.verb, STAND_SECONDS), {
+    at: STEPS,
+    feedback: (o) => {
+      if (o !== 'success') { r.sfx('crowd_murmur'); r.shake(0.06, 0.15); return; }
+      r.sfx('fx_name_proclamation');
+      r.burst('glory_sparkles', STEPS, 1.6, 10);
+    },
+    done: () => { if (stage === 3) r.choose('palace_answer', (o) => r.playLines(o.lines, () => r.playResult())); },
   });
 }

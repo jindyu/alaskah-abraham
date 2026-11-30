@@ -56,11 +56,15 @@ const INSTALL = (heartIdx) => {
     if (!S.shot) { S.shot = true; S.pending = true; S.mode = 'watch'; }
     if (S.mode !== 'solve') return;
     const now = performance.now();
+    // 개발 서버의 kit 구동기에서 지금 도는 kit 를 얻어 정답 자리(correctIndex·correct)·판정 뒤 쉬는 중(settling)을 본다 (tests/book1Harness.ts solveKit 과 같은 정책)
+    const fk = window.__kd ? window.__kd.activeKits().focus : null;
     switch (m.kind) {
-      case 'timing': if (m.marker >= m.zoneStart && m.marker <= m.zoneEnd && now - S.lastTap > 220) { tap('KeyE'); S.lastTap = now; } break;
+      case 'timing': if (!(fk && fk.settling) && m.marker >= m.zoneStart && m.marker <= m.zoneEnd && now - S.lastTap > 220) { tap('KeyE'); S.lastTap = now; } break;
       case 'charge':
         if (m.progress >= (m.zoneStart + m.zoneEnd) / 2) { if (S.held) { key('KeyE', 'keyup'); S.held = false; } }
-        else if (!S.held) { key('KeyE'); S.held = true; }
+        else if (!S.held) { key('KeyE'); S.held = true; S.hp = m.progress; S.stall = 0; }
+        else if (m.progress > S.hp + 0.001) { S.hp = m.progress; S.stall = 0; }
+        else if (++S.stall > 10) { key('KeyE', 'keyup'); S.held = false; } // 대사가 첫 누름을 가져갔다 — 떼고 다시
         break;
       case 'hold': {
         // 끊지 않고 계속 누른다. 대사가 첫 누름을 가져가 게이지가 안 차면(≈0.4초 정체) 한 번 떼고 다시 누른다.
@@ -72,6 +76,7 @@ const INSTALL = (heartIdx) => {
       case 'sequence': {
         if (m.items.length === 0) { if (S.n % 5 === 0) tap('KeyE'); break; }
         if (S.n % 8 !== 0) break;
+        if (fk && typeof fk.correctIndex === 'number') { tap('Digit' + Math.min(9, fk.correctIndex + 1)); break; }
         const VERBS = ['먹고', '마시고', '일어나', '갔다'];
         const key2 = 'seq' + m.step; if (S.bad.k !== key2) S.bad = { k: key2, set: [] };
         if (S.last && S.last.k === key2) S.bad.set.push(S.last.i); // 같은 차례가 그대로면 앞 선택은 오답
@@ -83,6 +88,12 @@ const INSTALL = (heartIdx) => {
       }
       case 'slots': {
         if (S.n % 6 !== 0) break;
+        if (fk && Array.isArray(fk.correct) && fk.correct.length === m.steps) {
+          if (m.step >= m.steps) { tap('Enter'); break; }
+          const want = fk.correct.find((c) => !m.selected[c]);
+          if (want !== undefined) tap('Digit' + Math.min(9, want + 1));
+          break;
+        }
         if (m.step >= m.steps) { S.slotSnap = m.selected.slice(); tap('Enter'); break; }
         if (S.slotSnap) { m.selected.forEach((v, j) => { if (S.slotSnap[j] && !v && !S.slotBad.includes(j)) S.slotBad.push(j); }); S.slotSnap = null; }
         const i = m.items.findIndex((_t, j) => !m.selected[j] && !S.slotBad.includes(j));
@@ -91,6 +102,7 @@ const INSTALL = (heartIdx) => {
       }
       case 'cards': {
         if (S.n % 12 !== 0) break;
+        if (fk && typeof fk.correctIndex === 'number') { tap('Digit' + Math.min(9, fk.correctIndex + 1)); break; }
         const key2 = 'card' + m.step; if (S.bad.k !== key2) S.bad = { k: key2, set: [] };
         if (S.last && S.last.k === key2) S.bad.set.push(S.last.i);
         let i = m.items.findIndex((_t, j) => !S.bad.set.includes(j));
@@ -106,11 +118,26 @@ const INSTALL = (heartIdx) => {
         } else if (m.step < m.longs.length && now - S.rhLast > 300) { key('KeyE'); S.rh = { idx: m.step, t0: now }; }
         break;
       }
+      case 'keep': {
+        // 구간 가운데를 기준으로 누르고 뗀다 (톡톡이면 가운데 아래로 내려올 때 한 번, 누름 사이 ≥0.2초)
+        const mid = (m.zoneStart + m.zoneEnd) / 2;
+        if (m.tap) {
+          if (S.held) { key('KeyE', 'keyup'); S.held = false; }
+          else if (m.marker < mid - 0.06 && now - S.lastTap > 200) { key('KeyE'); S.held = true; S.lastTap = now; }
+        } else if (m.marker < mid - 0.04) { if (!S.held) { key('KeyE'); S.held = true; } }
+        else if (m.marker > mid + 0.02) { if (S.held) { key('KeyE', 'keyup'); S.held = false; } }
+        break;
+      }
       default: break;
     }
   }, 40);
 };
 
+/** 자동 플레이어를 심는다 (개발 서버의 kit 구동기 모듈을 먼저 불러 window.__kd 로 건다) */
+async function installBot(page, heartIdx) {
+  await page.evaluate(async () => { try { window.__kd = await import('/src/systems/actions/book1/kitDriver.ts'); } catch { window.__kd = null; } });
+  await page.evaluate(INSTALL, heartIdx);
+}
 const st = (page) => evalRetry(page, () => window.__abraham.state());
 const kitKind = (page) => evalRetry(page, () => window.__AGY_DEBUG__.hud.minigame?.kind ?? null);
 const cutTag = (page) => evalRetry(page, () => { const c = window.__AGY_DEBUG__.cutscene; return c.running ? c.tag : null; });
@@ -171,7 +198,7 @@ async function captureChapter(browser, ch, portrait) {
   try {
     page = await openPage(ctx, portrait);
     await evalRetry(page, () => { try { localStorage.clear(); } catch { /* */ } });
-    await page.evaluate(INSTALL, HEART_IDX);
+    await installBot(page, HEART_IDX);
     if ((ch === 10 || ch === 11) && heartTag) await evalRetry(page, (t) => { const p = window.__AGY_DEBUG__.hud.picks; if (p?.set) p.set('esau_heart_1', t); }, heartTag);
     await evalRetry(page, (c) => window.__abraham.goto(1, c, true), ch);
     await waitFor(page, (c) => { const s = window.__abraham.state(); return s.book === 1 && s.chapter === c && !!s.stage; }, { timeout: 15000, args: [ch] });
@@ -184,7 +211,7 @@ async function captureChapter(browser, ch, portrait) {
       try {
       for (let once = 0; once < 1; once++) {
         // 다른 작업자의 소스 변경으로 개발 서버가 페이지를 새로 읽으면 자동 플레이어가 사라진다 — 다시 심는다
-        if (!(await evalRetry(page, () => !!window.__qa))) { await evalRetry(page, () => { window.__qa = null; }).catch(() => {}); await page.evaluate(INSTALL, HEART_IDX); note(ch, `${tagk}reload`, 'page reloaded mid-run; bot reinstalled'); }
+        if (!(await evalRetry(page, () => !!window.__qa))) { await evalRetry(page, () => { window.__qa = null; }).catch(() => {}); await installBot(page, HEART_IDX); note(ch, `${tagk}reload`, 'page reloaded mid-run; bot reinstalled'); }
         if (process.env.TRACE && Date.now() - (captureChapter.lt ?? 0) > 1500) {
           captureChapter.lt = Date.now();
           console.log('   trace', JSON.stringify(await evalRetry(page, () => { const d = window.__AGY_DEBUG__; const m = d.hud.minigame; return { tag: d.cutscene.running ? d.cutscene.tag : null, mg: m && { k: m.kind, p: +m.progress.toFixed(2), mk: +m.marker.toFixed(2), z: [m.zoneStart, m.zoneEnd], st: m.step + '/' + m.steps, cur: m.cursor, it: m.items, lb: m.label, nt: m.notice }, ch: d.hud.choice && { pr: d.hud.choice.prompt, o: d.hud.choice.options.map((x) => x.label ?? x.text ?? x) }, dlg: d.hud.activeDialogue?.text?.slice(0, 40), ids: window.__abraham.interactionIds() }; })));

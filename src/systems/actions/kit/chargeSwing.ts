@@ -8,6 +8,11 @@ export interface ChargeSwingConfig {
   /** 0→1 까지 차는 데 걸리는 초 */
   fillTime?: number;
   assistAfter?: number;
+  /**
+   * 판정 뒤 이만큼(초) 다시 들어 올리는 동안은 채워지지 않는다 (도끼처럼 무거운 것 — 휘두른 뒤 곧바로 다시 휘두를 수 없다).
+   * 그동안 누르고 있던 손은 그대로 이어진다 (다 들어 올린 뒤부터 찬다). 없으면 0 (예전 동작)
+   */
+  settle?: number;
 }
 
 /** 길게 눌러 게이지를 채우고 놓을 때 구간 안이면 success (도끼 휘두르기). 놓았는데 밖이면 miss 후 게이지가 비워지고 다시 */
@@ -16,6 +21,14 @@ export class ChargeSwing extends KitBase {
   private readonly fillTime: number;
   private readonly assistAfter: number;
   private readonly z0: number; private readonly z1: number;
+  private readonly settle: number;
+  private wait = 0;
+
+  /** 판정 뒤 다시 들어 올리는 중 */
+  get settling(): boolean { return this.wait > 0; }
+
+  /** 다음 판정의 금빛 구간을 바꾼다 (신상마다 다른 세기 등 — 장 논리가 판정 피드백에서 부른다) */
+  setZone(start: number, end: number): void { this.state.zoneStart = start; this.state.zoneEnd = end; }
 
   constructor(cfg: ChargeSwingConfig) {
     super('charge', cfg.label);
@@ -23,15 +36,17 @@ export class ChargeSwing extends KitBase {
     this.z0 = cfg.zoneStart ?? 0.7; this.z1 = cfg.zoneEnd ?? 0.9;
     this.fillTime = cfg.fillTime ?? 1.2;
     this.assistAfter = cfg.assistAfter ?? 3;
+    this.settle = cfg.settle ?? 0;
   }
 
   protected reset(): void {
-    this.successes = 0;
+    this.successes = 0; this.wait = 0;
     this.state.zoneStart = this.z0; this.state.zoneEnd = this.z1; this.state.progress = 0; this.state.marker = 0;
   }
 
   protected step(dt: number, input: KitInput): void {
     const s = this.state;
+    if (this.wait > 0) { this.wait -= dt; s.progress = 0; s.marker = 0; return; }
     if (input.held) s.progress = Math.min(1, s.progress + dt / this.fillTime);
     s.marker = s.progress;
     if (input.release && s.progress > 0.05) this.judge(s.progress >= s.zoneStart && s.progress <= s.zoneEnd ? 'success' : 'miss');
@@ -48,6 +63,7 @@ export class ChargeSwing extends KitBase {
       s.zoneStart = Math.max(0, s.zoneStart - 0.08); s.zoneEnd = Math.min(1, s.zoneEnd + 0.08);
     }
     s.progress = 0; s.marker = 0;
+    this.wait = this.settle;
   }
 
   protected applyOutcome(o: KitOutcome): void { this.judge(o); }

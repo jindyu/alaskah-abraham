@@ -4,7 +4,7 @@ import type { Rig, Pt } from './rig';
 import { WalkKit } from './walkKits';
 
 /**
- * 7장 · 풀무불 (아브람). 결박된 걸음(속도 35%) 내내, 길 위 세 지점에서 멈춰 기도(길게 누르기 ×3).
+ * 7장 · 풀무불 (아브람). 결박된 걸음(속도 35%, 군중 사이 17 u) 내내, 길 위 세 지점에서 멈춰 기도(길게 누르기 ×3, 각 1.8초).
  * 가마 열기가 숨처럼 몰아친다 (HeatBlast): 붉은 경고(「열기! 멈춰라」) 뒤 열기가 덮치는 순간 —
  *  · 걷는 중이면 밀려난다 (가마 반대쪽으로 약 1.3m, miss) — 멈춰 서서 버티면 그대로.
  *  · 기도 중(누르고 있음)이면 기도가 끊긴다 (게이지가 40%로, miss) — 열기 사이에 기도한다. 실패가 아니라 다시 (3초 안).
@@ -23,8 +23,14 @@ export const HEAT_WARN = '열기! 멈춰라';
 const BOUND_SPEED = 0.35;
 /** 열기 경고(초) · 덮치는 순간의 길이(초) · 밀려나는 거리 */
 export const BLAST_WARN = 0.8, BLAST_PEAK = 0.35, BLAST_PUSH = 1.3;
+/**
+ * 기도가 다 차는 초 · 기도를 시작할 때 첫 열기까지(주기의 배) · 기도를 마치고 일어선 뒤 첫 열기까지(주기의 배).
+ * 기도 한 번이 열기 한 주기보다 길어 기도 중에 한 번은 열기가 덮치고(경고 때 손을 떼야 한다),
+ * 다음 기도 지점까지 걷는 동안에도 한 번은 덮친다(경고 때 멈춰 서야 한다) — 열기 장치가 실제로 일어난다
+ */
+export const PRAYER_SECONDS = 1.8, PRAYER_LEAD = 0.55, RISE_LEAD = 0.6;
 /** 이 열기(가까움 0~1) 아래에서는 열기가 몰아치지 않는다 */
-const BLAST_MIN_HEAT = 0.18;
+const BLAST_MIN_HEAT = 0.1;
 /** 이보다 빠르게 움직이고 있으면 「걷는 중」 (u/s) */
 const MOVING = 0.3;
 
@@ -59,11 +65,11 @@ export class HeatBlast {
 
 /** 기도: 누르는 동안 차고(decay 0.2/s), 열기가 덮치는 순간 누르고 있으면 끊긴다 (40%로, miss) */
 export class BlastPrayer extends KitBase {
-  constructor(label: string, private readonly blast: HeatBlast, private readonly heat: number, private readonly dur = 1.5) {
+  constructor(label: string, private readonly blast: HeatBlast, private readonly heat: number, private readonly dur = PRAYER_SECONDS) {
     super('hold', label);
   }
 
-  protected reset(): void { this.blast.arm(this.heat, 0.8); this.state.pulse = 0; }
+  protected reset(): void { this.blast.arm(this.heat, PRAYER_LEAD); this.state.pulse = 0; }
 
   protected step(dt: number, input: KitInput): void {
     const s = this.state, b = this.blast;
@@ -181,7 +187,7 @@ export function setupCh7(r: Rig): void {
         if (i === 0) r.playLines([...spec.lines, ...r.payoff('palace_answer')], refresh, 'book1_lines_7_palace');
         else r.say(spec.lines);
         // 기도가 끝나면 다음 열기까지 한 주기 (일어서자마자 덮치지 않게)
-        blast.arm(heatAt(at.x, at.z));
+        blast.arm(heatAt(at.x, at.z), RISE_LEAD);
       },
     });
     r.add(spec.id, at, {

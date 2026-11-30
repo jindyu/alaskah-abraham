@@ -7,7 +7,8 @@ import { noteError } from '../../../core/diagnostics';
 
 /**
  * 4장 · 첫 부르심 (공방 앞마당 밤하늘, 아브람). 해 → 달 → 별을 차례로 오래 바라본다 (길게 누르기 ×3, 야살 9):
- * 바라보기 시작하면 첫 줄, 다 차면 그 빛이 지고 남은 줄. 셋째 뒤 결과 장면(빛기둥·말씀) → star_answer 선택 → 장을 마친다.
+ * 바라보기 시작하면 첫 줄, 다 차면 그 빛이 지고 남은 줄. 셋째 뒤 「띄우고 거두는 분」께 엎드리기(길게 누르기 — 다 차기 전에 일어서면
+ * 흐려져 이어 엎드린다) → 결과 장면(빛기둥·말씀) → star_answer 선택 → 장을 마친다.
  *
  * 바라보기는 눈을 떼면 진다 (관조 장의 실패 = 되돌림이 아닌 지연): 다 차기 전에 손을 떼면 빛이 흐려지며(miss) 게이지가 천천히 내려가고,
  * 다시 길게 눌러 이어 바라봐야 한다. 시간대가 바라봄을 따라간다 — 해(해 질 녘) → 해가 지면 밤(달·별) → 별 뒤 새벽빛(결과).
@@ -20,7 +21,11 @@ const GAZES: ReadonlyArray<{ id: string; anchor: string }> = [
 /** 바라보는 하늘마다의 시간대 (첫째는 장 시작, 그다음은 앞 빛이 진 뒤) · 셋째 뒤(결과) */
 export const CH4_TIMES: readonly ChapterTime[] = ['dusk', 'night', 'night', 'dawn'];
 /** 다 차는 데 걸리는 초 · 손을 뗐을 때 빛이 흐려지는 속도(초당) */
-export const GAZE_SECONDS = 2.4, GAZE_FADE = 0.45;
+export const GAZE_SECONDS = 3.0, GAZE_FADE = 0.45;
+/** 엎드리기가 다 차는 초 */
+export const KNEEL_SECONDS = 2.6;
+/** 목표 패널 둘째 줄 (지금 할 일) — 새 문자열 */
+export const CH4_TASK_KNEEL = '해와 달과 별을 지으신 분께 엎드리자';
 /** 이만큼 차기 전에 뗀 것은 빗맞음으로 치지 않는다 (톡 누름·손 고쳐 잡기) */
 const GAZE_MISS_MIN = 0.12;
 
@@ -66,9 +71,9 @@ function setTime(t: ChapterTime, fade: number): void {
 }
 
 export function setupCh4(r: Rig): void {
-  const gaze = r.kitSpec('gaze_heavens');
-  let next = 0; // 다음에 바라볼 하늘 (3 = 결과)
-  const refresh = (): void => r.goal(next < 3 ? r.interaction(GAZES[next].id).goalText : r.spec.goal.ko, next, 3);
+  const gaze = r.kitSpec('gaze_heavens'), kneelK = r.kitSpec('kneel_maker');
+  let next = 0; // 다음에 바라볼 하늘 (3 = 엎드리기, 4 = 결과)
+  const refresh = (): void => r.goal(next < 3 ? r.interaction(GAZES[next].id).goalText : next === 3 ? CH4_TASK_KNEEL : r.spec.goal.ko, Math.min(next, 3), 3);
   refresh();
   // 해 질 녘에서 시작 (해를 바라본다)
   setTime(CH4_TIMES[0], 0);
@@ -94,11 +99,9 @@ export function setupCh4(r: Rig): void {
         if (next !== i) return;
         next = i + 1;
         refresh();
-        // 그 빛이 진다 → 다음 시간대 (해가 지면 밤, 별 뒤 새벽빛)
-        setTime(CH4_TIMES[next], next === 3 ? 3 : 2);
-        // 마지막 별의 줄은 결과 장면의 첫 자막으로 (바로 앞에 대사 패널로 띄우면 결과 자막과 겹친다)
-        if (next === 3) r.playResult(() => r.choose('star_answer', (o) => r.playLines(o.lines, () => r.complete())), tail);
-        else r.say(tail);
+        // 그 빛이 진다 → 다음 시간대 (해가 지면 밤). 별 뒤에는 엎드리기 — 새벽빛은 엎드린 뒤
+        if (next < 3) setTime(CH4_TIMES[next], 2);
+        r.say(tail);
       },
     });
     let begun = false;
@@ -110,5 +113,27 @@ export function setupCh4(r: Rig): void {
         kit.start();
       },
     });
+  });
+
+  // 엎드리기: 지는 것들을 띄우고 거두는 분께 (다 차면 새벽빛 → 결과 장면)
+  const ROOF = r.at('roof_center');
+  const kneel = r.kit('kneel_maker', new GazeHold(kneelK.verb, KNEEL_SECONDS), {
+    at: ROOF,
+    feedback: (o) => {
+      if (o !== 'success') { r.sfx('ui_cancel'); return; }
+      r.sfx('fx_divine_presence');
+      r.burst('divine_beam_motes', ROOF, 1.0, 16);
+    },
+    done: () => {
+      if (next !== 3) return;
+      next = 4;
+      refresh();
+      setTime(CH4_TIMES[3], 3);
+      r.playResult(() => r.choose('star_answer', (o) => r.playLines(o.lines, () => r.complete())));
+    },
+  });
+  r.add('kneel_maker', ROOF, {
+    label: () => (next === 3 ? kneelK.verb : null), goal: () => next === 3, height: 1.2,
+    act: () => { if (next === 3) kneel.start(); },
   });
 }

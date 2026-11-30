@@ -25,14 +25,15 @@ import { buildConeDecals } from '../src/systems/actions/book1/coneDecal';
 import { drawMinigame, minigameHint, minigameCells, minigameCellCount, minigameHit, minigameRect, HINT, CONFIRM_LABEL } from '../src/ui/hudMinigame';
 import { PACK_MISSING_LINES, missingPackItem } from '../src/systems/actions/book1/ch08';
 import { ch11Cones, chaseRoute } from '../src/systems/actions/book1/ch11';
-import { SINGLED_OUT } from '../src/systems/actions/book1/ch06';
+import { REASONS, SINGLED_OUT } from '../src/systems/actions/book1/ch06';
+import { CH2_SPEED } from '../src/systems/actions/book1/ch02';
 import { bindInput } from '../src/game/input';
 import { findGuidanceTarget, type GuidanceTarget } from '../src/game/guidance';
 import { getChapterSpec } from '../src/data/chapterSpec/schema';
 import { CHOICE_LEDGER } from '../src/game/choiceLedger';
 import { cancelTimers, setReplayImmediate } from '../src/game/timers';
 import { wrapLines } from '../src/ui/wrap';
-import { playChapter, setupChapter, solveKit, stageManager, type Setup } from './book1Harness';
+import { advanceToInteraction, playChapter, setupChapter, solveKit, stageManager, type Setup } from './book1Harness';
 
 const DT = 1 / 30;
 const tag = (choice: string, i: number): string => CHOICE_LEDGER.find((c) => c.id === choice)!.options[i].tag;
@@ -212,6 +213,7 @@ describe('B4 대사를 넘기는 E 는 kit 판정이 아니다', () => {
   it('화자 대사가 떠 있으면 E 는 대사를 넘기고, 그 누름은 타이밍 kit 판정(빗맞음)이 되지 않는다', () => {
     const { press, release, hud } = wire();
     const s = setupChapter(1, new Map());
+    advanceToInteraction(s, 'brick_timing');
     s.interactions.get('brick_timing')!.act();
     expect(focusBusy()).toBe(true);
     const kit = activeKits().focus!;
@@ -308,6 +310,7 @@ describe('위젯 탭은 월드로 새지 않는다', () => {
     // kit 없음: 월드 클릭은 걷기
     down(100, 100);
     expect(walkTo).toHaveBeenCalledTimes(1);
+    advanceToInteraction(s, 'brick_timing');
     s.interactions.get('brick_timing')!.act();
     const kit = activeKits().focus!;
     runKit(kit, {}, { hud: h as never, player: null, owner: s.interactions, sentinel: s.interactions.get('brick_timing_done')! });
@@ -325,7 +328,7 @@ describe('위젯 탭은 월드로 새지 않는다', () => {
 });
 
 describe('위젯 조작 안내 (종류 × 입력 방식)', () => {
-  const kinds: MinigameKind[] = ['timing', 'charge', 'hold', 'sequence', 'slots', 'cards', 'stealth', 'rhythm'];
+  const kinds: MinigameKind[] = ['timing', 'charge', 'hold', 'sequence', 'slots', 'cards', 'stealth', 'rhythm', 'keep'];
   it('종류마다 키보드·터치 안내가 있고 서로 다르다', () => {
     for (const k of kinds) {
       const m = createMinigameState(k, '지시', k === 'slots' || k === 'cards' ? ['a', 'b', 'c', 'd', 'e', 'f'] : []);
@@ -335,6 +338,8 @@ describe('위젯 조작 안내 (종류 × 입력 방식)', () => {
       expect(kb, k).not.toBe(tc);
     }
     const hold = createMinigameState('charge', 'x'); expect(minigameHint(hold, false)).toBe('E를 눌렀다가 금빛에서 떼기');
+    const keep = createMinigameState('keep', 'x'); expect(minigameHint(keep, false)).toBe(HINT.keep[0]);
+    keep.tap = true; expect(minigameHint(keep, false)).toBe(HINT.keepTap[0]); expect(minigameHint(keep, true)).toBe(HINT.keepTap[1]);
     const slots = createMinigameState('slots', 'x', ['a', 'b', 'c', 'd', 'e', 'f']); slots.steps = 3;
     expect(minigameHint(slots, false)).toBe('1~6 또는 ←→+E');
     slots.step = 3;
@@ -370,6 +375,7 @@ describe('B7 걷는 동안의 목표 핀 · 목표 패널 둘째 줄', () => {
     // 2장: 상자를 받든 뒤
     const s2 = setupChapter(2, allPicks(0));
     s2.interactions.get('procession_carry')!.act();
+    s2.interactions.get('procession_lift_done')!.act(); // 어깨에 받쳐 든 뒤 행렬
     cases.push([2, 'procession_carry_pin', () => undefined]);
     const pin2 = s2.interactions.get('procession_carry_pin')!;
     expect(pin2.label()).toBe(getChapterSpec(2)!.interactions.find((i) => i.id === 'throne_arrive')!.label);
@@ -453,6 +459,7 @@ describe('빈 kit 이 판정된다', () => {
     const pl = new Player();
     const s = setupChapter(2, allPicks(0), () => 0, { player: pl });
     s.interactions.get('procession_carry')!.act();
+    s.interactions.get('procession_lift_done')!.act(); // 어깨에 받쳐 든 뒤 행렬
     const walk = activeKits().mobile as WalkKit;
     expect(walk.state.walk).toBe('pace');
     let sawPulse = false;
@@ -466,7 +473,7 @@ describe('빈 kit 이 판정된다', () => {
     for (let f = 0; f < 75; f++) tickBook1Kits(DT, x, 10, false);
     expect(walk.pausing).toBe(false);
     tickBook1Kits(DT, x, 10, false); tickBook1Kits(DT, x, 10, false);
-    expect(pl.speedMul).toBeCloseTo(0.6); // 2장 행렬 걸음 (ch02 CH2_SPEED)
+    expect(pl.speedMul).toBeCloseTo(CH2_SPEED); // 2장 행렬 걸음
     expect(sawPulse).toBe(true);
   });
 });
@@ -512,8 +519,9 @@ describe('B6 시야 부채꼴', () => {
 });
 
 describe('선택이 행동을 바꾼다 (결정적)', () => {
-  it('2장에서 고개를 들었으면 6장 논증이 한 라운드 더 (뒤섞인 카드), 아니면 넷', () => {
-    for (const [i, rounds] of [[0, 4], [1, 5], [2, 4]] as const) {
+  it('2장에서 고개를 들었으면 6장 논증이 한 라운드 더 (뒤섞인 카드), 아니면 넷 (+ 라운드마다 「어째서냐」 까닭 카드)', () => {
+    const base = 4 + REASONS.length;
+    for (const [i, rounds] of [[0, base], [1, base + 1], [2, base]] as const) {
       const picks = allPicks(0); picks.set('bow_nimrod', tag('bow_nimrod', i));
       const s = setupChapter(6, picks);
       advanceUntil(s, () => activeKits().focus !== null);
@@ -526,11 +534,12 @@ describe('선택이 행동을 바꾼다 (결정적)', () => {
       const asks: string[] = [];
       tickBook1Kits(DT, 0, 0, false);
       for (let f = 0; f < 50 && !kit.done; f++) { asks.push(kit.state.label); kitKey(`Digit${kc.correctIndex + 1}`, true); tickBook1Kits(DT, 0, 0, false); }
-      expect(asks.includes(SINGLED_OUT.ask.text), `bow_nimrod ${i}`).toBe(rounds === 5);
+      expect(asks.includes(SINGLED_OUT.ask.text), `bow_nimrod ${i}`).toBe(rounds === base + 1);
+      expect(asks.includes(REASONS[0].ask)).toBe(true);
       playChapter(s);
       expect(s.played.completed).toBe(1);
       expect(s.played.lines.some((l) => l.includes(SINGLED_OUT.ask.text))).toBe(false);
-      expect(s.played.lines.some((l) => l.includes(SINGLED_OUT.answer.text)), `bow_nimrod ${i}`).toBe(rounds === 5);
+      expect(s.played.lines.some((l) => l.includes(SINGLED_OUT.answer.text)), `bow_nimrod ${i}`).toBe(rounds === base + 1);
     }
   });
   it('10장 복수 다짐이면 11장 추격이 먼 덤불까지 횃불 하나 더 (긴 길), 다른 갈래면 가까운 덤불 (짧은 길)', () => {

@@ -214,20 +214,21 @@ function ch2(c: SceneContext): Step[] {
   const toTerah = new CamGlide();
   const toAbram = new CamGlide();
   return weave(S.result.lines, {
-    0: [{ do: () => {
-      pose(cast.a.nimrod, 'command');
-      sfx(c, 'crowd_cheer');
-    } }],
-    1: [
+    // 결과 대사: 0 니므롯이 데라에게 형상을 명함 · 1 데라의 대답
+    0: [
+      { do: () => {
+        pose(cast.a.nimrod, 'command');
+        sfx(c, 'crowd_cheer');
+      } },
       { do: () => toTerah.set(P.thX, P.thY + 1.4, P.thZ, P.dX - 1.3, 1.2, P.dZ + 0.6).tilt(26, 32) },
       glideStep(c, toTerah, 1.3),
     ],
-    2: [{ do: () => {
+    1: [{ do: () => {
       pose(cast.a.terah, 'kneel');
       sfx(c, 'war_drum_stinger');
       c.renderer.shake(0.12, 0.3);
     } }],
-    3: [
+    2: [
       { do: () => toAbram.set(P.dX - 1.3, 1.2, P.dZ + 0.6, P.dX + 1.3, 1.1, P.dZ + 1.6).tilt(32, 34) },
       glideStep(c, toAbram, 1.1),
       { do: () => {
@@ -824,14 +825,15 @@ function ch8(c: SceneContext): Step[] {
     const m = camel.obj;
     if (m) m.root.position.x = camel.x0 + 6.0 * p;
   };
+  // 결과 대사: 0 데라의 말(빗장은 장면이 보여 준다) · 1 성경 서술 · 2 맺음
   return weave(S.result.lines, {
-    1: [{ do: () => {
+    0: [{ do: () => {
       // 데라가 돌아서서 식구들을 본다
       pose(cast.a.terah, 'stand');
       turnTo(cast.a.terah, G.x - 4.4, G.z);
       emote(cast.a.terah, '...');
     } }],
-    2: [
+    1: [
       { do: () => {
         aim(cast, tracks[0], G.x + 5.0, 0, G.z);
         aim(cast, tracks[1], G.x + 3.4, 0, G.z + 0.5);
@@ -1065,9 +1067,10 @@ function ch11(c: SceneContext): Step[] {
   const garment = { obj: null as THREE.Object3D | null };
   const run = track('esau');
   const torches = new CamGlide();
+  // 결과 대사: 0 그림자가 엉키고 두 사람도 눕힘 · 1 에서의 한마디 · 2 가죽옷을 들고 달림, 뿔나팔
   return weave(S.result.lines, {
-    0: [{ do: () => { emote(cast.a.guard, '!'); sfx(c, 'battle_shout'); } }],
-    1: [
+    0: [
+      { do: () => { emote(cast.a.guard, '!'); sfx(c, 'battle_shout'); } },
       { animate: 0.6, frame: (p: number) => {
         // 해를 등진 두 그림자가 엉킨다
         const a = sil.esau, b = sil.nimrod;
@@ -1090,16 +1093,16 @@ function ch11(c: SceneContext): Step[] {
         camAt(c, E.ex + 0.4, 0.5, E.ez, 36, 1.2);
       } },
       { wait: 0.6 },
+      { do: () => sfx(c, 'battle_pain_grunt_02') },
     ],
-    2: [{ do: () => sfx(c, 'battle_pain_grunt_02') }],
-    3: [{ do: () => {
+    1: [{ do: () => {
       // 에서가 떨리는 손을 내려다본다
       const e = cast.a.esau;
       if (e) e.root.visible = true;
       pose(e, 'kneel');
       camAt(c, E.ex - 0.2, 0.7, E.ez + 0.3, 46, 1.0);
     } }],
-    4: [
+    2: [
       { do: () => {
         pose(cast.a.esau, 'stand');
         const g = garment.obj;
@@ -1109,8 +1112,6 @@ function ch11(c: SceneContext): Step[] {
         sfx(c, 'footstep_run_01');
       } },
       walkStep(c, cast, [run], 1.4, undefined, null),
-    ],
-    5: [
       { do: () => {
         sfx(c, 'horn_chase');
         c.audio.playBgm(cueBgm(S, 'chase_horn') ?? 'bgm_danger_pursuit', 0.8);

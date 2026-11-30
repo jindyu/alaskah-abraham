@@ -136,11 +136,12 @@ export function resetSimMeter(): void { simMeter.kit = 0; simMeter.walk = 0; sim
  * 지금 도는 kit 하나를 입력으로 푼다. missFirst 면 일부러 한 번 빗맞힌 뒤 푼다. 판정마다 같은 틱의 효과음을 센다.
  * pickSec 이 있으면 사람 속도 모의: 카드·순서·고르기 입력마다 그만큼 생각한 뒤 누르고, 기도(hold)는 열기 경고 동안 손을 뗀다
  */
-export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false, pickSec = 0): void {
+export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false, pickSec = 0, at?: { x: number; z: number }): void {
   const st = kit.state;
   s.played.kitsSeen.add(kit);
   const cfg = (kit as unknown as { c?: { goalX: number; goalZ: number } }).c;
-  let px = 0, pz = 0;
+  // 서서 하는 kit 의 틱에도 플레이어 자리를 넘긴다 (뒤에 걸린 걷기 kit 가 (0,0) 을 도착으로 잘못 보지 않게 — 7장 가마 입구가 (0,0))
+  let px = at ? at.x : 0, pz = at ? at.z : 0;
   if (mobile && cfg) { px = cfg.goalX; pz = cfg.goalZ; }
   let missed = !missFirst;
   const wasFeedback = kit.onFeedback;
@@ -153,11 +154,14 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false,
   const tk = (): void => { simMeter.kit += DT; tickBook1Kits(DT, px, pz, false); };
   const think = (): void => { for (let i = 0, n = Math.round(pickSec / DT); i < n && kit.running; i++) tk(); };
   tickBook1Kits(DT, px, pz, false); // 무장 틱 (kit 를 건 E 누름은 버려진다)
+  let lastTap = -99;
   for (let f = 0; f < 4000 && !kit.done && kit.running; f++) {
     switch (st.kind) {
       case 'timing': {
         const inZone = st.marker >= st.zoneStart && st.marker <= st.zoneEnd;
-        if (!missed && !inZone && st.marker < st.zoneStart - 0.1) { key('KeyE', true); key('KeyE', false); missed = true; }
+        // 판정 뒤 쉬는 중(settle)에는 누르지 않는다 — 누름이 판정되지 않는다
+        if ((kit as unknown as { settling?: boolean }).settling) break;
+        if (!missed && !inZone && st.marker > 0.02 && st.marker < st.zoneStart - 0.1) { key('KeyE', true); key('KeyE', false); missed = true; }
         else if (missed && inZone) { key('KeyE', true); key('KeyE', false); }
         break;
       }
@@ -178,11 +182,20 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false,
         }
         else { think(); key('KeyE', true); key('KeyE', false); }
         break;
-      case 'slots':
+      case 'slots': {
         think();
-        if (st.step < st.steps) key(`Digit${st.step + 1}`, true);
+        // 정답이 있는 칸 고르기(10장 화살)는 정답을 (갈래 B 는 처음 한 번 틀린 것 하나를 섞어) 고른다
+        const correct = (kit as unknown as { correct?: number[] | null }).correct;
+        if (correct && correct.length === st.steps) {
+          if (st.step >= st.steps) { key('Enter', true); missed = true; break; }
+          let want = -1;
+          if (!missed && st.step === st.steps - 1) { for (let i = 0; i < st.items.length && want < 0; i++) if (!correct.includes(i) && !st.selected[i]) want = i; }
+          for (let i = 0; i < correct.length && want < 0; i++) if (!st.selected[correct[i]]) want = correct[i];
+          key(`Digit${want + 1}`, true);
+        } else if (st.step < st.steps) key(`Digit${st.step + 1}`, true);
         else key('Enter', true);
         break;
+      }
       case 'cards': {
         const right = (kit as unknown as { correctIndex: number }).correctIndex;
         think();
@@ -196,6 +209,23 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false,
         if (!missed) { key('KeyE', true); if (f % 30 === 29) { key('KeyE', false); } if (st.flash === 'miss') missed = true; break; }
         if (long) key('KeyE', true);
         else if (f % 2 === 0) key('KeyE', true); else key('KeyE', false);
+        break;
+      }
+      case 'keep': {
+        // 지키기: 일부러 한 번 넘친 뒤(갈래 B), 구간 가운데를 기준으로 눌렀다 뗀다 (사람이 게이지를 보며 손을 조절)
+        if (!missed) {
+          if (st.tap) { if (heldKeys.has('KeyE')) key('KeyE', false); else key('KeyE', true); } else key('KeyE', true);
+          if (st.flash === 'miss') { missed = true; key('KeyE', false); }
+          break;
+        }
+        const mid = (st.zoneStart + st.zoneEnd) / 2;
+        if (st.tap) {
+          // 톡톡: 게이지가 가운데 아래로 내려오면 한 번 (사람 손 빠르기 — 누름 사이 0.2초 이상)
+          if (heldKeys.has('KeyE')) key('KeyE', false);
+          else if (st.marker < mid - 0.06 && f - lastTap >= 6) { key('KeyE', true); lastTap = f; }
+          break;
+        }
+        if (st.marker < mid - 0.04) key('KeyE', true); else if (st.marker > mid + 0.02) key('KeyE', false);
         break;
       }
       case 'stealth': break;
@@ -349,7 +379,7 @@ export function playChapterHuman(s: Setup, pl: SimPlayer, opts: { missFirst?: bo
   let acts = 0;
   for (let n = 0; n < 300 && s.played.completed === 0; n++) {
     const k = activeKits();
-    if (k.focus) { solveKit(s, k.focus, false, opts.missFirst, pickSec); continue; }
+    if (k.focus) { solveKit(s, k.focus, false, opts.missFirst, pickSec, p); continue; }
     const open = [...s.interactions.values()].filter((it) => it.label() !== null && !it.id.endsWith('_pin'));
     const next = open.find((it) => isGoal(it)) ?? open[0];
     if (next) { walkRoute(s, pl, [next.pos()], false); acts++; next.act(); continue; }
@@ -371,6 +401,23 @@ export function playChapterHuman(s: Setup, pl: SimPlayer, opts: { missFirst?: bo
   }
   stopAllKits();
   return acts;
+}
+
+/**
+ * 상호작용 id 의 문구가 보일 때까지 장을 진행한다 (앞선 목표를 누르고, 멈춰 서서 하는 kit 는 결과(성공)로 끝낸다).
+ * 앞에 단계가 더해져도 테스트가 그 kit 자리로 곧장 가게 (1장: 빚기 → 굽기 → 쌓기)
+ */
+export function advanceToInteraction(s: Setup, id: string): void {
+  for (let n = 0; n < 80; n++) {
+    const it = s.interactions.get(id);
+    if (it && it.label() !== null) return;
+    const f = activeKits().focus;
+    if (f) { f.replay(new Array(96).fill('success')); continue; }
+    const open = [...s.interactions.values()].filter((v) => v.label() !== null && !v.id.endsWith('_pin') && isGoal(v));
+    if (!open.length) break;
+    open[0].act();
+  }
+  throw new Error(`${id} 에 닿지 못함`);
 }
 
 /** 장을 끝까지 플레이한다: 목표 상호작용을 차례로 누르고, kit 가 돌면 입력으로 푼다 */

@@ -19,7 +19,7 @@ import { getChapterContext } from '../src/systems/story';
 import { BOOKS } from '../src/data/books';
 import { cancelTimers, setReplayImmediate } from '../src/game/timers';
 import { ChapterLog, wrapCutscene, wrapHud, wrapQuiet } from '../src/game/chapterLog';
-import { playChapter, reachable, setupChapter, stageManager, universal } from './book1Harness';
+import { advanceToInteraction, playChapter, reachable, setupChapter, stageManager, universal } from './book1Harness';
 
 const spec = getBook1Spec();
 /** 배치 kit 중 명세의 상호작용이 그대로 그 동작인 것 (5장: 큰 신상에게 도끼 쥐여 주기) */
@@ -92,6 +92,7 @@ describe('1권 장 논리: 장마다 명세대로 건다', () => {
   it('장마다 kit 가 하나 이상 있고, 빗맞아도 막히지 않는다 (타이밍 바: 빗맞음 뒤 바로 다시)', () => {
     for (const c of spec.chapters) expect(c.kit.length, `${c.chapter}장`).toBeGreaterThan(0);
     const s = setupChapter(1, new Map());
+    advanceToInteraction(s, 'brick_timing');
     s.interactions.get('brick_timing')!.act();
     const kit = activeKits().focus!;
     expect(kit.state.kind).toBe('timing');

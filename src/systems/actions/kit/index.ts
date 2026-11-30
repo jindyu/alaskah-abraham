@@ -8,3 +8,5 @@ export { SlotPicker, SLOTS_FILL_NOTICE, type SlotPickerConfig } from './slotPick
 export { DebateCards, CARDS_AIM_NOTICE, type DebateCardsConfig, type DebateRound } from './debateCards';
 export { PatrolStealth, type PatrolStealthConfig, type VisionCone } from './patrolStealth';
 export { RhythmInput, type RhythmConfig } from './rhythmInput';
+export { KeepBand, type KeepBandConfig } from './keepBand';
+export { OrderedPick, VERB_AIM_NOTICE } from './orderedPick';

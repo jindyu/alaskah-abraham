@@ -28,6 +28,8 @@ export const HINT = {
   heat: ['방향키로 걷기 · 「열기!」 때 멈추기', '스틱으로 걷기 · 「열기!」 때 멈추기'],
   breath: ['방향키로 걷기 · 숨차면 E 길게', '스틱으로 걷기 · 숨차면 이 창이나 행동 단추를 길게'],
   rest: ['E를 길게 눌러 숨 고르기', '이 창이나 행동 단추를 길게 눌러 숨 고르기'],
+  keep: ['E를 눌렀다 떼며 금빛 안에 지키기', '이 창이나 행동 단추를 눌렀다 떼며 금빛 안에 지키기'],
+  keepTap: ['E를 톡톡 눌러 금빛 안에 지키기', '이 창이나 행동 단추를 톡톡 눌러 금빛 안에 지키기'],
 } as const;
 /** 「확정」 칸의 글 */
 export const CONFIRM_LABEL = '확정';
@@ -55,6 +57,7 @@ export function minigameHint(m: MinigameState, touch: boolean): string {
     case 'slots': return slotsFull(m) ? HINT.slotsFull[t] : touch ? HINT.slotsTouch : pickHint(m.items.length);
     case 'cards': return touch ? HINT.cardsTouch : pickHint(m.items.length);
     case 'stealth': return HINT.stealth[t];
+    case 'keep': return m.tap ? HINT.keepTap[t] : HINT.keep[t];
   }
   return '';
 }
@@ -136,6 +139,7 @@ export function drawMinigame(h: Hud, m: MinigameState): void {
   if (m.kind === 'hold') ph = m.walk ? 70 : 120;
   if (m.kind === 'sequence' && m.items.length === 0) ph = 76;
   if (m.kind === 'rhythm') ph = 84;
+  if (m.kind === 'keep') ph = 80;
   if (m.walk === 'pace') ph = 78;
   const HINT_H = 16;
   ph += HINT_H;
@@ -206,6 +210,7 @@ export function drawMinigame(h: Hud, m: MinigameState): void {
     case 'slots': cells(h, m, bx, by, inner, cols, ch, 2); break;
     case 'cards': cells(h, m, bx, by, inner, cols, ch, 3); break;
     case 'rhythm': drawRhythm(h, m, bx, by, inner); break;
+    case 'keep': drawKeep(h, m, bx, by, inner); break;
   }
   flashEdge(h, m, px, py, pw, ph);
 }
@@ -230,6 +235,24 @@ function drawRhythm(h: Hud, m: MinigameState, x: number, y: number, w: number): 
   g.fillStyle = PAPER_SHADOW; g.fillRect(x, by, w, 6);
   g.fillStyle = m.longs[m.cursor] ? GOLD_LIGHT : '#8a6a3a';
   g.fillRect(x, by, Math.round(w * m.marker), 6);
+}
+
+/** 지키기: 금빛 구간이 있는 게이지(지금 높이 = marker, 구간 안이면 밝은 금빛) + 그 아래 모은 시간 막대(progress) */
+function drawKeep(h: Hud, m: MinigameState, x: number, y: number, w: number): void {
+  const g = h.ctx;
+  g.fillStyle = OUTLINE; g.fillRect(x - 2, y - 2, w + 4, 18);
+  g.fillStyle = PAPER_SHADOW; g.fillRect(x, y, w, 14);
+  // 금빛 구간 (다른 kit 와 같은 금색) — 지금 높이는 그 위의 가는 막대와 눈금
+  g.fillStyle = GOLD; g.fillRect(x + Math.round(w * m.zoneStart), y, Math.max(2, Math.round(w * (m.zoneEnd - m.zoneStart))), 14);
+  const inBand = m.marker >= m.zoneStart && m.marker <= m.zoneEnd;
+  g.fillStyle = inBand ? OK : m.marker > m.zoneEnd ? BAD : WOOD;
+  g.fillRect(x, y + 5, Math.round(w * m.marker), 4);
+  g.fillStyle = INK; g.fillRect(x + Math.round(w * m.marker) - 1, y - 4, 3, 22);
+  // 모은 시간
+  const py = y + 24;
+  g.fillStyle = OUTLINE; g.fillRect(x - 2, py - 2, w + 4, 10);
+  g.fillStyle = PAPER_SHADOW; g.fillRect(x, py, w, 6);
+  g.fillStyle = GOLD_LIGHT; g.fillRect(x, py, Math.round(w * m.progress), 6);
 }
 
 /** 걷기 kit: pace(기울기 + 북 박자) · heat(열기 막대) · breath(숨 막대) */
