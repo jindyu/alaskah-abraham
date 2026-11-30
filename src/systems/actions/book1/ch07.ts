@@ -45,13 +45,14 @@ export function setupCh7(r: Rig): void {
     const at = r.at(p.anchor);
     const kit = r.kit(`pray_hold_${i + 1}`, new HoldAction({ label: pray.verb, duration: 1.5, decay: 0.2 }), {
       at,
-      feedback: (o) => { if (o === 'success') { r.sfx('fx_covenant_chime'); r.burst('divine_beam_motes', at, 1.8, 14); } },
+      feedback: (o) => { if (o === 'success') { r.sfx('fx_divine_presence'); r.burst('divine_beam_motes', at, 1.8, 14); } },
       done: () => {
         if (prayed !== i) return;
         prayed = i + 1;
-        r.say(spec.lines);
-        if (i === 0) r.say(r.payoff('palace_answer'));
         refresh();
+        // 첫 기도 뒤에는 6장의 대답(palace_answer)을 걷는 동안의 대사가 아니라 멈춰 선 자막으로 (걸음은 그동안 멈춘다)
+        if (i === 0) r.playLines([...spec.lines, ...r.payoff('palace_answer')], refresh, 'book1_lines_7_palace');
+        else r.say(spec.lines);
       },
     });
     r.add(spec.id, at, {

@@ -4,6 +4,7 @@ import type { Interactable } from '../systems/interaction';
 import type { PanelStack } from './panels';
 import { toUiCoords, type PointerEv } from './pointer';
 import { toggleBacklog } from './panelToggles';
+import { focusBusy } from '../systems/actions/book1/kitDriver';
 
 export interface InputContext {
   hud: Hud;
@@ -78,8 +79,9 @@ export function bindInput(target: Window, c: InputContext) {
     if (e.code === 'Escape') { c.openPause(); return; }
     if (e.code === 'KeyC') { c.openCodex?.(); return; }
     if (e.code === 'KeyL') { if (c.openBacklog) c.openBacklog(); else toggleBacklog(hud); return; }
-    // E·Space: 화자 있는 대사가 떠 있으면 먼저 그것을 넘긴다 (행동은 그 다음 누름부터)
-    if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && hud.advanceDialogue?.()) { e.preventDefault(); return; }
+    // E·Space: 화자 있는 대사가 떠 있으면 먼저 그것을 넘긴다 (행동은 그 다음 누름부터).
+    // 단, 멈춰 서서 하는 kit 가 도는 동안은 E 가 kit 몫이다 — 대사(선택의 회수 줄 등)를 넘겨 버리지 않는다 (대사는 읽기 시간 뒤 저절로 넘어간다)
+    if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat && !focusBusy() && hud.advanceDialogue?.()) { e.preventDefault(); return; }
     keys.add(e.code);
     // 상호작용 (누른 순간만)
     const a = (e.code === 'KeyE' || e.code === 'Space') && !e.repeat ? c.aim() : null;

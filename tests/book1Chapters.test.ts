@@ -166,7 +166,7 @@ describe('1권 이어하기: 장 진행 기록을 다시 넣으면 결과(입력
       for (let n = 0; n < 3; n++) {
         const k = activeKits();
         if (k.focus) { k.focus.replay(new Array(96).fill('success')); continue; }
-        const open = [...p.interactions.values()].filter((it) => it.label() !== null && it.goal && (typeof it.goal === 'function' ? it.goal() : it.goal));
+        const open = [...p.interactions.values()].filter((it) => it.label() !== null && !it.id.endsWith('_pin') && it.goal && (typeof it.goal === 'function' ? it.goal() : it.goal));
         if (!open.length) { const m = activeKits().mobile; if (m) m.replay(new Array(96).fill('success')); continue; }
         open[0].act();
       }

@@ -13,7 +13,11 @@ export type MinigameKind =
   | 'sequence' // 정해진 순서로 연속 입력 (네 동사, 말뚝)
   | 'slots'    // 여러 물건 중 칸 수만큼 고르기 (봇짐)
   | 'cards'    // 라운드마다 카드 하나 고르기 (원소 논증)
-  | 'stealth'; // 시야·숨참 게이지 (순찰 피하기, 덤불 숨기)
+  | 'stealth'  // 시야·숨참 게이지 (순찰 피하기, 덤불 숨기)
+  | 'rhythm';  // 짧게·길게 누르는 박자 (불씨 살리기: 짧게 3번, 길게 1번)
+
+/** 걸으면서 하는 kit 의 종류 (위젯이 게이지 모양·조작 안내를 고른다). 걷기 kit 가 아니면 null */
+export type WalkVariant = 'pace' | 'heat' | 'breath';
 
 export type KitOutcome = 'success' | 'miss' | 'skip';
 
@@ -41,6 +45,14 @@ export interface MinigameState {
   flash: KitOutcome | null;
   /** flash 가 남은 시간(초) */
   flashT: number;
+  /** 걷기 kit 의 종류 (pace 행렬·heat 열기·breath 숨) — 아니면 null */
+  walk: WalkVariant | null;
+  /** 박자 표시 (1 = 막 북이 울림, 0 으로 잦아듦) — 행렬 북·말뚝 망치 */
+  pulse: number;
+  /** rhythm: 항목마다 길게(true)/짧게(false) — 위젯이 · 과 ━ 로 그린다 */
+  longs: boolean[];
+  /** cards: 이 라운드의 물음을 하는 사람 (label 이 물음일 때 「화자: 물음」으로 그린다). 없으면 '' */
+  asker: string;
 }
 
 /** 빈 상태 하나를 만든다 (장 시작 때 한 번) */
@@ -48,6 +60,7 @@ export function createMinigameState(kind: MinigameKind, label: string, items: st
   return {
     kind, label, progress: 0, marker: 0, zoneStart: 0.4, zoneEnd: 0.6,
     step: 0, steps: 1, items, selected: items.map(() => false), cursor: 0, flash: null, flashT: 0,
+    walk: null, pulse: 0, longs: [], asker: '',
   };
 }
 

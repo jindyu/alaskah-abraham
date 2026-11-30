@@ -6,6 +6,10 @@ export interface DebateRound {
   cards: string[];
   /** 정답 카드 번호 */
   correct: number;
+  /** 이 라운드의 물음 (한국어 원문 — 위젯의 물음 칸에 뜬다). 없으면 kit 의 label */
+  prompt?: string;
+  /** 물음을 하는 사람 (예: 니므롯) */
+  asker?: string;
 }
 
 export interface DebateCardsConfig {
@@ -17,12 +21,14 @@ export interface DebateCardsConfig {
 export class DebateCards extends KitBase {
   private readonly rounds: DebateRound[];
   private round = 0;
+  private readonly baseLabel: string;
 
   constructor(cfg: DebateCardsConfig) {
     let max = 0;
     for (let i = 0; i < cfg.rounds.length; i++) max = Math.max(max, cfg.rounds[i].cards.length);
     super('cards', cfg.label, new Array<string>(max).fill(''));
     this.rounds = cfg.rounds;
+    this.baseLabel = cfg.label;
     this.state.steps = cfg.rounds.length;
   }
 
@@ -34,7 +40,13 @@ export class DebateCards extends KitBase {
     s.items.length = r.cards.length; s.selected.length = r.cards.length;
     for (let i = 0; i < r.cards.length; i++) { s.items[i] = r.cards[i]; s.selected[i] = false; }
     s.cursor = 0; s.step = this.round; s.progress = this.round / s.steps;
+    s.label = r.prompt ?? this.baseLabel; s.asker = r.asker ?? '';
   }
+
+  /** 지금 라운드의 정답 카드 번호 (테스트·안내용) */
+  get correctIndex(): number { return this.rounds[Math.min(this.round, this.rounds.length - 1)].correct; }
+  /** 지금 라운드 번호 (0부터) */
+  get roundIndex(): number { return this.round; }
 
   protected step(_dt: number, input: KitInput): void {
     const s = this.state, n = s.items.length;

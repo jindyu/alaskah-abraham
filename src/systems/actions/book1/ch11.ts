@@ -1,6 +1,8 @@
 import { PatrolStealth, type VisionCone } from '../kit/patrolStealth';
 import { HoldAction } from '../kit/holdAction';
+import type * as THREE from 'three';
 import type { Rig, Pt } from './rig';
+import { withConeDecals } from './coneDecal';
 import { resultEndSteps } from './scenes';
 
 /**
@@ -26,9 +28,11 @@ export const FIELD_WATCH_FALLBACK: FieldWatchAnchors = {
  *  torches : 추격 1구간(덤불 → 첫 덤불) — 호위병 횃불(guards[1])과 추격로 한가운데 횃불(chasePath[2])
  *  run2    : 추격 2구간(첫 덤불 → 출구) — 추격로 위 두 횃불(chasePath[6]·[5]), 사이 덤불(14,9.5)에서 틈을 본다
  */
-export function ch11Cones(a: FieldWatchAnchors): { watch: VisionCone[]; torches: VisionCone[]; run2: VisionCone[] } {
-  const g1 = a.guards[1], w3 = a.wadi[3], c2 = a.chasePath[2], c5 = a.chasePath[5], c6 = a.chasePath[6];
+export function ch11Cones(a: FieldWatchAnchors): { watch: VisionCone[]; torches: VisionCone[]; run2: VisionCone[]; exposed: VisionCone } {
+  const g1 = a.guards[1], w3 = a.wadi[3], c2 = a.chasePath[2], c3 = a.chasePath[3], c5 = a.chasePath[5], c6 = a.chasePath[6];
   return {
+    // 복수 갈래의 긴 길에만 서는 횃불 (추격로 chasePath[3] — 와디 쪽 먼 덤불로 가는 길을 훑는다)
+    exposed: { x: c3.x, z: c3.z, dir: 1.0, angle: 0.9, range: 4.0, sweep: 0.45, speed: 1.0 },
     watch: [
       { x: w3.x, z: w3.z, dir: -2.18, angle: 0.85, range: 6.5, sweep: 0.4, speed: 1.03 },
       { x: g1.x, z: g1.z, dir: 2.43, angle: 0.75, range: 6.3, sweep: 0.6, speed: 0.85 },
@@ -44,15 +48,33 @@ export function ch11Cones(a: FieldWatchAnchors): { watch: VisionCone[]; torches:
   };
 }
 
+/** 목표 핀·목표 패널 둘째 줄 — 새 문자열 */
+export const CH11_PIN_RIDGE = '능선으로';
+export const CH11_PIN_BUSH = '덤불로';
+export const CH11_PIN_EXIT = '야곱의 장막으로';
+export const CH11_TASK_TRACK = '몸을 낮추고 발자국을 따라 능선까지';
+export const CH11_TASK_RUN = '덤불에서 덤불로, 야곱의 장막 쪽으로';
+
+/**
+ * 추격 길 (10장 esau_heart_2 회수 — 결정적): 복수 다짐이면 와디 쪽 먼 덤불(hideSpots[2])까지 횃불 하나가 더 훑는 긴 길,
+ * 다른 갈래면 가까운 덤불(hideSpots[1])까지 숨어 가는 짧은 길. 숨 참기는 그 덤불에서, 2구간은 거기서 출구까지.
+ */
+export function chaseRoute(revenge: boolean, hide: ReadonlyArray<{ x: number; z: number }>, cones: ReturnType<typeof ch11Cones>): { bush: Pt; legA: VisionCone[]; legB: VisionCone[]; long: boolean } {
+  if (revenge && hide.length > 2) {
+    return { bush: { x: hide[2].x, z: hide[2].z }, legA: [...cones.torches, cones.exposed], legB: [...cones.run2, cones.exposed], long: true };
+  }
+  return { bush: { x: hide[1].x, z: hide[1].z }, legA: cones.torches, legB: cones.run2, long: false };
+}
+
 export function setupCh11(r: Rig): void {
-  const START = r.at('trail_start'), RIDGE = r.at('ridge'), THICKET = r.at('thicket'), BUSH = r.at('hiding_bush'), EXIT = r.at('exit');
+  const START = r.at('trail_start'), RIDGE = r.at('ridge'), THICKET = r.at('thicket'), EXIT = r.at('exit');
   const ENC = r.at('encounter'), WADI = r.at('wadi');
   const garment = r.interaction('see_garment'), king = r.interaction('old_king'), horn = r.interaction('chase_horn'), hide = r.interaction('hide_bush');
   const track = r.kitSpec('track_footprints'), chase = r.kitSpec('chase_escape');
   /** 0 추적 · 1 가죽옷 · 2 늙은 왕 · 3 결과 · 4 덤불로 · 5 숨 참기 · 6 출구로 · 7 끝 */
   let stage = 0;
   const refresh = (): void => {
-    const g = [r.spec.goal.ko, garment.goalText, king.goalText, king.goalText, horn.goalText, hide.goalText, horn.goalText, horn.goalText];
+    const g = [CH11_TASK_TRACK, garment.goalText, king.goalText, king.goalText, horn.goalText, hide.goalText, CH11_TASK_RUN, CH11_TASK_RUN];
     r.goal(g[stage]);
   };
   refresh();
@@ -70,23 +92,29 @@ export function setupCh11(r: Rig): void {
     return a && Array.isArray(a.guards) && a.guards.length > 1 && Array.isArray(a.wadi) && a.wadi.length > 3 && Array.isArray(a.chasePath) && a.chasePath.length > 6
       ? a as FieldWatchAnchors : FIELD_WATCH_FALLBACK;
   })();
-  const { watch, torches, run2 } = ch11Cones(fieldA);
-  const last = new Float64Array([START.x, START.z]);
-  const hidden = (px: number, pz: number): boolean => {
+  const cones = ch11Cones(fieldA);
+  const { watch } = cones;
+  const route = chaseRoute(r.pick('esau_heart_2') !== undefined && r.pick('esau_heart_2') === r.optionTag('esau_heart_2', 0), bushes, cones);
+  const BUSH = route.bush;
+  // 들키면 그 kit 의 마지막 덤불로 — kit 마다 따로 (시작은 그 kit 의 resetX/Z). 옮길 자리는 onReset(x,z) 인자
+  const tp = { x: 0, z: 0 };
+  const back = (x: number, z: number): void => { tp.x = x; tp.z = z; r.teleport(tp); };
+  const hiddenFor = (k: PatrolStealth) => (px: number, pz: number): boolean => {
     for (let i = 0; i < bushes.length; i++) {
       const b = bushes[i], dx = px - b.x, dz = pz - b.z;
-      if (dx * dx + dz * dz <= b.r * b.r) { last[0] = b.x; last[1] = b.z; return true; }
+      if (dx * dx + dz * dz <= b.r * b.r) { k.setCheckpoint(b.x, b.z); return true; }
     }
     return false;
   };
-  const back = (): void => r.teleport({ x: last[0], z: last[1] });
+  const scene = (): THREE.Object3D | null | undefined => r.c?.scene;
 
   // 발자국 추적: 사냥 무리의 경계 (덤불 소리 — 시야 안에서 경계 게이지)
-  const tracking = r.kit('track_footprints', new PatrolStealth({
+  const trackKit = new PatrolStealth({
     label: track.verb, cones: watch, goalX: RIDGE.x, goalZ: RIDGE.z, goalRadius: 2.2, resetX: START.x, resetZ: START.z, onReset: back,
-  }), {
+  });
+  const tracking = r.kit('track_footprints', trackKit, {
     at: START,
-    opts: { mobile: true, speedMul: 0.55, hidden },
+    opts: withConeDecals(trackKit, { mobile: true, speedMul: 0.55, hidden: hiddenFor(trackKit) }, scene),
     feedback: (o) => { if (o === 'miss') { r.sfx('bush_rustle'); r.shake(0.08, 0.15); } else r.sfx('bush_rustle'); },
     done: () => { if (stage === 0) { stage = 1; refresh(); } },
   });
@@ -104,11 +132,12 @@ export function setupCh11(r: Rig): void {
   });
 
   // 추격: 덤불까지 → 숨 참기 → 출구 (8장 순찰 kit 재사용)
-  const legA = r.kit('chase_escape', new PatrolStealth({
-    label: chase.verb, cones: torches, goalX: BUSH.x, goalZ: BUSH.z, goalRadius: 1.4, resetX: THICKET.x, resetZ: THICKET.z, onReset: back,
-  }), {
+  const legAKit = new PatrolStealth({
+    label: chase.verb, cones: route.legA, goalX: BUSH.x, goalZ: BUSH.z, goalRadius: 1.4, resetX: THICKET.x, resetZ: THICKET.z, onReset: back,
+  });
+  const legA = r.kit('chase_escape', legAKit, {
     at: THICKET,
-    opts: { mobile: true, speedMul: 1, hidden },
+    opts: withConeDecals(legAKit, { mobile: true, speedMul: 1, hidden: hiddenFor(legAKit) }, scene),
     feedback: (o) => { if (o === 'miss') { r.sfx('horn_chase'); r.shake(0.12, 0.2); } else r.sfx('bush_rustle'); },
     done: () => { if (stage === 4) { stage = 5; refresh(); } },
   });
@@ -123,18 +152,24 @@ export function setupCh11(r: Rig): void {
       legB.start();
     },
   });
-  const legB = r.kit('chase_escape_run', new PatrolStealth({
-    label: chase.verb, cones: run2, goalX: EXIT.x, goalZ: EXIT.z, goalRadius: 2.6, resetX: BUSH.x, resetZ: BUSH.z, onReset: back,
-  }), {
+  const legBKit = new PatrolStealth({
+    label: chase.verb, cones: route.legB, goalX: EXIT.x, goalZ: EXIT.z, goalRadius: 2.6, resetX: BUSH.x, resetZ: BUSH.z, onReset: back,
+  });
+  const legB = r.kit('chase_escape_run', legBKit, {
     at: BUSH,
-    opts: { mobile: true, speedMul: 0.9, hidden },
+    opts: withConeDecals(legBKit, { mobile: true, speedMul: 0.9, hidden: hiddenFor(legBKit) }, scene),
     feedback: (o) => { if (o === 'miss') { r.sfx('horn_chase'); r.shake(0.1, 0.2); } },
     done: () => {
       if (stage !== 6) return;
       stage = 7;
-      r.ctx.cutscene.play(resultEndSteps(11, r.c), () => r.complete(), 'book1_result_end_11');
+      r.play(resultEndSteps(11, r.c), () => r.complete(), 'book1_result_end_11');
     },
   });
+
+  // 걷는 동안의 목표 핀: 능선 · 숨을 덤불 · 야곱의 장막 쪽 출구
+  r.pin('track_footprints', RIDGE, CH11_PIN_RIDGE, () => stage === 0 && tracking.running());
+  r.pin('chase_escape', BUSH, CH11_PIN_BUSH, () => stage === 4 && legA.running(), 1.4);
+  r.pin('chase_escape_run', EXIT, CH11_PIN_EXIT, () => stage === 6 && legB.running(), 2.4);
 
   r.add(horn.id, WADI, {
     label: () => null, goal: () => false,

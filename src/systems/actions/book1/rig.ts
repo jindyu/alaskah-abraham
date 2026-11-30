@@ -11,8 +11,9 @@ import type { Beat, ChapterSpec, ChoiceOption } from '../../../data/chapterSpec/
 import type { Kit, KitFeedback, KitOutcome } from '../kit/types';
 import { getChapterSpec } from '../../../data/chapterSpec/schema';
 import { availableOptions, choiceById, payoffLines, recordChoice } from '../../../game/choiceLedger';
-import { beatSteps } from '../../scenes/frame';
+import { beatStep, beatSteps } from '../../scenes/frame';
 import { Player } from '../../../entities/player';
+import type { Step } from '../../cutscene/cutscene';
 import { focusBusy, runKit, stopAllKits, stopKit, type KitRunOpts } from './kitDriver';
 import { resultSteps } from './scenes';
 import { noteError } from '../../../core/diagnostics';
@@ -164,6 +165,13 @@ function fromStage(stageId: string, st: Record<string, unknown> | null, name: st
   return null;
 }
 
+/** 대사 패널에서 거둔 줄의 자막 단계 (requeued: 테스트 대역이 같은 줄을 두 번 세지 않게) */
+function requeued(speaker: string | null, text: string, src?: Beat['src'], cite?: string): Step {
+  const st = beatStep({ speaker: speaker ?? undefined, text, en: '', src: src ?? 'story', cite } as Beat) as Step & { requeued?: boolean };
+  st.requeued = true;
+  return st;
+}
+
 /** 완료된 kit 의 결과열 (이어하기·건너뛰기 재생용 — 입력 시각 없이 결과만) */
 const SUCCESS: readonly KitOutcome[] = new Array<KitOutcome>(96).fill('success');
 
@@ -262,10 +270,11 @@ export class Rig {
     return k;
   }
 
-  /** 목표 패널: 장 목표 + 지금 할 일 (+ 진행) */
+  /** 목표 패널: 장 목표 + 지금 할 일 (+ 진행). 지금 할 일이 장 목표와 같으면 둘째 줄을 두지 않는다 (같은 문장 두 번 금지) */
   goal(text: string, cur?: number, total?: number): void {
     const h = this.hud;
-    h.goal = `${this.spec.goal.ko}\n▪ ${bare(text)}`;
+    const task = bare(text);
+    h.goal = task === this.spec.goal.ko ? this.spec.goal.ko : `${this.spec.goal.ko}\n▪ ${task}`;
     h.goalProgress = total ? { current: cur ?? 0, total, label: `${cur ?? 0}/${total}` } : null;
     h.goalFlash = 1.0;
   }
@@ -278,11 +287,49 @@ export class Rig {
     }
   }
 
+  /**
+   * 대사 패널에 떠 있거나 차례를 기다리는 대사(say 로 쌓인 것)를 거둬 자막 단계로 바꾼다 — 자막·결과 장면과 겹치지 않게,
+   * 빠지지도 않게 (kit 를 빨리 끝내면 쌓인 줄이 결과 자막 위에 겹쳐 떴다). 이미 60% 넘게 읽힌 떠 있는 대사는 그대로 내린다.
+   */
+  drainLines(): Step[] {
+    const out: Step[] = [];
+    const h = this.hud as unknown as { activeDialogue?: unknown; dialogueQueue?: unknown };
+    if (!h) return out;
+    const a = h.activeDialogue as { speaker?: string | null; text?: unknown; age?: number; life?: number; src?: Beat['src']; cite?: string } | null | undefined;
+    const q = h.dialogueQueue as Array<{ speaker: string | null; text: string; src?: Beat['src']; cite?: string }> | undefined;
+    const isObj = (v: unknown): boolean => !!v && typeof v === 'object' && typeof (v as { text?: unknown }).text === 'string';
+    if (isObj(a)) {
+      const d = a as { speaker?: string | null; text: string; age?: number; life?: number; src?: Beat['src']; cite?: string };
+      const read = (d.age ?? 0) >= (d.life ?? 1) * 0.6;
+      if (!read) out.push(requeued(d.speaker ?? null, d.text, d.src, d.cite));
+      h.activeDialogue = null;
+    }
+    if (Array.isArray(q)) {
+      for (const e of q) if (e && typeof e.text === 'string') out.push(requeued(e.speaker ?? null, e.text, e.src, e.cite));
+      q.length = 0;
+    }
+    return out;
+  }
+
+  /** 컷신 단계를 재생한다 — 그 앞에 쌓인 대사를 먼저 자막으로 (drainLines) */
+  play(steps: Step[], then: () => void, tag: string): void {
+    const pre = this.drainLines();
+    const all = pre.length ? [...pre, ...steps] : steps;
+    if (all.length === 0) { then(); return; }
+    this.ctx.cutscene.play(all, then, tag);
+  }
+
   /** 대사를 자막(컷신)으로 읽힌 뒤 then (없으면 곧바로) */
   playLines(beats: readonly Beat[] | undefined, then: () => void, tag = `book1_lines_${this.n}`): void {
-    const steps = beatSteps(beats);
-    if (steps.length === 0) { then(); return; }
-    this.ctx.cutscene.play(steps, then, tag);
+    this.play(beatSteps(beats), then, tag);
+  }
+
+  /**
+   * 걸어가는 동안의 목표 핀 (걷기·순찰 kit 가 도는 동안만 — 그 kit 의 도착점에 이름표만 있는 필수 단계).
+   * 누르면 아무 일도 없다 (도착하면 kit 가 스스로 끝난다).
+   */
+  pin(id: string, at: Pt, label: string, active: () => boolean, r = 2.0): Interactable {
+    return this.add(`${id}_pin`, at, { label: () => (active() ? label : null), goal: active, act: () => undefined, r });
   }
 
   /** 앞 장 선택의 회수 대사 (기록된 갈래에 맞는 줄) */
@@ -355,10 +402,11 @@ export class Rig {
     return p instanceof Player ? p : null;
   }
 
-  /** 플레이어를 옮긴다 (Player 일 때만) */
+  /** 플레이어를 옮긴다 (Player 가 아니어도 root.position.set 이 있으면 — 테스트 대역이 옮긴 자리를 본다) */
   teleport(p: Pt): void {
-    const pl = this.player();
-    if (pl) pl.root.position.set(p.x, 0, p.z);
+    const pl = this.player() ?? (this.c?.player as unknown as { root?: { position?: { set?: (x: number, y: number, z: number) => void } } } | undefined);
+    const pos = pl?.root?.position;
+    if (pos && typeof pos.set === 'function') pos.set(p.x, 0, p.z);
   }
 
   /** 효과음 (이어하기 재생 중에는 감싼 audio 가 조용히 넘긴다) */
@@ -373,12 +421,13 @@ export class Rig {
     if (r && typeof r.shake === 'function') r.shake(k, sec);
   }
 
-  /** 결과 장면(WP6)을 재생한 뒤 then (없으면 장을 마친다). 한 번만 */
-  playResult(then?: () => void): void {
+  /** 결과 장면(WP6)을 재생한 뒤 then (없으면 장을 마친다). 한 번만. lead: 결과 장면 첫 자막으로 먼저 읽힐 대사 */
+  playResult(then?: () => void, lead?: readonly Beat[]): void {
     if (this.resultFlag || this.finishedFlag) return;
     this.resultFlag = true;
     const steps = resultSteps(this.n, this.c, this.ctx.getPick);
-    this.ctx.cutscene.play(steps, () => { if (then) then(); else this.complete(); }, `book1_result_${this.n}`);
+    const all = lead && lead.length ? [...beatSteps(lead), ...steps] : steps;
+    this.play(all, () => { if (then) then(); else this.complete(); }, `book1_result_${this.n}`);
   }
 
   /** 장을 마친다 (한 번만): kit 를 모두 내리고, 결과 자리의 층 전환을 하고, 장 흐름에 알린다 */

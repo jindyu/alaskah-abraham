@@ -7,6 +7,7 @@ import { tr } from '../i18n/tr';
 import { avoidPrompt, NARRATION_PX, NARRATION_LINE_H, SPEECH_PX, SPEECH_LINE_H } from './dialogueLayout';
 import { touchClusterTopCss } from './touchControls';
 import { drawPortrait, resolvePortraitKey } from './portraits';
+import { minigameRect } from './hudMinigame';
 
 /** 대사 패널·선택지·자막·시네마틱 제목 그리기 (hud.ts 에서 분리). Hud 의 공개 멤버만 쓴다. */
 
@@ -132,7 +133,14 @@ export function drawDialogue(h: Hud, dt: number): void {
   // 세로 터치 화면은 화자가 있는 대사도 조작부 바로 위에 붙인다 (화면 중간에 떠서 장면을 가리지 않게)
   const dockLow = narration || (h.touch && h.cssH > h.cssW * 1.15);
   if (dockLow) panelY = Math.max(minPanelY, h.h - panelH - 14 - dockBottom(h));
-  panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, Math.max(minPanelY, h.h - panelH - 4 - dockBottom(h)), h.promptRect);
+  const maxPanelY2 = Math.max(minPanelY, h.h - panelH - 4 - dockBottom(h));
+  panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, maxPanelY2, h.promptRect);
+  // 손맛 kit 위젯(먼저 그려짐)도 덮지 않는다 — 위나 아래로 비키고, 둘 다 안 되면 위젯 바로 위로
+  if (h.minigame && minigameRect.h > 0) {
+    const mr = minigameRect;
+    panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, maxPanelY2, mr, 6);
+    if (panelY < mr.y + mr.h + 6 && panelY + panelH > mr.y - 6 && panelX < mr.x + mr.w && panelX + panelW > mr.x) panelY = Math.max(minPanelY, mr.y - panelH - 6);
+  }
 
   // 5) 부드러운 페이드인 / 페이드아웃 및 팝업 애니메이션
   const fadeIn = Math.min(1, d.age / 0.15);

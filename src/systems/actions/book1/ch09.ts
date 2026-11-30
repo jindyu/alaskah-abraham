@@ -1,14 +1,19 @@
 import { HoldAction } from '../kit/holdAction';
-import { SequenceInput } from '../kit/sequenceInput';
+import { TimingBar } from '../kit/timingBar';
 import type { Rig } from './rig';
-import { keepsake } from './scenes';
+import { keepsake, terahDeathSteps } from './scenes';
+import { beatSteps } from '../../scenes/frame';
 
 /**
- * 9장 · 하란 (아브람). 아버지 곁에 서기 → 물 긷기(길게 누르기) → 장막 말뚝(망치 박자 4번) → 세월 → 아버지의 장막(데라의 죽음) →
+ * 9장 · 하란 (아브람). 아버지 곁에 서기 → 물 긷기(길게 누르기) → 장막 말뚝(망치 박자 4번 — 금빛에 맞춰 내리치는 타이밍 판정) → 세월 →
+ * 아버지의 장막(데라의 죽음 — 장면 쪽 createTerahDeathSteps, 없으면 명세 대사) →
  * 돌무지 장례(돌 7개 운반·배치) — 다 쌓으면 8장 pack_keepsake 회수(고른 물건이 무덤 곁에 놓이고 갈래마다 다른 한 줄·소리) →
  * 언덕 위 부르심 → haran_depart 선택(2권이 읽는 두 갈래) → 결과 장면.
  */
 const STONES = 7;
+/** 목표 패널 둘째 줄 (지금 할 일) — 새 문자열 */
+export const CH9_TASK_WATER = '우물에서 물을 긷자';
+export const CH9_TASK_STAKES = '망치 박자에 맞춰 말뚝을 박자';
 
 export function setupCh9(r: Rig): void {
   const c = r.c;
@@ -19,7 +24,7 @@ export function setupCh9(r: Rig): void {
   /** 0 아버지 곁 · 1 물 · 2 말뚝 · 3 세월 · 4 죽음 · 5 돌무지 · 6 부르심 · 7 결과 */
   let stage = 0;
   let stones = 0, carrying = false;
-  const goals = [name.goalText, r.spec.goal.ko, r.spec.goal.ko, years.goalText, death.goalText, cairn.verb, call.goalText, call.goalText];
+  const goals = [name.goalText, CH9_TASK_WATER, CH9_TASK_STAKES, years.goalText, death.goalText, cairn.verb, call.goalText, call.goalText];
   const refresh = (): void => { if (stage === 5) r.goal(goals[5], stones, STONES); else r.goal(goals[stage], Math.min(stage, 6), 6); };
   refresh();
 
@@ -38,11 +43,14 @@ export function setupCh9(r: Rig): void {
     act: () => { if (stage === 1) draw.start(); },
   });
 
-  const hammer = r.kit('drive_stakes', new SequenceInput({ label: stakes.verb, order: [0, 0, 0, 0] }), {
+  // 망치 박자: 왕복하는 표식이 금빛일 때 내리친다 (말뚝 4개). 빗맞으면 망치가 튕기고 같은 말뚝을 다시
+  let driven = 0;
+  const hammer = r.kit('drive_stakes', new TimingBar({ label: stakes.verb, steps: 4, zoneStart: 0.38, zoneEnd: 0.62, period: 1.1 }), {
     at: STAKES,
-    feedback: (o, i) => {
-      if (o !== 'success') return;
-      r.sfx(i >= 3 ? 'wood_stack_logs' : 'stone_altar_stack');
+    feedback: (o) => {
+      if (o !== 'success') { r.sfx('wood_chest_close'); r.burst('impact_dust', STAKES, 0.4, 3); return; }
+      driven++;
+      r.sfx(driven >= 4 ? 'wood_stack_logs' : 'stone_altar_stack');
       r.burst('impact_dust', STAKES, 0.2, 6);
       r.shake(0.06, 0.1);
     },
@@ -62,8 +70,8 @@ export function setupCh9(r: Rig): void {
     act: () => {
       if (stage !== 4) return;
       stage = 5;
-      r.sfx('burial_earth');
-      r.playLines(death.lines, refresh);
+      // 데라의 죽음: 장면 쪽 연출(createTerahDeathSteps — 매장 소리도 장면이 낸다). 실패하면 명세 대사를 자막으로
+      r.play(terahDeathSteps(c, r.ctx.getPick) ?? beatSteps(death.lines), refresh, 'book1_terah_death_9');
       refresh();
     },
   });
@@ -96,7 +104,10 @@ export function setupCh9(r: Rig): void {
         else if (tag === r.optionTag('pack_keepsake', 1)) r.sfx('stone_tomb_roll');
         else if (tag) r.sfx('camel_bells');
         if (tag) r.burst('glory_sparkles', GRAVE, 0.5, 14);
-        r.say(r.payoff('pack_keepsake'));
+        refresh();
+        // 회수 한 줄은 무덤 앞에 멈춰 선 자막으로
+        r.playLines(r.payoff('pack_keepsake'), refresh, 'book1_lines_9_keepsake');
+        return;
       }
       refresh();
     },

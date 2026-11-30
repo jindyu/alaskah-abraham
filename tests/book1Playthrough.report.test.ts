@@ -57,7 +57,7 @@ function playOne(ch: number, picks: Map<string, string>, mode: number): Row {
   for (let n = 0; n < 200 && s.played.completed === 0; n++) {
     const k = activeKits();
     if (k.focus) { solveKit(s, k.focus, false, mode === 1); continue; }
-    const open = [...s.interactions.values()].filter((it) => it.label() !== null);
+    const open = [...s.interactions.values()].filter((it) => it.label() !== null && !it.id.endsWith('_pin')); // 목표 핀은 이름표뿐
     const next = open.find((it) => isGoal(it)) ?? open[0];
     if (next) { go(next.pos()); acts++; next.act(); continue; }
     if (k.mobile) {

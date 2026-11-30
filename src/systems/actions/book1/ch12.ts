@@ -1,5 +1,6 @@
 import { SequenceInput } from '../kit/sequenceInput';
 import type { Rig } from './rig';
+import type { Beat } from '../../../data/chapterSpec/schema';
 import { WalkKit } from './walkKits';
 
 /**
@@ -9,17 +10,21 @@ import { WalkKit } from './walkKits';
  */
 const VERB_SFX = ['stew_eat', 'waterskin_empty', 'foley_cloth_rustle', 'footstep_dirt_01'];
 const STEPS = ['footstep_dirt_01', 'footstep_dirt_02', 'footstep_dirt_03', 'footstep_dirt_04'];
+/** 목표 핀·목표 패널 둘째 줄 — 새 문자열 */
+export const CH12_PIN_POT = '솥으로';
+export const CH12_TASK_WALK = '숨을 고르며 솥까지 걷자';
 
 export function setupCh12(r: Rig): void {
   const START = r.at('walk_start'), POT = r.at('stew_pot');
   const looks = r.interaction('jacob_looks'), eat = r.interaction('eat');
   const weary = r.kitSpec('weary_walk'), verbs = r.kitSpec('four_verbs');
+  const after = (verbs as { afterStep?: ReadonlyArray<{ step: number; payoff?: string; lines?: readonly Beat[] }> }).afterStep ?? [];
   /** 0 걷기 · 1 야곱 앞 · 2 먹기 · 3 네 동사 · 4 결과 */
   let stage = 0;
   let done = 0;
   const flag = new Uint8Array(2); // [쉬는 중이었나, 발소리 번호]
   const refresh = (): void => {
-    if (stage === 0) r.goal(r.spec.goal.ko);
+    if (stage === 0) r.goal(CH12_TASK_WALK);
     else if (stage === 1) r.goal(looks.goalText);
     else r.goal(eat.goalText, done, 4);
   };
@@ -43,15 +48,15 @@ export function setupCh12(r: Rig): void {
     done: () => { if (stage === 0) { stage = 1; refresh(); } },
   });
   walking.start();
+  r.pin('weary_walk', POT, CH12_PIN_POT, () => stage === 0 && walking.running(), 2.2);
 
   r.add(looks.id, POT, {
     label: () => (stage === 1 ? looks.label : null), goal: () => stage === 1, r: 2.2,
     act: () => {
       if (stage !== 1) return;
       stage = 2;
-      const l = looks.lines;
-      // 야곱의 관찰(첫 줄) 뒤 들판의 일(11장 nimrod_strike), 맹세를 청하는 마지막 줄 앞에 에서의 혼잣말(10장 esau_heart_2)
-      const lines = [...l.slice(0, 1), ...r.payoff('nimrod_strike'), ...l.slice(1, l.length - 1), ...r.payoff('esau_heart_2'), ...l.slice(l.length - 1)];
+      // 야곱의 청 · 에서의 대답 (회수 줄은 네 동사 사이로 옮겼다 — kit.four_verbs.afterStep)
+      const lines = looks.lines;
       r.playLines(lines, () => r.choose('esau_oath', (o) => r.playLines(o.lines, refresh)));
       refresh();
     },
@@ -63,6 +68,8 @@ export function setupCh12(r: Rig): void {
       if (o !== 'success') { r.sfx('ui_cancel'); return; }
       done++;
       r.sfx(VERB_SFX[Math.max(0, Math.min(3, i))]);
+      // 동사 뒤 회수 한 줄 (「먹고」 뒤 11장 nimrod_strike, 「마시고」 뒤 10장 esau_heart_2)
+      for (const a of after) if (a.step === i) r.say(a.payoff ? r.payoff(a.payoff) : a.lines);
       r.burst('impact_dust', POT, 0.4, 4);
       refresh();
     },

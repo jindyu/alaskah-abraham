@@ -26,15 +26,16 @@ export function setupCh4(r: Rig): void {
       at,
       feedback: (o) => {
         if (o !== 'success') return;
-        r.sfx('fx_covenant_chime');
+        r.sfx('betrothal_chime');
         r.burst('divine_beam_motes', at, 2.4, 12);
       },
       done: () => {
         if (next !== i) return;
         next = i + 1;
-        r.say(tail);
         refresh();
-        if (next === 3) r.playResult(() => r.choose('star_answer', (o) => r.playLines(o.lines, () => r.complete())));
+        // 마지막 별의 줄은 결과 장면의 첫 자막으로 (바로 앞에 대사 패널로 띄우면 결과 자막과 겹친다)
+        if (next === 3) r.playResult(() => r.choose('star_answer', (o) => r.playLines(o.lines, () => r.complete())), tail);
+        else r.say(tail);
       },
     });
     let begun = false;

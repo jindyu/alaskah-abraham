@@ -5,7 +5,7 @@ import { getChapterSpec } from '../../../data/chapterSpec/schema';
 import { beatSteps } from '../../scenes/frame';
 import { noteError } from '../../../core/diagnostics';
 import * as visuals from '../../scenes/book1/visuals';
-import { createBook1ResultEndSteps, createBook1ResultSteps } from '../../scenes/book1';
+import { createBook1ResultEndSteps, createBook1ResultSteps, createTerahDeathSteps } from '../../scenes/book1';
 
 /**
  * 1권 장 논리(WP5)가 결과 장면·무대 소품(WP6)을 부르는 입구. WP6 계약:
@@ -44,4 +44,14 @@ export function resultSteps(chapter: number, c: SceneContext, getPick: GetPick |
 export function resultEndSteps(chapter: number, c: SceneContext): Step[] {
   try { return createBook1ResultEndSteps(chapter, c); } catch (e) { noteError('book1:resultEndSteps', e); }
   return beatSteps(getChapterSpec(chapter)?.result.endLines);
+}
+
+/**
+ * 9장 데라의 죽음 장면 (WP6 의 createTerahDeathSteps — 실패하면 null: 부른 쪽이 명세 대사로 대신한다).
+ */
+export function terahDeathSteps(c: SceneContext, getPick: GetPick | undefined): Step[] | null {
+  try {
+    const steps = createTerahDeathSteps(c, getPick ?? (() => undefined));
+    return Array.isArray(steps) && steps.length > 0 ? steps : null;
+  } catch (e) { noteError('book1:terahDeathSteps', e); return null; }
 }

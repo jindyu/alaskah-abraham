@@ -23,6 +23,10 @@ export interface KitRunOpts {
   hidden?: (px: number, pz: number) => boolean;
   /** 매 프레임 (kit 가 실제로 돌 때만) — 연속 효과(불꽃이 늘어남 등)용. 할당하지 말 것 */
   onTick?: (dt: number, px: number, pz: number, state: MinigameState) => void;
+  /** kit 가 자리에 걸릴 때 한 번 (시야 원뿔 장식을 짓는 등) */
+  onStart?: () => void;
+  /** kit 가 자리에서 내려갈 때 한 번 (끝남·장 전환·stopAllKits) — onStart 에서 지은 것을 치운다 */
+  onStop?: () => void;
 }
 
 interface Slot {
@@ -46,6 +50,9 @@ let playerRef: { speedMul: number } | null = null;
 let listening = false;
 /** 미니게임 위젯의 칸·패널 (HUD 모듈 — 브라우저에서 리스너를 걸 때 늦게 불러온다: 테스트·순수 모듈이 DOM 을 끌어오지 않게) */
 let tapApi: { minigameHit(x: number, y: number): number; minigameRect: { x: number; y: number; w: number; h: number } } | null = null;
+
+/** 미니게임 칸 API 를 직접 건다 (테스트 — 브라우저에서는 listen() 이 늦게 불러온다) */
+export function setKitTapApi(api: typeof tapApi): void { tapApi = api; }
 
 /** 키 입력 하나를 kit 입력에 반영한다 (창 리스너와 테스트가 같이 쓴다) */
 export function kitKey(code: string, down: boolean, repeat = false): void {
@@ -105,7 +112,9 @@ function listen(): void {
 function active(): boolean { return focus.kit !== null || mobile.kit !== null; }
 
 function clearSlot(s: Slot): void {
+  const stop = s.kit ? s.opts?.onStop : undefined;
   s.kit = null; s.opts = null; s.owner = null; s.sentinel = null; s.armed = false;
+  if (stop) { try { stop(); } catch (e) { noteError('kit:onStop', e); } }
 }
 
 /** 이어하기 카드가 떠 있는 동안 kit 위젯을 내려 둔다 (남은 최대 초). 카드(대사)가 끝나면 풀린다 */
@@ -140,7 +149,10 @@ export function runKit(
   const s = opts.mobile ? mobile : focus;
   hudRef = (env.hud as typeof hudRef) ?? hudRef;
   if (env.player) playerRef = env.player;
+  if (s.kit && s.kit !== kit) clearSlot(s); // 그 자리의 앞 kit 를 치운다 (onStop)
+  const fresh = s.kit !== kit;
   s.kit = kit; s.opts = opts; s.owner = env.owner; s.sentinel = env.sentinel; s.armed = false;
+  if (fresh && opts.onStart) { try { opts.onStart(); } catch (e) { noteError('kit:onStart', e); } }
   if (!kit.running && !kit.done) kit.start();
   syncHud();
   syncSpeed();

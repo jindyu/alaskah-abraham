@@ -31,6 +31,10 @@ export interface Played {
   kitsSeen: Set<Kit>;
   /** kit 판정 바로 그 틱에 효과음이 났나 (판정 수, 그중 같은 틱 효과음 수) */
   judged: number; judgedWithSfx: number;
+  /** 컷신이 시작될 때 대사 패널에 남아 있던 줄 수 (떠 있는 것 + 차례 기다림) — 결과 자막과 겹침 검사 */
+  pendingAtCut: Array<{ tag: string; pending: number }>;
+  /** 장 논리가 플레이어를 옮긴 자리 (들켜서 되돌아감 등) */
+  teleports: Array<{ x: number; z: number }>;
 }
 
 let sm: StageManager | null = null;
@@ -48,17 +52,28 @@ export interface Setup {
   stage: StageInfo;
   hud: any;
   picks: Map<string, string>;
+  /** 장면 컨텍스트의 scene (시야 장식 등이 붙는 곳) */
+  scene: THREE.Scene;
 }
 
 /** 장 하나를 세운다 (무대를 새로 불러오고 장 논리를 건다) */
-export function setupChapter(ch: number, picks: Map<string, string>, policy: Policy = () => 0): Setup {
+export function setupChapter(ch: number, picks: Map<string, string>, policy: Policy = () => 0, opt: { player?: unknown } = {}): Setup {
   stopAllKits();
   const stage = stageManager().loadStage(BOOK1_CHAPTER_STAGES[ch] as StageId);
-  const played: Played = { lines: [], sfx: [], particles: [], shakes: 0, choices: [], cutTags: [], completed: 0, frameShifts: [], kitsSeen: new Set(), judged: 0, judgedWithSfx: 0 };
+  const played: Played = { lines: [], sfx: [], particles: [], shakes: 0, choices: [], cutTags: [], completed: 0, frameShifts: [], kitsSeen: new Set(), judged: 0, judgedWithSfx: 0, pendingAtCut: [], teleports: [] };
+  const dialogueQueue: Array<{ speaker: string | null; text: string }> = [];
   const store: Record<string | symbol, unknown> = {
     picks,
     minigame: null,
-    toast(_k: string, _i: unknown, text: string) { played.lines.push(text); },
+    // 대사 패널: 떠 있는 대사는 시간이 흐르지 않는 대역이라 사라지지 않는다 — 다음 줄은 차례를 기다린다 (Hud.toast queue 와 같은 규칙)
+    activeDialogue: null,
+    dialogueQueue,
+    toast(_k: string, _i: unknown, text: string, _c?: number, _l?: number, queue?: boolean) {
+      played.lines.push(text);
+      if (!queue) return;
+      if (store.activeDialogue || dialogueQueue.length) dialogueQueue.push({ speaker: null, text });
+      else store.activeDialogue = { speaker: null, text, age: 0, life: 3 };
+    },
     showDialogue(sp: string | null, text: string) { played.lines.push(sp ? `${sp}: ${text}` : text); },
     celebrate() {}, unlockCodex() { return true; },
     showChoice(prompt: string, opts: Array<{ text: string }>, cb: (i: number) => void) {
@@ -75,16 +90,19 @@ export function setupChapter(ch: number, picks: Map<string, string>, policy: Pol
     running: false,
     play(steps: Array<Record<string, any>>, onDone?: () => void, tag?: string) {
       played.cutTags.push(tag ?? '');
+      played.pendingAtCut.push({ tag: tag ?? '', pending: dialogueQueue.length + (store.activeDialogue ? 1 : 0) });
       for (const s of steps) {
+        if (s.requeued) continue; // 대사 패널에서 거둔 줄 — 이미 셌다
         if (typeof s.caption === 'string' && s.caption) played.lines.push(s.speaker ? `${s.speaker}: ${s.caption}` : s.caption);
       }
       onDone?.();
     },
   };
+  const scene = new THREE.Scene();
   const sceneCtx = new Proxy({
-    stageManager: stageManager(), hud, audio, particles, scene: new THREE.Scene(),
+    stageManager: stageManager(), hud, audio, particles, scene,
     renderer: { shake: () => { played.shakes++; } },
-    player: { root: { position: { x: 0, y: 0, z: 0, set() {} }, visible: true } },
+    player: opt.player ?? { root: { position: { x: 0, y: 0, z: 0, set(x: number, _y: number, z: number) { played.teleports.push({ x, z }); } }, visible: true } },
     setCameraFocus: () => undefined,
   } as Record<string, unknown>, { get: (t, p) => (p in t ? t[p as string] : universal()) });
   const frame = { shift: (to: string) => { played.frameShifts.push(to); return true; } };
@@ -95,7 +113,7 @@ export function setupChapter(ch: number, picks: Map<string, string>, policy: Pol
     getPick: (id) => picks.get(id), setPick: (id, t) => { picks.set(id, t); },
     onBook1Complete: () => { played.completed++; },
   });
-  return { interactions, played, stage, hud, picks };
+  return { interactions, played, stage, hud, picks, scene };
 }
 
 const DT = 1 / 30;
@@ -138,10 +156,20 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false)
         if (st.step < st.steps) kitKey(`Digit${st.step + 1}`, true);
         else kitKey('Enter', true);
         break;
-      case 'cards':
-        if (!missed) { kitKey('Digit1', true); missed = true; } // 불 — 늘 틀린 카드
-        else kitKey(`Digit${Math.min(9, st.step + 2)}`, true);
+      case 'cards': {
+        const right = (kit as unknown as { correctIndex: number }).correctIndex;
+        if (!missed) { kitKey(`Digit${right === 0 ? 2 : 1}`, true); missed = true; } // 일부러 틀린 카드 한 번
+        else kitKey(`Digit${right + 1}`, true);
         break;
+      }
+      case 'rhythm': {
+        // 짧게: 누르고 다음 틱에 뗌 · 길게: 다 찰 때까지 누름 (박자 사이 쉼은 짧게)
+        const long = st.longs[st.cursor];
+        if (!missed) { kitKey('KeyE', true); if (f % 30 === 29) { kitKey('KeyE', false); } if (st.flash === 'miss') missed = true; break; }
+        if (long) kitKey('KeyE', true);
+        else if (f % 2 === 0) kitKey('KeyE', true); else kitKey('KeyE', false);
+        break;
+      }
       case 'stealth': break;
     }
     tickBook1Kits(DT, px, pz, false);
@@ -155,7 +183,8 @@ export function playChapter(s: Setup, opts: { missFirst?: boolean } = {}): void 
   for (let n = 0; n < 200 && s.played.completed === 0; n++) {
     const k = activeKits();
     if (k.focus) { solveKit(s, k.focus, false, opts.missFirst); continue; }
-    const open = [...s.interactions.values()].filter((it) => it.label() !== null);
+    // 목표 핀(…_pin)은 이름표만 있다 — 누를 것이 아니다 (걷기 kit 는 아래에서 푼다)
+    const open = [...s.interactions.values()].filter((it) => it.label() !== null && !it.id.endsWith('_pin'));
     const next = open.find((it) => isGoal(it)) ?? open[0];
     if (next) { next.act(); continue; }
     if (k.mobile) { solveKit(s, k.mobile, true, opts.missFirst); continue; }

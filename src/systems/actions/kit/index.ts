@@ -7,3 +7,4 @@ export { SequenceInput, type SequenceConfig } from './sequenceInput';
 export { SlotPicker, type SlotPickerConfig } from './slotPicker';
 export { DebateCards, type DebateCardsConfig, type DebateRound } from './debateCards';
 export { PatrolStealth, type PatrolStealthConfig, type VisionCone } from './patrolStealth';
+export { RhythmInput, type RhythmConfig } from './rhythmInput';
