@@ -49,22 +49,30 @@ function run(steps: Step[]): string[] {
 }
 
 describe('시간층 색 보정과 배지', () => {
-  it('장을 차례로 지나면 배지는 층이 앞 장과 달라질 때만 뜨고, 색 보정은 장마다 입힌다', () => {
+  it('장을 차례로 지나면 배지는 층이 바뀌거나 같은 층에서 자리가 바뀔 때만 뜨고(그 장의 frameBadge), 색 보정은 장마다 입힌다', () => {
     const hud = makeHud();
     const r = makeRenderer();
     const f = new FrameNarrative({ renderer: r, hud });
     const changedAt: number[] = [];
+    const badgeAt: number[] = [];
     for (let ch = 0; ch < 13; ch++) {
       const res = f.enterChapter(1, ch, { instant: ch === 0 });
       if (res.changed) changedAt.push(ch);
+      if (res.badge) badgeAt.push(ch);
       if (ch === 8) { expect(f.layer, '8장은 장막 막간(현재)으로 들어선다').toBe('present'); f.shift('memory'); }
     }
     // 0 현재 · 1 전설 · 2 기억 · 8 막간(현재) · 10 현재 — 3~7, 9, 11, 12 는 같은 층
     expect(changedAt).toEqual([0, 1, 2, 8, 10]);
+    // 같은 층이라도 자리가 바뀌면(9 하란 · 11 들판 · 12 야곱의 장막) 그 장의 배지 — 장막 배지가 남지 않는다
+    expect(badgeAt).toEqual([0, 1, 2, 8, 9, 10, 11, 12]);
+    const b = (ch: number) => getChapterSpec(ch)!.frameBadge.ko;
     expect(hud.badges).toEqual([
-      '그날 밤 · 아브라함의 장막', '아브라함이 셈에게서 들은 이야기', '아브라함의 기억 · 갈대아 우르',
-      '그날 밤 · 아브라함의 장막', '아브라함의 기억 · 갈대아 우르', '그날 밤 · 아브라함의 장막',
+      b(0), b(1), b(2),
+      b(0), b(8), // 8장 막간(장막, 현재) → 본 무대(기억)
+      b(9), b(10), b(11), b(12),
     ]);
+    expect(b(11)).not.toBe(b(0));
+    expect(b(12)).not.toBe(b(0));
     expect(r.grades.length).toBe(13 + 1);
     expect(r.grades[0]).toEqual(['present', 0]); // 판을 연 첫 불러오기는 바로
     expect(r.grades[1][1]).toBeGreaterThan(0); // 이후는 짧게 넘어간다

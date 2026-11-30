@@ -7,7 +7,8 @@ import { tr } from '../../../i18n/tr';
  * 액자 구조(1권)의 시간층 — 현재(장막) · 전설(전해 들은 옛일) · 기억(아브라함의 회상). docs/BOOK1_PLAN.md §1.2.
  *
  * 장을 불러올 때 장 흐름(chapterFlow)이 enterChapter 를 불러 그 장의 색 보정 프리셋을 입히고,
- * 시간층이 앞 장과 달라졌을 때만 작은 액자 배지를 잠깐 띄운다 (늘 떠 있는 배지는 없다).
+ * 시간층이 앞 장과 달라졌거나 같은 층이라도 자리(장의 frameBadge — 예: 장막 → 들판 → 야곱의 장막)가 바뀌었을 때만
+ * 작은 액자 배지를 잠깐 띄운다 (늘 떠 있는 배지는 없다).
  * 장 안에서 층이 바뀌는 자리(명세의 layerShift — 0장 모래판, 1장 결과)는 장 논리(WP5)가 shift 를 부른다.
  */
 
@@ -46,8 +47,10 @@ export function layerBadge(layer: FrameLayer, spec?: ChapterSpec): Bilingual {
 export interface FrameEnter {
   from: FrameLayer | null;
   to: FrameLayer | null;
-  /** 층이 앞 장과 달라졌나 (배지를 띄웠나) */
+  /** 층이 앞 장과 달라졌나 (전환 연출을 붙이나) */
   changed: boolean;
+  /** 배지를 띄웠나 (층이 바뀌었거나, 같은 층에서 자리가 바뀜) */
+  badge: boolean;
 }
 
 export class FrameNarrative {
@@ -55,6 +58,8 @@ export class FrameNarrative {
   layer: FrameLayer | null = null;
   /** 지금 장의 명세 (액자 구조가 없는 권이면 null) */
   spec: ChapterSpec | null = null;
+  /** 마지막으로 띄운 배지 문구 (한국어 키) — 같은 층에서 자리가 바뀌었는지 가린다 */
+  private lastBadge: string | null = null;
 
   constructor(private readonly sinks: FrameSinks) {}
 
@@ -69,15 +74,18 @@ export class FrameNarrative {
     const fade = opts.instant ? 0 : FRAME_FADE_SEC;
     if (!spec) {
       this.layer = null;
+      this.lastBadge = null;
       this.grade('none', fade);
-      return { from, to: null, changed: from !== null };
+      return { from, to: null, changed: from !== null, badge: false };
     }
     const to = opts.layer ?? entryLayer(spec);
     this.layer = to;
     this.grade(to, fade);
     const changed = from !== to;
-    if (changed) this.badge(to);
-    return { from, to, changed };
+    // 같은 층이어도 장의 자리 배지가 앞에서 띄운 것과 다르면 (예: 10장 장막 → 11장 들판) 그 장의 배지를 띄운다
+    const placeMoved = !changed && layerBadge(to, spec).ko !== (this.lastBadge ?? '');
+    const badge = changed || placeMoved ? this.badge(to) : false;
+    return { from, to, changed, badge };
   }
 
   /** 장 안에서 층을 바꾼다 (layerShift·막간 끝). 바뀌었으면 배지를 띄우고 true */
@@ -93,6 +101,7 @@ export class FrameNarrative {
   reset(): void {
     this.layer = null;
     this.spec = null;
+    this.lastBadge = null;
     this.grade('none', 0);
   }
 
@@ -100,8 +109,11 @@ export class FrameNarrative {
     this.sinks.renderer?.setGradePreset?.(name, fadeSec);
   }
 
-  private badge(layer: FrameLayer): void {
+  private badge(layer: FrameLayer): boolean {
     const b = layerBadge(layer, this.spec ?? undefined);
-    if (b.ko) this.sinks.hud?.showFrameBadge?.(tr(b.ko));
+    this.lastBadge = b.ko || null;
+    if (!b.ko) return false;
+    this.sinks.hud?.showFrameBadge?.(tr(b.ko));
+    return true;
   }
 }

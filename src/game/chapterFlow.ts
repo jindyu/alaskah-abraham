@@ -11,7 +11,8 @@ import type { ProtagonistId } from '../entities/cast';
 import type { SceneContext } from '../systems/scenes/book1/book1Scenes';
 import { createBook1IntroSteps } from '../systems/scenes/book1/book1Scenes';
 import { createStagingSteps, stagingFor } from '../systems/scenes/staging/chapterStaging';
-import { FrameNarrative, createFrameTransition, createOutroBridgeSteps, createPreludeSteps, entryLayer, frameSpecFor } from '../systems/scenes/frame';
+import { FrameNarrative, createFrameTransition, createOutroBridgeSteps, createPreludeSteps, entryLayer, frameSpecFor, layerBadge } from '../systems/scenes/frame';
+import type { ChapterSpec } from '../data/chapterSpec/schema';
 import type { Step } from '../systems/cutscene/cutscene';
 import { createShechemAltarSteps, createEgyptBorderSteps, createHobahRescueSteps } from '../systems/scenes/book2/book2Scenes';
 import { createStarsCovenantSteps } from '../systems/scenes/book3/book3Scenes';
@@ -21,7 +22,8 @@ import { createSarahMourningSteps } from '../systems/scenes/book6/book6Scenes';
 import { BOOKS } from '../data/books';
 import { getChapterContext } from '../systems/story';
 import { SAFETY_NET_ID } from './guidance';
-import { MINIMAP_LABELS, type Region } from './atmosphere';
+import { MINIMAP_LABELS, setChapterTime, type Region } from './atmosphere';
+import { book1ChapterTime } from './timeOfDay';
 import { sceneKeyFor, type SceneKey } from './chapterRouter';
 import { cancelTimers } from './timers';
 import { toggleChapterSelect } from './panelToggles';
@@ -95,6 +97,25 @@ export interface ChapterFlow {
   cancelScript(): void;
   /** 액자 시간층 (1권). 장 논리가 layerShift 자리에서 frame.shift(to) 를 부른다 */
   readonly frame: FrameNarrative;
+}
+
+/** 장 명세의 소리 선언 (1권). null·'' = 침묵. prelude* 가 없으면 본 장의 값을 쓴다 */
+type SpecAudio = { bgm?: string | null; ambience?: string | null; preludeBgm?: string | null; preludeAmbience?: string | null };
+/** 무대에 깔 소리 (배경음·환경음 — null 이면 끈다) */
+export interface ChapterBed { bgm: string | null; ambience: string | null }
+
+/**
+ * 1권 장의 소리: 장 명세(audio)가 기준이다 — 무대 기본 소리·staging 의 bgm 은 쓰지 않는다.
+ * phase='prelude' 는 막간(8장 장막) — preludeBgm/preludeAmbience 가 있으면(null 포함) 그것, 없으면 본 장의 값.
+ * 1권이 아니거나 명세가 없으면 null (무대 기본 소리).
+ */
+export function chapterBed(spec: ChapterSpec | undefined | null, phase: 'prelude' | 'main' = 'main'): ChapterBed | null {
+  const a = spec?.audio as SpecAudio | undefined;
+  if (!a) return null;
+  const has = (k: keyof SpecAudio): boolean => Object.prototype.hasOwnProperty.call(a, k);
+  const bgm = phase === 'prelude' && has('preludeBgm') ? a.preludeBgm : a.bgm;
+  const ambience = phase === 'prelude' && has('preludeAmbience') ? a.preludeAmbience : a.ambience;
+  return { bgm: bgm || null, ambience: ambience || null };
 }
 
 /** 이 컷신 태그는 장의 도입 연출인가 (이어하기에서 건너뛴다) */
@@ -172,8 +193,16 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     const st = stageManager.loadStage(id as StageId);
     d.applyAtmosphere(st.region, st.id);
     player.root.position.set(st.spawn.x, 0, st.spawn.z);
-    audio.playBgm(st.bgm);
-    audio.playAmbience(st.ambience);
+    playBed(st, 'main');
+  }
+
+  /** 무대의 소리를 깐다: 1권은 장 명세의 소리(침묵 포함), 다른 권은 무대 기본 소리 */
+  function playBed(st: { bgm: string; ambience: string }, phase: 'prelude' | 'main'): void {
+    const bed = state.book === 1 ? chapterBed(frameSpecFor(1, state.chapter), phase) : null;
+    const bgm = bed ? bed.bgm : st.bgm;
+    const amb = bed ? bed.ambience : st.ambience;
+    if (bgm) audio.playBgm(bgm); else audio.stopBgm();
+    if (amb) audio.playAmbience(amb); else audio.stopAmbience();
   }
   chapterLog.onReplayEnd = restoreSavedStage;
 
@@ -312,14 +341,16 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
   }
 
   /** 장의 본 무대를 세운다 (무대·대기·출발점·소리) */
-  function enterStage(id: StageId): ReturnType<StageManager['loadStage']> {
+  function enterStage(id: StageId, phase: 'prelude' | 'main' = 'main'): ReturnType<StageManager['loadStage']> {
     const st = stageManager.loadStage(id);
     d.applyAtmosphere(st.region, st.id);
     player.root.position.set(st.spawn.x, 0, st.spawn.z);
-    audio.playBgm(st.bgm);
-    audio.playAmbience(st.ambience);
+    playBed(st, phase);
     return st;
   }
+
+  /** 1권 연출(staging)의 bgm 은 쓰지 않는다 — 소리는 장 명세가 깐다 (빈 키 = playBgm 이 아무것도 안 함) */
+  function specBgm<T extends { bgm: string }>(s: T): T { return s.bgm ? { ...s, bgm: '' } : s; }
 
   function loadChapterCore(bookIdx: number, chapterIdx: number, forceLoop: boolean): void {
     cancelTimers(); // 이전 장에서 걸어 둔 대사·선택지 지연 실행을 무효화
@@ -353,13 +384,15 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     const spec = frameSpecFor(state.book, state.chapter);
     const prelude = !!spec && !skipIntro && !!spec.prelude?.length && !!spec.preludeStage;
     d.setHero(prelude && spec?.preludeHero ? spec.preludeHero as ProtagonistId : ctx.hero);
+    // 장 시간대 (1권 stageVariant: 밤·저녁 …) — 장의 본 무대에만 덧입힌다 (막간 장막은 장막 고유 조명)
+    setChapterTime(state.book === 1 && spec ? book1ChapterTime(state.chapter, spec.stageVariant) : null, ctx.stageId);
 
-    const stage = enterStage(prelude && spec?.preludeStage ? toStageId(spec.preludeStage) : ctx.stageId);
+    const stage = enterStage(prelude && spec?.preludeStage ? toStageId(spec.preludeStage) : ctx.stageId, prelude ? 'prelude' : 'main');
     hud.goal = ctx.defaultGoal;
 
     // 시간층: 색 보정은 늘, 배지는 층이 앞 장과 달라졌을 때만. 전환 연출은 판을 연 첫 불러오기가 아닐 때만
     const fr = frame.enterChapter(state.book, state.chapter, { instant: boot, layer: spec && !prelude ? spec.frameLayer : undefined });
-    const transition: Step[] = !boot && fr.changed && fr.to ? createFrameTransition(sceneCtx, fr.from, fr.to) : [];
+    const transition: Step[] = !boot && fr.changed && fr.to ? createFrameTransition(sceneCtx, fr.from, fr.to, { title: layerBadge(fr.to, spec).ko }) : [];
     // 대사 기록 화면의 장 머리글
     hud.backlogHeader(bData.chapters[state.chapter]?.title ?? spec?.title ?? '');
 
@@ -378,17 +411,17 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
           if (switched || state.book !== bk || state.chapter !== ch) return;
           switched = true;
           d.setHero(ctx.hero);
-          enterStage(ctx.stageId);
+          enterStage(ctx.stageId, 'main');
           frame.shift(spec.frameLayer, 0);
           setupInteractiveLoop();
         };
         const steps: Step[] = [
           ...transition,
           ...createPreludeSteps(sceneCtx, spec),
-          ...createFrameTransition(sceneCtx, entryLayer(spec), spec.frameLayer),
+          ...createFrameTransition(sceneCtx, entryLayer(spec), spec.frameLayer, { title: spec.frameBadge.ko }),
           { do: toMain },
         ];
-        if (main && main.stage === ctx.stageId) for (const st of createStagingSteps(sceneCtx, main, getPick)) steps.push(st);
+        if (main && main.stage === ctx.stageId) for (const st of createStagingSteps(sceneCtx, specBgm(main), getPick)) steps.push(st);
         // 장면을 통째로 건너뛰어도(skipToEnd) 본 무대로는 옮긴다
         cutscene.play(steps, toMain, `staging_1_${state.chapter}`);
         return;
@@ -401,11 +434,11 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       // 1권의 각 장도 들어올 때 직접 쓴 연출(staging.json)을 먼저 보인다 — 시간층이 바뀌었으면 전환 연출을 앞에 붙인다
       const s = stagingFor(1, state.chapter);
       if (newGameTitle) {
-        const intro = s && s.stage === stage.id ? createStagingSteps(sceneCtx, s, getPick) : [];
+        const intro = s && s.stage === stage.id ? createStagingSteps(sceneCtx, specBgm(s), getPick) : [];
         cutscene.play([...createBook1IntroSteps(sceneCtx), ...intro], undefined, 'book1_intro');
         return;
       }
-      if (s && s.stage === stage.id) cutscene.play([...transition, ...createStagingSteps(sceneCtx, s, getPick)], undefined, `staging_1_${state.chapter}`);
+      if (s && s.stage === stage.id) cutscene.play([...transition, ...createStagingSteps(sceneCtx, specBgm(s), getPick)], undefined, `staging_1_${state.chapter}`);
       else if (transition.length > 0) cutscene.play(transition, undefined, 'frame_transition');
       return;
     }

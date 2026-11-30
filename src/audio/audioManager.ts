@@ -423,6 +423,18 @@ export class AudioManager {
     this.fadeAudio(amb, this.ambTarget(), fadeDuration);
   }
 
+  /** 환경음을 서서히 끈다 (장 명세가 환경음 없음(침묵)을 선언할 때) */
+  stopAmbience(fadeDuration = 1.0): void {
+    if (!this.ambAudio) return;
+    const cur = this.ambAudio;
+    this.currentAmbKey = '';
+    this.fadeAudio(cur, 0, fadeDuration, () => {
+      cur.pause();
+      cur.src = '';
+      if (this.ambAudio === cur) this.ambAudio = null;
+    });
+  }
+
   /** 음량 설정을 바꾼 뒤 부른다: 지금 울리는 배경음·환경음·음성에 바로 반영하고 설정을 저장한다 */
   applyVolumes(): void {
     if (this.bgmAudio && this.currentBgmKey) {

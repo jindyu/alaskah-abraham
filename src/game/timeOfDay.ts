@@ -46,3 +46,92 @@ export function ambientFor(book: number, stageId: string): AmbientKind | null {
   if (stageId === 'beersheba' || stageId === 'hebron_machpelah' || stageId === 'siddim_hobah') return 'trail_dust'; // 마른 땅의 먼지
   return null;
 }
+
+// ── 1권: 장 명세의 stageVariant → 시간대 (docs/BOOK1_PLAN.md §3) ──
+
+/** 장의 시간대. 'day' = 지역 기본(한낮) */
+export type ChapterTime = 'day' | 'night' | 'morning' | 'dawn' | 'dusk';
+
+/** 안개 (없으면 맑게) */
+export interface TimeFog { color: number; density: number }
+
+export interface ChapterTimeOfDay extends TimeOfDay {
+  sky: number;
+  fog: TimeFog | null;
+}
+
+/**
+ * 1권 밤: 달빛 남색 하늘, 차가운 달빛 키라이트, 보랏빛 반구광 + 옅은 남색 안개.
+ * 칠흑이 아니라 지면·인물 윤곽이 읽히는 밝기 (반구광 1.4 — 무대 횃불·화로가 따뜻한 대비를 만든다)
+ */
+const B1_NIGHT: ChapterTimeOfDay = {
+  sky: 0x141f4a, sunColor: 0x9fb4f0, sunIntensity: 1.7, hemiColor: 0x6a78c8, hemiGround: 0x2e3462, hemiIntensity: 1.4,
+  sunPos: [-10, 14, -6], fog: { color: 0x1a2450, density: 0.005 },
+};
+/** 1권 아침 (5장 새벽 디졸브 뒤): 낮게 깔린 따뜻한 햇빛, 맑은 살구빛 하늘 */
+const B1_MORNING: ChapterTimeOfDay = {
+  sky: 0xf2c79a, sunColor: 0xffd8a8, sunIntensity: 2.4, hemiColor: 0xfde6cc, hemiGround: 0x9a7a58, hemiIntensity: 1.5,
+  sunPos: [-14, 8, 8], fog: null,
+};
+/** 1권 새벽 (해 뜨기 직전): 장밋빛 하늘, 약한 빛 */
+const B1_DAWN: ChapterTimeOfDay = {
+  sky: 0xc88a8c, sunColor: 0xffb89a, sunIntensity: 1.8, hemiColor: 0xd8b4c4, hemiGround: 0x5a4a5c, hemiIntensity: 1.4,
+  sunPos: [-14, 6, 8], fog: { color: 0x9a7890, density: 0.004 },
+};
+/** 1권 저녁 (12장 야곱의 장막): 보랏빛 해 질 녘, 낮고 붉은 해 — 화로 불빛이 두드러질 만큼 어둑하게 */
+const B1_DUSK: ChapterTimeOfDay = {
+  sky: 0x5e3a5a, sunColor: 0xff8a50, sunIntensity: 1.5, hemiColor: 0xa88aa8, hemiGround: 0x3e2e3c, hemiIntensity: 1.2,
+  sunPos: [-12, 5, 6], fog: { color: 0x4a3050, density: 0.004 },
+};
+
+/** 시간대 프리셋 ('day' 는 null = 지역 기본) */
+export function chapterTimePreset(time: ChapterTime | null | undefined): ChapterTimeOfDay | null {
+  switch (time) {
+    case 'night': return B1_NIGHT;
+    case 'morning': return B1_MORNING;
+    case 'dawn': return B1_DAWN;
+    case 'dusk': return B1_DUSK;
+    default: return null;
+  }
+}
+
+function timeWord(word: string): ChapterTime | null {
+  if (word.includes('night') || word.includes('midnight')) return 'night';
+  if (word.includes('dusk') || word.includes('evening') || word.includes('sunset')) return 'dusk';
+  if (word.includes('dawn')) return 'dawn';
+  if (word.includes('morning') || word.includes('sunrise')) return 'morning';
+  if (word.includes('day') || word.includes('noon')) return 'day';
+  return null;
+}
+
+/** stageVariant(예: night_roof · night_to_morning · night_streets_east_gate · evening) → 장이 시작하는 시간대 */
+export function variantStartTime(variant: string | null | undefined): ChapterTime | null {
+  if (!variant) return null;
+  const v = variant.toLowerCase();
+  const i = v.indexOf('_to_');
+  return timeWord(i >= 0 ? v.slice(0, i) : v);
+}
+
+/** stageVariant 가 'A_to_B' 꼴이면 장 안에서 넘어갈 시간대 B (예: night_to_morning → morning), 아니면 null */
+export function variantEndTime(variant: string | null | undefined): ChapterTime | null {
+  if (!variant) return null;
+  const v = variant.toLowerCase();
+  const i = v.indexOf('_to_');
+  return i >= 0 ? timeWord(v.slice(i + 4)) : null;
+}
+
+/**
+ * 명세에 stageVariant 가 없을 때의 1권 장별 시간대 (plan §1.3·§3).
+ * 0·1·10장 장막과 11장 들판은 무대 자체가 밤/해 질 녘 조명(atmosphere.ts)이라 여기 두지 않는다.
+ */
+const BOOK1_DEFAULT_TIME: Readonly<Record<number, ChapterTime>> = {
+  4: 'night',  // 첫 부르심: 공방 밤 옥상
+  5: 'night',  // 도끼: 밤 → (결과 장면 디졸브) 아침
+  8: 'night',  // 밤중의 탈출: 우르 밤거리·동문
+  12: 'dusk',  // 그날 저녁 · 야곱의 장막
+};
+
+/** 1권 장의 시작 시간대: 명세의 stageVariant 우선, 없으면 장별 기본. null 이면 무대 기본 조명 */
+export function book1ChapterTime(chapter: number, stageVariant?: string | null): ChapterTime | null {
+  return variantStartTime(stageVariant) ?? BOOK1_DEFAULT_TIME[chapter] ?? null;
+}
