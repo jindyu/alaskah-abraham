@@ -51,11 +51,11 @@ function ch0(c: SceneContext): Step[] {
   const cam = new CamGlide();
   const back = new CamGlide();
   return weave(S.result.lines, {
-    1: [{ do: () => {
-      pose(cast.a.abraham, 'point_accuse');
-      turnTo(cast.a.abraham, T.fx, T.fz);
-    } }],
-    2: [
+    1: [
+      { do: () => {
+        pose(cast.a.abraham, 'point_accuse');
+        turnTo(cast.a.abraham, T.fx, T.fz);
+      } },
       { do: () => {
         fireFlare(c, 1.2);
         sfx(c, 'fire_burst');
@@ -69,7 +69,7 @@ function ch0(c: SceneContext): Step[] {
       } },
       { animate: 1.8, frame: (p: number) => { cam.apply(c, p * p * (3 - 2 * p)); setWallShadowGrowth(c, p); } },
     ],
-    4: [
+    2: [
       { do: () => {
         sfx(c, stingerOf(S));
         pose(cast.a.esau, 'kneel');
@@ -133,15 +133,15 @@ function ch1(c: SceneContext): Step[] {
         pan.apply(c, p * p * (3 - 2 * p));
         if (p < 1 && c.particles) c.particles.emit('desert_dust', T.tx + (T.hx - T.tx) * p, 0.3, T.tz + (T.hz - T.tz) * p, 1);
       } },
+      { do: () => {
+        // 에서는 흩어진 모래를 쓸어 모으고, 아브라함은 화로 쪽으로 몸을 기울인다
+        pose(cast.a.esau, 'kneel');
+        turnTo(cast.a.esau, T.tx, T.tz);
+        pose(cast.a.abraham, 'offer');
+        turnTo(cast.a.abraham, T.hx, T.hz);
+      } },
     ],
-    2: [{ do: () => {
-      // 에서는 흩어진 모래를 쓸어 모으고, 아브라함은 화로 쪽으로 몸을 기울인다
-      pose(cast.a.esau, 'kneel');
-      turnTo(cast.a.esau, T.tx, T.tz);
-      pose(cast.a.abraham, 'offer');
-      turnTo(cast.a.abraham, T.hx, T.hz);
-    } }],
-    4: [
+    2: [
       // 마지막 두 줄은 현재층: 세피아가 빠지며 장막 자연색으로
       ...createFrameTransition(c, 'legend', 'present'),
       { do: () => {
@@ -151,7 +151,7 @@ function ch1(c: SceneContext): Step[] {
         camAt(c, (T.sx + T.tx) * 0.5, 0.9, (T.sz + T.tz) * 0.5 + 1.0, 38, 1.15);
       } },
     ],
-    5: [{ do: () => {
+    3: [{ do: () => {
       pose(cast.a.abraham, 'stand');
       turnTo(cast.a.abraham, cast.a.esau?.root.position.x ?? T.tx, cast.a.esau?.root.position.z ?? T.tz);
     } }],
@@ -203,16 +203,16 @@ function ch2(c: SceneContext): Step[] {
       pose(cast.a.nimrod, 'command');
       sfx(c, 'crowd_cheer');
     } }],
-    2: [
+    1: [
       { do: () => toTerah.set(P.thX, P.thY + 1.4, P.thZ, P.dX - 1.3, 1.2, P.dZ + 0.6).tilt(26, 32) },
       glideStep(c, toTerah, 1.3),
     ],
-    3: [{ do: () => {
+    2: [{ do: () => {
       pose(cast.a.terah, 'kneel');
       sfx(c, 'war_drum_stinger');
       c.renderer.shake(0.12, 0.3);
     } }],
-    4: [
+    3: [
       { do: () => toAbram.set(P.dX - 1.3, 1.2, P.dZ + 0.6, P.dX + 1.3, 1.1, P.dZ + 1.6).tilt(32, 34) },
       glideStep(c, toAbram, 1.1),
       { do: () => {
@@ -260,10 +260,10 @@ function ch3(c: SceneContext, getPick: GetPick): Step[] {
   const terahWalk = track('terah');
   const pull = new CamGlide();
   return weave(S.result.lines, {
-    1: [{ do: () => emote(cast.a.terah, '?') }],
-    2: [{ do: () => emote(cast.a.abram, 'resolve') }],
-    3: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); } }],
-    4: [{ do: () => turnTo(cast.a.abram, I.x, I.z) }],
+    0: [{ do: () => emote(cast.a.abram, 'resolve') }],
+    1: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); } }],
+    // 아브람은 대답하지 않고 신상 쪽으로 돌아선다 (마지막 줄 뒤)
+    2: [{ do: () => turnTo(cast.a.abram, I.x, I.z) }],
   }, [
     { do: () => {
       ensureStage(c, 'ur_workshop');
@@ -364,8 +364,9 @@ function ch5(c: SceneContext, getPick: GetPick): Step[] {
   const grab = track('terah');
   const dolly = new CamGlide();
   return weave(S.result.lines, {
-    1: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); } }],
-    2: [
+    0: [{ do: () => { pose(cast.a.terah, 'point_accuse'); emote(cast.a.terah, 'anger'); } }],
+    // 데라가 두려움에 아들의 손목을 붙잡는다 (마지막 줄 뒤)
+    1: [
       { do: () => aim(cast, grab, L.x + 0.6, 0, L.z + 1.5) },
       walkStep(c, cast, [grab], 0.6, undefined, null),
       { do: () => {
@@ -431,10 +432,11 @@ function ch6(c: SceneContext): Step[] {
         push.set(P.thX, 1.8, (P.thZ + P.dZ) * 0.5, P.thX, P.thY + 1.5, P.thZ + 0.4).tilt(30, 22).framing(1.4, 1.0);
       } },
       glideStep(c, push, 2.6),
+      { do: () => emote(cast.a.nimrod, 'anger') },
     ],
-    1: [{ do: () => emote(cast.a.nimrod, 'anger') }],
-    2: [{ do: () => { sfx(c, 'crowd_murmur'); c.renderer.shake(0.1, 0.3); } }],
-    3: [
+    1: [{ do: () => { sfx(c, 'crowd_murmur'); c.renderer.shake(0.1, 0.3); } }],
+    // 옥으로 끌려 나가는 아브람 (마지막 줄 뒤)
+    2: [
       { do: () => {
         // 호위병 둘이 아브람의 양팔을 잡는다
         aim(cast, seize1, P.dX - 0.6, 0, P.dZ + 0.3);
@@ -562,8 +564,6 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         ab.root.position.set(x, F.py, F.pz);
         if (p < 1 && Math.random() < 0.25 && c.particles) c.particles.emit('inferno_flame', F.px, 1.2, F.pz, 3);
       } },
-    ],
-    3: [
       { do: () => {
         aim(cast, walkOut, F.px, 0, F.pz + 2.7);
         outCam.set(F.px, 1.3, F.pz, F.px, 0.9, F.pz + 2.5).tilt(28, 34);
@@ -578,20 +578,20 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         camAt(c, F.px + 0.2, 0.4, F.pz + 2.9, 46, 1.0);
       } },
     ],
-    4: [
+    3: [
       { do: () => {
         camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.1);
         sfx(c, 'crowd_murmur');
         aim(cast, back, F.sx, F.sy, F.sz - 0.7);
       } },
       walkStep(c, cast, [back], 0.9, undefined, 'cower'),
+      { do: () => {
+        pose(cast.a.nimrod, 'command');
+        emote(cast.a.nimrod, 'anger');
+        c.renderer.shake(0.12, 0.3);
+      } },
     ],
-    6: [{ do: () => {
-      pose(cast.a.nimrod, 'command');
-      emote(cast.a.nimrod, 'anger');
-      c.renderer.shake(0.12, 0.3);
-    } }],
-    7: [
+    4: [
       ...oldManSteps,
       { do: () => {
         pose(cast.a.nimrod, 'point_accuse');
@@ -599,7 +599,7 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         camAt(c, F.sx, F.sy + 1.3, F.sz + 0.4, 24, 1.1);
       } },
     ],
-    9: [
+    5: [
       { do: () => {
         aim(cast, step, F.vx + 0.3, F.vy, F.vz - 0.3); // 관람 난간(x≈vx+0.5) 안쪽
         camAt(c, F.vx + 0.6, F.vy + 1.2, F.vz, 30, 1.1);
@@ -607,33 +607,33 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       walkStep(c, cast, [step], 0.8),
       { do: () => { turnTo(cast.a.terah, F.sx, F.sz); pose(cast.a.terah, 'offer'); } },
     ],
-    10: [
+    6: [
       { do: () => {
         aim(cast, drag1, F.px - 2.0, 0, F.pz + 2.2);
         aim(cast, drag2, F.px - 2.6, 0, F.pz + 2.4);
         dragCam.set(F.vx + 0.6, F.vy + 1.2, F.vz, F.px - 2.2, 1.2, F.pz + 2.3).tilt(28, 28).framing(1.1, 1.2);
       } },
       walkStep(c, cast, [drag1, drag2], 2.0, dragCam),
+      { do: () => {
+        emote(cast.a.haran, '...');
+        turnTo(cast.a.haran, F.px, F.pz + 2.7);
+      } },
     ],
-    11: [{ do: () => {
-      emote(cast.a.haran, '...');
-      turnTo(cast.a.haran, F.px, F.pz + 2.7);
-    } }],
-    12: [{ do: () => turnTo(cast.a.haran, F.sx, F.sz) }],
-    14: [{ do: () => {
+    7: [{ do: () => turnTo(cast.a.haran, F.sx, F.sz) }],
+    8: [{ do: () => {
       // 여기서부터 카메라는 불길 쪽을 보지 않고 데라의 얼굴에 머문다
       const t = cast.a.terah;
       if (t) camAt(c, t.root.position.x + 0.3, F.vy + 1.3, t.root.position.z + 0.2, 36, 1.0);
-    } }],
-    15: [{ do: () => {
+    } }, { do: () => {
       const h = cast.a.haran, g = cast.a.g3;
       if (h) h.root.visible = false;
       if (g) g.root.visible = false;
       sfx(c, 'fire_burst');
       pose(cast.a.terah, 'cower');
     } }],
-    16: [{ do: () => sfx(c, stingerOf(S)) }],
-    17: [{ do: () => { pose(cast.a.terah, 'kneel'); emote(cast.a.terah, '...', 3); } }],
+    9: [{ do: () => sfx(c, stingerOf(S)) }],
+    // 데라는 불 앞에 무릎 꿇은 채 — 서술 대신 3초 정적이 말한다
+    10: [{ do: () => { pose(cast.a.terah, 'kneel'); emote(cast.a.terah, '...', 3); } }],
   }, [
     { do: () => {
       ensureStage(c, 'ur_furnace');
@@ -795,7 +795,8 @@ function ch10(c: SceneContext): Step[] {
   const leave = track('esau');
   const away = new CamGlide();
   return weave(S.result.lines, {
-    1: [
+    // 새벽빛 속에 잠든 할아버지(서술 없이), 에서가 활을 메고 나서다 돌아본다 → 할아버지의 한마디
+    0: [
       { do: () => {
         const e = cast.a.esau;
         pose(e, 'stand');
@@ -804,12 +805,12 @@ function ch10(c: SceneContext): Step[] {
         aim(cast, leave, T.ex + 0.3, 0, T.ez - 0.4);
       } },
       walkStep(c, cast, [leave], 2.6),
+      { do: () => {
+        // 장막 입구에서 한 번 돌아본다
+        turnTo(cast.a.esau, T.sx, T.sz + 1.0);
+        emote(cast.a.esau, '...');
+      } },
     ],
-    2: [{ do: () => {
-      // 장막 입구에서 한 번 돌아본다
-      turnTo(cast.a.esau, T.sx, T.sz + 1.0);
-      emote(cast.a.esau, '...');
-    } }],
   }, [
     { do: () => {
       ensureStage(c, 'abraham_tent');

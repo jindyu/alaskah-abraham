@@ -183,9 +183,9 @@
     {"book": 1, "chapter": 4, "stage": "ur_workshop", "title": {"ko": "제3장 · 하나님의 첫 부르심\n밤하늘 아래서", "en": "Chapter 3 · God's First Calling\nUnder the Night Sky"}, "tilt": 24, "bgm": "bgm_divine_call", "start": [0, 3],
       "beats": [
         {"focus": [0, 5], "sfx": "wood_door_close", "role": "setup", "frameLayer": "memory", "src": "story", "ko": "해 질 녘, 공방의 망치 소리가 그쳤다.", "en": "At sundown the hammering in the workshop stopped.", "hold": 4.0},
-        {"focus": [0, 8], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "아브람은 홀로 지붕에 올랐다. 낮에 깎은 눈들이 아직 눈앞에 어른거렸다.", "en": "Abram climbed onto the roof alone. The eyes he had carved that day still flickered before him.", "hold": 5.3},
+        {"focus": [0, 8], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "아브람은 홀로 공방 마당에 나섰다. 낮에 깎은 눈들이 아직 눈앞에 어른거렸다.", "en": "Abram stepped out alone into the workshop yard. The eyes he had carved that day still hovered before him.", "hold": 5.3},
         {"focus": [0, 6], "role": "setup", "frameLayer": "memory", "src": "story", "speaker": "아브람", "style": "voice", "ko": "왕도 신상도 아니라면… 누가 이 모든 것을 움직입니까.", "en": "If not the king, and not the idols… then who moves all of this?", "hold": 4.6},
-        {"focus": [0, 4], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "지붕 위에서 해와 달과 별을 차례로 오래 바라보자.", "en": "From the roof, gaze long at the sun, the moon, and the stars in turn.", "hold": 4.5}
+        {"focus": [0, 4], "role": "setup", "frameLayer": "memory", "src": "story", "ko": "마당에 서서 해와 달과 별을 차례로 오래 바라보자.", "en": "Stand in the yard and gaze long at the sun, the moon, and the stars in turn.", "hold": 4.5}
       ] },
     {"book": 1, "chapter": 5, "stage": "ur_workshop", "title": {"ko": "제4장 · 도끼\n무너진 우상들", "en": "Chapter 4 · The Axe\nThe Fallen Idols"}, "tilt": 22, "bgm": "bgm_danger_pursuit", "start": [0, 3],
       "beats": [

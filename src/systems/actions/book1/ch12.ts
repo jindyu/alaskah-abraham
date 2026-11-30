@@ -50,8 +50,8 @@ export function setupCh12(r: Rig): void {
       if (stage !== 1) return;
       stage = 2;
       const l = looks.lines;
-      // 야곱의 관찰(둘째 줄) 뒤 들판의 일(11장 nimrod_strike), 맹세를 청하는 마지막 줄 앞에 에서의 혼잣말(10장 esau_heart_2)
-      const lines = [...l.slice(0, 2), ...r.payoff('nimrod_strike'), ...l.slice(2, l.length - 1), ...r.payoff('esau_heart_2'), ...l.slice(l.length - 1)];
+      // 야곱의 관찰(첫 줄) 뒤 들판의 일(11장 nimrod_strike), 맹세를 청하는 마지막 줄 앞에 에서의 혼잣말(10장 esau_heart_2)
+      const lines = [...l.slice(0, 1), ...r.payoff('nimrod_strike'), ...l.slice(1, l.length - 1), ...r.payoff('esau_heart_2'), ...l.slice(l.length - 1)];
       r.playLines(lines, () => r.choose('esau_oath', (o) => r.playLines(o.lines, refresh)));
       refresh();
     },

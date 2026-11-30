@@ -1,6 +1,6 @@
 import { PatrolStealth, type VisionCone } from '../kit/patrolStealth';
 import { HoldAction } from '../kit/holdAction';
-import type { Rig } from './rig';
+import type { Rig, Pt } from './rig';
 import { resultEndSteps } from './scenes';
 
 /**
@@ -9,6 +9,41 @@ import { resultEndSteps } from './scenes';
  * 늙은 왕 → nimrod_strike 선택(물러서려 함은 경외 갈래만) → 결과 장면(실루엣·컷) →
  * 추격 탈출(8장 순찰 kit 재사용): 덤불까지 → 덤불에서 숨 참기(길게 누르기) → 출구 → 맺음 줄 → 장을 마친다.
  */
+/** 무대 앵커 중 시야를 놓는 데 쓰는 것 (esau_field anchors 의 부분) */
+export interface FieldWatchAnchors { guards: Pt[]; wadi: Pt[]; chasePath: Pt[] }
+
+/** 무대 세부가 없을 때(테스트 대역)의 값 — esauField.ts 의 앵커와 같다 */
+export const FIELD_WATCH_FALLBACK: FieldWatchAnchors = {
+  guards: [{ x: 13.9, z: -11.7 }, { x: 13.5, z: -8.7 }, { x: 14.6, z: -16.8 }],
+  wadi: [{ x: -34, z: 8 }, { x: -22, z: 11 }, { x: -12, z: 8 }, { x: -2, z: 12 }],
+  chasePath: [{ x: 11.5, z: -10.5 }, { x: 6, z: -7 }, { x: 0, z: -2 }, { x: -4, z: 3 }, { x: 2, z: 8 }, { x: 8, z: 12 }, { x: 14, z: 14 }, { x: 20, z: 19 }, { x: 26, z: 25 }],
+};
+
+/**
+ * 11장 시야 — 모두 무대 앵커에 놓인다 (호위병 guards, 마른 개울 wadi, 추격로 chasePath). 숨는 덤불 다섯 곳은 어떤 시각에도 시야 밖이고,
+ * 각 구간은 멈춰 서서 틈을 기다려야 지난다 (tests/book1Stages 의 시간 확장 탐색이 검증).
+ *  watch   : 발자국 추적 — 개울 망꾼(wadi[3])이 발자국 길 가운데를, 호위병(guards[1])이 능선 쪽을 훑는다
+ *  torches : 추격 1구간(덤불 → 첫 덤불) — 호위병 횃불(guards[1])과 추격로 한가운데 횃불(chasePath[2])
+ *  run2    : 추격 2구간(첫 덤불 → 출구) — 추격로 위 두 횃불(chasePath[6]·[5]), 사이 덤불(14,9.5)에서 틈을 본다
+ */
+export function ch11Cones(a: FieldWatchAnchors): { watch: VisionCone[]; torches: VisionCone[]; run2: VisionCone[] } {
+  const g1 = a.guards[1], w3 = a.wadi[3], c2 = a.chasePath[2], c5 = a.chasePath[5], c6 = a.chasePath[6];
+  return {
+    watch: [
+      { x: w3.x, z: w3.z, dir: -2.18, angle: 0.85, range: 6.5, sweep: 0.4, speed: 1.03 },
+      { x: g1.x, z: g1.z, dir: 2.43, angle: 0.75, range: 6.3, sweep: 0.6, speed: 0.85 },
+    ],
+    torches: [
+      { x: g1.x, z: g1.z, dir: 2.5, angle: 0.84, range: 5.0, sweep: 0.64, speed: 1.11 },
+      { x: c2.x, z: c2.z, dir: 1.09, angle: 0.72, range: 4.1, sweep: 0.63, speed: 1.13 },
+    ],
+    run2: [
+      { x: c6.x, z: c6.z, dir: -2.6, angle: 0.88, range: 5.6, sweep: 0.41, speed: 1.16 },
+      { x: c5.x, z: c5.z, dir: 0.38, angle: 0.84, range: 4.1, sweep: 0.78, speed: 0.93 },
+    ],
+  };
+}
+
 export function setupCh11(r: Rig): void {
   const START = r.at('trail_start'), RIDGE = r.at('ridge'), THICKET = r.at('thicket'), BUSH = r.at('hiding_bush'), EXIT = r.at('exit');
   const ENC = r.at('encounter'), WADI = r.at('wadi');
@@ -29,6 +64,13 @@ export function setupCh11(r: Rig): void {
     return Array.isArray(hs) && hs.length && typeof hs[0]?.x === 'number' ? hs as Array<{ x: number; z: number; r: number }>
       : [{ x: 8.0, z: -5.5, r: 1.3 }, { x: 1.0, z: 3.0, r: 1.3 }, { x: -5.5, z: 6.0, r: 1.3 }, { x: 14.0, z: 9.5, r: 1.3 }, { x: 4.5, z: -9.5, r: 1.3 }];
   })();
+  const fieldA = ((): FieldWatchAnchors => {
+    const st = (r.c as { stageManager?: { stage?: { esauFieldDetails?: { anchors?: Partial<FieldWatchAnchors> } } } } | undefined)?.stageManager?.stage;
+    const a = st?.esauFieldDetails?.anchors;
+    return a && Array.isArray(a.guards) && a.guards.length > 1 && Array.isArray(a.wadi) && a.wadi.length > 3 && Array.isArray(a.chasePath) && a.chasePath.length > 6
+      ? a as FieldWatchAnchors : FIELD_WATCH_FALLBACK;
+  })();
+  const { watch, torches, run2 } = ch11Cones(fieldA);
   const last = new Float64Array([START.x, START.z]);
   const hidden = (px: number, pz: number): boolean => {
     for (let i = 0; i < bushes.length; i++) {
@@ -40,10 +82,6 @@ export function setupCh11(r: Rig): void {
   const back = (): void => r.teleport({ x: last[0], z: last[1] });
 
   // 발자국 추적: 사냥 무리의 경계 (덤불 소리 — 시야 안에서 경계 게이지)
-  const watch: VisionCone[] = [
-    { x: ENC.x, z: ENC.z, dir: Math.atan2(RIDGE.z - ENC.z, RIDGE.x - ENC.x), angle: 0.7, range: 5.5, sweep: 0.5, speed: 0.7 },
-    { x: WADI.x - 6, z: WADI.z + 9, dir: -0.6, angle: 0.6, range: 5.0, sweep: 0.6, speed: 0.9 },
-  ];
   const tracking = r.kit('track_footprints', new PatrolStealth({
     label: track.verb, cones: watch, goalX: RIDGE.x, goalZ: RIDGE.z, goalRadius: 2.2, resetX: START.x, resetZ: START.z, onReset: back,
   }), {
@@ -66,13 +104,6 @@ export function setupCh11(r: Rig): void {
   });
 
   // 추격: 덤불까지 → 숨 참기 → 출구 (8장 순찰 kit 재사용)
-  const torches: VisionCone[] = [
-    { x: ENC.x - 2, z: ENC.z + 2, dir: Math.atan2(BUSH.z - ENC.z, BUSH.x - ENC.x), angle: 0.7, range: 6, sweep: 0.6, speed: 1.0 },
-    { x: BUSH.x + 6, z: BUSH.z + 3, dir: Math.PI, angle: 0.7, range: 5, sweep: 0.7, speed: 1.2 },
-  ];
-  const run2: VisionCone[] = [
-    { x: EXIT.x - 8, z: EXIT.z - 10, dir: Math.PI / 2, angle: 0.6, range: 5, sweep: 0.8, speed: 0.9 },
-  ];
   const legA = r.kit('chase_escape', new PatrolStealth({
     label: chase.verb, cones: torches, goalX: BUSH.x, goalZ: BUSH.z, goalRadius: 1.4, resetX: THICKET.x, resetZ: THICKET.z, onReset: back,
   }), {

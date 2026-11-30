@@ -37,8 +37,36 @@ export interface UrStage {
   anchors: UrAnchors;
 }
 
-/** 우르 밤거리 (8장 탈출): 동문까지의 길, 두 순찰 경로(왕복 폴리라인), 그늘 숨는 자리 */
+/** 우르 밤거리 (8장 탈출): 동문까지의 길, 두 순찰 경로(왕복 폴리라인), 그늘 숨는 자리 + 공방(3·4·5장) 자리 */
 export interface UrAnchors {
+  /** 공방 안: 신상 깎는 작업대 앞 (3장 눈 깎기) */
+  workbench: Pt;
+  /** 선반 앞 — 작은 신상 3개 앞에 서는 자리 (3장 받침 뒤집기) */
+  idolShelf: Pt;
+  /** 작은 신상 3개가 실제로 놓인 자리 (선반 위, 왼쪽부터) */
+  idols: Pt[];
+  /** 작은 신상 줄 앞에 서는 자리 (5장 도끼 내려치기) */
+  idolRow: Pt;
+  /** 큰 신상이 서 있는 자리 (받침) */
+  bigIdolPedestal: Pt;
+  /** 큰 신상 앞에 서는 자리 (5장 도끼 쥐여 주기) */
+  bigIdolFront: Pt;
+  /** 밀가루 그릇 받침 곁 (5장 제물) */
+  flourBowl: Pt;
+  /** 도끼 걸이 앞 (5장) */
+  axeRack: Pt;
+  /** 공방 문 안쪽 (5장 아침) */
+  workshopDoor: Pt;
+  /** 가게 앞 손님이 서는 자리 (3장) */
+  customerSpot: Pt;
+  /** 4장 옥상 자리. 옥상은 계단·벽이 충돌이라 걸어 오를 수 없다 — 하늘이 트인, 닿을 수 있는 가장 가까운 공방 앞마당 */
+  rooftop: Pt;
+  /** 4장 해·달·별 바라보는 자리 (rooftop 둘레 좌·우·중앙) */
+  rooftopSun: Pt;
+  rooftopMoon: Pt;
+  rooftopStar: Pt;
+  /** 실제 옥상 테라스 중심 (연출·카메라용, 걸을 수 없음) */
+  rooftopTerrace: Pt;
   /** 탈출 시작점 (공방 앞) */
   streetStart: Pt;
   /** 동문 (성벽 틈) 통과 지점 */
@@ -472,6 +500,21 @@ export function buildUrStage(): UrStage {
     root,
     col,
     anchors: {
+      workbench: pt(WX - 2.4, WZ - 1.3),
+      idolShelf: pt(WX - 4.4, WZ - 1.3),
+      idols: [pt(WX - 4.5, WZ - 2.5), pt(WX - 3.5, WZ - 2.5), pt(WX - 2.5, WZ - 2.5)],
+      idolRow: pt(WX - 3.5, WZ - 1.3),
+      bigIdolPedestal: pt(WX, WZ - 2.2),
+      bigIdolFront: pt(WX, WZ - 1.0),
+      flourBowl: pt(WX + 3.2, WZ - 0.5),
+      axeRack: pt(WX + 2.0, WZ),
+      workshopDoor: pt(WX, WZ + 4.0),
+      customerSpot: pt(WX, WZ + 5.2),
+      rooftop: pt(WX, WZ + 6.2),
+      rooftopSun: pt(WX - 2.4, WZ + 6.2),
+      rooftopMoon: pt(WX + 2.4, WZ + 6.2),
+      rooftopStar: pt(WX, WZ + 6.2),
+      rooftopTerrace: pt(WX, WZ),
       streetStart: pt(0, -2.2),
       eastGate: pt(31.5, 3.0),
       streetRoute: pathOf(0, -2.2, 4, 1.5, 12, 3.4, 20, 4, 23.5, 4, 27, 3.6, 31.5, 3.0),

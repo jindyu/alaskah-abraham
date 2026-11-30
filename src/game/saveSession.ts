@@ -14,6 +14,7 @@ import { sessionGet, sessionSet } from './safeStorage';
 import { tr } from '../i18n/tr';
 import type { GameState } from './gameState';
 import { BOOKS } from '../data/books';
+import { holdKitsForCard } from '../systems/actions/book1/kitDriver';
 
 /** 저장에 (권, 장)의 진행 기록(chlog, 항목 1개 이상)이 있나 — 있으면 이어하기가 장 도입을 건너뛴다 (S8) */
 export function hasChapterProgress(loaded: SaveData | null | undefined, book: number, chapter: number): boolean {
@@ -230,6 +231,7 @@ export function resumeFromSave(
   if (hasChapterProgress(loaded, state.book, state.chapter)) {
     const title = BOOKS[state.book]?.chapters[state.chapter]?.title ?? '';
     hud.toast('resume-card', null, resumeCardText(title, currentTask(hud.goal)), 0, RESUME_CARD_SEC);
+    holdKitsForCard(); // 되살린 kit 의 위젯이 카드를 가리지 않게 카드가 끝날 때까지 내려 둔다
     return;
   }
   if (replayed > 0) hud.toast('load', null, `${tr('이어서 시작한다')} ${pos} · ${tr('이 장의 진행을 되살렸다')}`, 0, 6);

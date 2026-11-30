@@ -102,22 +102,15 @@
      "lines": [
       {
        "speaker": "에서",
-       "text": "할아버지, 갈대아 지방에서 살던 얘기 해주세요!",
-       "en": "Grandfather, tell us about when you lived in Chaldea!",
+       "text": "할아버지, 갈대아 얘기 해 주세요!",
+       "en": "Grandfather, tell me about Chaldea!",
        "src": "story",
        "style": "voice"
       },
       {
        "speaker": "아브라함",
-       "text": "우르 이야기를 하려면 한참 거슬러 올라가야 한다. 노아 어른 때까지.",
-       "en": "To tell of Ur, I must go a long way back. All the way to Noah.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브라함",
-       "text": "젊어서 셈 어른께 직접 들은 이야기다. 모래판에 인형을 놓아 보거라.",
-       "en": "I heard it from Shem himself when I was young. Set the figures on the sand table.",
+       "text": "셈 어른께 들은 노아 이야기부터 하마. 인형을 놓아 보거라.",
+       "en": "I will begin with Noah, as Shem told it to me. Set out the figures.",
        "src": "tradition",
        "cite": "야살 9:5-6",
        "style": "voice"
@@ -133,17 +126,10 @@
      "anchor": "sand_table",
      "lines": [
       {
-       "text": "방주에서 나온 노아는 포도나무를 심었고, 그 포도주에 취해 장막 안에 누웠다.",
-       "en": "After leaving the ark, Noah planted a vineyard, drank of its wine, and lay drunk inside his tent.",
+       "text": "노아가 포도주에 취해 누웠다. 함은 떠벌렸고, 셈과 야벳은 덮어 드렸다.",
+       "en": "Noah lay drunk with wine. Ham told of it; Shem and Japheth covered him.",
        "src": "bible",
        "cite": "창 9:20-21",
-       "style": "narration"
-      },
-      {
-       "text": "함은 아버지의 부끄러움을 보고 밖에 알렸고, 셈과 야벳은 뒷걸음쳐 들어가 덮어 드렸다.",
-       "en": "Ham saw his father's shame and told others outside; Shem and Japheth walked in backward and covered him.",
-       "src": "bible",
-       "cite": "창 9:22-23",
        "style": "narration"
       }
      ]
@@ -209,8 +195,8 @@
       },
       {
        "speaker": "아브라함",
-       "text": "나도 어릴 때 그게 이상했다. 그 물음을 품고 자란 아이가 또 있었지.",
-       "en": "I found it strange too, as a boy. There was another child who grew up holding that question.",
+       "text": "그 물음을 품고 자란 아이가 또 있었지.",
+       "en": "There was another child who grew up holding that question.",
        "src": "story",
        "style": "voice"
       }
@@ -221,31 +207,16 @@
    "result": {
     "lines": [
      {
-      "text": "함의 아들은 구스였고, 구스가 니므롯을 낳았다. 그는 세상에 처음 난 용사였다.",
-      "en": "Ham's son was Cush, and Cush fathered Nimrod. He was the first mighty man on the earth.",
+      "text": "구스가 니므롯을 낳았다. 세상에 처음 난 용사였다.",
+      "en": "Cush fathered Nimrod, the first mighty man on earth.",
       "src": "bible",
       "cite": "창 10:6-8",
       "style": "narration"
      },
      {
-      "speaker": "아브라함",
-      "text": "그 아이는 저주와 축복 이야기를 들으며 자랐다. 억울하다 여겼겠지.",
-      "en": "That boy grew up on the tale of the curse and the blessing. He must have thought it unjust.",
-      "src": "tradition",
-      "cite": "야살 7장",
-      "style": "voice"
-     },
-     {
       "speaker": "니므롯",
-      "text": "…나면서부터 종이 되고, 나면서부터 주인이 된다니.",
-      "en": "…Born a servant, born a master?",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "그 하늘의 뜻이라는 것이, 내겐 그저 제비뽑기로밖에 보이지 않는다.",
-      "en": "This \"will of heaven\" looks to me like nothing more than the drawing of lots.",
+      "text": "나면서 종이고 나면서 주인이라니. 하늘의 뜻? 제비뽑기다.",
+      "en": "Born a slave, born a master? The will of heaven is a drawing of lots.",
       "src": "story",
       "style": "voice"
      },
@@ -349,15 +320,8 @@
      "lines": [
       {
        "speaker": "우르 백성",
-       "text": "니므롯! 우리를 지킨 자!",
-       "en": "Nimrod! Our protector!",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "우르 백성",
-       "text": "니므롯! 이 땅의 주인!",
-       "en": "Nimrod! Master of this land!",
+       "text": "니므롯! 우리를 지킨 자, 이 땅의 주인!",
+       "en": "Nimrod! Our protector, lord of this land!",
        "src": "story",
        "style": "voice"
       }
@@ -373,8 +337,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "자, 벽돌을 굽고 역청을 이겨 성읍을 세우자. 그리고 탑을 쌓아 그 꼭대기가 하늘에 닿게 하자.",
-       "en": "Come, let us bake bricks and mix tar and build a city. And let us build a tower whose top reaches the heavens.",
+       "text": "벽돌을 굽자. 꼭대기가 하늘에 닿는 탑을 쌓자.",
+       "en": "Let us bake bricks and build a tower whose top reaches heaven.",
        "src": "bible",
        "cite": "창 11:3-4",
        "style": "voice"
@@ -391,8 +355,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "다시 홍수가 나더라도 물이 닿지 못할 높이로 쌓아, 하늘의 신에게 복수하리라.",
-       "en": "We will build it so high that no flood could reach it, even if the waters rose again, and we will take revenge on the god of heaven.",
+       "text": "홍수가 다시 와도 닿지 못하게. 하늘에 복수하리라.",
+       "en": "So high no flood can reach it. I will take revenge on heaven.",
        "src": "tradition",
        "cite": "요세푸스, 유대 고대사 1.4.2",
        "style": "voice"
@@ -416,15 +380,8 @@
      "lines": [
       {
        "speaker": "우르 백성",
-       "text": "…무슨 말을 하는 거야? 벽돌을 달라니까!",
-       "en": "…What are you saying? I said, give me bricks!",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "우르 백성",
-       "text": "…?! 그게 무슨 소리야, 자네 말을 하나도 모르겠네!",
-       "en": "…?! What do you mean? I can't understand a word you say!",
+       "text": "…뭐라고? 자네 말을 하나도 모르겠네!",
+       "en": "…What? I can't understand a word you say!",
        "src": "story",
        "style": "voice"
       }
@@ -436,31 +393,17 @@
     "lines": [
      {
       "speaker": "여호와",
-      "text": "자, 우리가 내려가서 거기서 그들의 언어를 혼잡하게 하여 서로 알아듣지 못하게 하자.",
-      "en": "Come, let us go down and confuse their language there, so that they cannot understand one another.",
+      "text": "자, 우리가 내려가서 그들의 언어를 혼잡하게 하여 서로 알아듣지 못하게 하자.",
+      "en": "Come, let us go down and confuse their language, so they cannot understand one another.",
       "src": "bible",
       "cite": "창 11:7",
       "style": "voice",
       "voice": "none"
      },
      {
-      "text": "여호와께서 그들을 온 지면에 흩으셨으므로, 사람들이 성읍 건설을 그쳤다.",
-      "en": "The LORD scattered them over the face of the whole earth, and they stopped building the city.",
-      "src": "bible",
-      "cite": "창 11:8",
-      "style": "narration"
-     },
-     {
       "speaker": "니므롯",
-      "text": "…보이지 않는 신이, 나를 이렇게 욕보이는가.",
-      "en": "…Does an unseen god shame me like this?",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "…그렇다면 나는, 보이는 신이 되겠다.",
-      "en": "…Then I will become a god that can be seen.",
+      "text": "보이지 않는 신이 나를 욕보이는가. 그렇다면 내가 보이는 신이 되겠다.",
+      "en": "Does an unseen god shame me so? Then I will become a god that is seen.",
       "src": "story",
       "style": "voice"
      },
@@ -571,22 +514,15 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "데라. 사람들이 흩어지고 있다. 무엇으로 붙잡겠느냐.",
+       "text": "데라. 백성이 흩어진다. 무엇으로 붙잡겠느냐.",
        "en": "Terah. The people are scattering. What will hold them?",
        "src": "story",
        "style": "voice"
       },
       {
-       "speaker": "데라",
-       "text": "…군대로는 부족합니다, 폐하.",
-       "en": "…An army is not enough, Your Majesty.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
        "speaker": "니므롯",
-       "text": "그래. 두려움은 칼로 못 막는다. 더 큰 두려움으로 막는 것이다.",
-       "en": "Yes. Fear cannot be stopped with a sword. It is stopped with a greater fear.",
+       "text": "칼로는 못 막는다. 더 큰 두려움이라야지.",
+       "en": "A sword cannot hold them. Only a greater fear can.",
        "src": "story",
        "style": "voice"
       },
@@ -597,12 +533,6 @@
        "src": "tradition",
        "cite": "야살 9장",
        "style": "voice"
-      },
-      {
-       "text": "광장의 사람들이 하나둘 땅에 엎드리기 시작했다.",
-       "en": "One by one, the people in the square began to fall to the ground.",
-       "src": "story",
-       "style": "narration"
       }
      ]
     }
@@ -635,8 +565,8 @@
        "trait": "courage",
        "lines": [
         {
-         "text": "온 광장이 엎드린 가운데, 한 아이의 머리만 꼿꼿했다.",
-         "en": "The whole square lay prostrate. Only one boy's head stayed upright.",
+         "text": "엎드린 광장에 한 아이의 머리만 꼿꼿했다.",
+         "en": "In the bowing square, one boy's head stayed upright.",
          "src": "story",
          "style": "narration"
         },
@@ -663,8 +593,8 @@
        "trait": "trust",
        "lines": [
         {
-         "text": "아브람은 왕을 보지 않았다. 왕좌 위, 진짜 해가 왕보다 높이 떠 있었다.",
-         "en": "Abram did not look at the king. Above the throne, the real sun hung higher than the king.",
+         "text": "아브람은 왕 대신, 왕좌 위의 진짜 해를 보았다.",
+         "en": "Instead of the king, Abram looked at the real sun above the throne.",
          "src": "story",
          "style": "narration"
         }
@@ -716,8 +646,8 @@
         "엎드림": [
          {
           "speaker": "니므롯",
-          "text": "광장에서 내게 엎드리던 아이로구나. 그 등 밑에 도끼를 숨겼더냐.",
-          "en": "The boy who bowed to me in the square. Were you hiding an axe under that back?",
+          "text": "내게 엎드리던 그 아이로구나. 등 밑에 도끼를 숨겼더냐.",
+          "en": "The boy who bowed to me. Did you hide an axe under that back?",
           "src": "story",
           "style": "voice"
          }
@@ -749,22 +679,15 @@
     "lines": [
      {
       "speaker": "니므롯",
-      "text": "집집마다, 골목마다 내 형상을 세워라.",
-      "en": "In every house and every alley, set up my image.",
+      "text": "집집마다 내 형상을 세워라. 눈뜨면 내 얼굴부터 보게.",
+      "en": "Set up my image in every house. Let mine be the first face they see.",
       "src": "story",
       "style": "voice"
      },
      {
       "speaker": "니므롯",
-      "text": "아이가 눈뜨자마자 보는 첫 얼굴이 내 얼굴이어야 한다.",
-      "en": "The first face a child sees when he opens his eyes must be mine.",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "네가 만들고, 네가 배포하라. 군대 장관 데라. 오늘부로 그 일이 네 본업이다.",
-      "en": "You will make them, and you will distribute them. Terah, commander of the army. From today, that is your business.",
+      "text": "데라, 네가 빚어라. 오늘부터 그것이 네 일이다.",
+      "en": "Terah, you will shape them. From today, that is your work.",
       "src": "story",
       "style": "voice"
      },
@@ -774,13 +697,6 @@
       "en": "…Give the order and it will be done.",
       "src": "story",
       "style": "voice"
-     },
-     {
-      "text": "그날부터 데라의 공방은 왕의 얼굴을 찍어 내는 곳이 되었다.",
-      "en": "From that day Terah's workshop became the place that stamped out the king's face.",
-      "src": "tradition",
-      "cite": "창세기 라바 38:13",
-      "style": "narration"
      }
     ],
     "direction": "니므롯이 왕좌에서 일어나 팔을 들고(command), 데라는 무릎 꿇고 고개를 숙인다(kneel), 아브람은 상자를 든 채 서 있다. 카메라: 왕좌 → 데라 → 아브람 순으로 팬. 효과음: crowd_cheer, war_drum_stinger, 상자 내려놓는 소리(wood_chest_close). 스팅어 fx_ominous_sting."
@@ -872,8 +788,8 @@
      "lines": [
       {
        "speaker": "데라",
-       "text": "이 선반이 다 나가면, 우리 집안이 우르에서 셋째 손가락 안에 든다.",
-       "en": "Once this shelf sells out, our family will rank among the top three in Ur.",
+       "text": "이 선반만 다 나가면, 우리도 우르의 큰 집안이다.",
+       "en": "Sell this shelf and we will be one of the great houses of Ur.",
        "src": "story",
        "style": "voice"
       }
@@ -889,8 +805,8 @@
      "lines": [
       {
        "speaker": "아브람",
-       "text": "받침에 아직 내 손자국이 남아 있다. 이것이 신이라고?",
-       "en": "My handprint is still on the base. And this is a god?",
+       "text": "받침에 내 손자국이 그대로다. 이게 신이라고?",
+       "en": "My handprint is still on its base. This is a god?",
        "src": "story",
        "style": "voice"
       }
@@ -906,8 +822,8 @@
      "lines": [
       {
        "speaker": "나그네",
-       "text": "젊은이, 신을 하나 사러 왔네. 제일 튼튼한 걸로.",
-       "en": "Young man, I've come to buy a god. The sturdiest one you have.",
+       "text": "신을 하나 사러 왔네. 제일 튼튼한 걸로.",
+       "en": "I have come to buy a god. Your sturdiest one.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -996,7 +912,7 @@
        "lines": [
         {
          "speaker": "나그네",
-         "text": "예순이네. 그건 왜 묻나?",
+         "text": "예순이네. 왜 묻나?",
          "en": "Sixty. Why do you ask?",
          "src": "tradition",
          "cite": "창세기 라바 38:13",
@@ -1011,8 +927,8 @@
          "style": "voice"
         },
         {
-         "text": "노인은 얼굴을 붉히더니, 신상을 내려놓고 조용히 돌아갔다.",
-         "en": "The old man flushed, set the idol down, and quietly left.",
+         "text": "노인은 얼굴을 붉히고, 신상을 내려놓고 갔다.",
+         "en": "The old man flushed, set the idol down, and left.",
          "src": "tradition",
          "cite": "창세기 라바 38:13",
          "style": "narration"
@@ -1078,8 +994,8 @@
           "style": "voice"
          },
          {
-          "text": "노인은 품에서 작은 신상을 꺼내, 슬며시 발치에 내려놓았다.",
-          "en": "The old man took a small idol from his robe and quietly set it down at his feet.",
+          "text": "노인이 품에서 신상을 꺼내 슬며시 발치에 내려놓았다.",
+          "en": "The old man drew an idol from his robe and quietly set it at his feet.",
           "src": "story",
           "style": "narration"
          }
@@ -1111,37 +1027,17 @@
     "lines": [
      {
       "speaker": "아브람",
-      "text": "아버지. 저것들은 어제 아침에 진흙이었습니다.",
-      "en": "Father. Those were clay yesterday morning.",
+      "text": "아버지. 어제 진흙이던 것이 오늘 신이 됩니까.",
+      "en": "Father. Can what was clay yesterday be a god today?",
       "src": "story",
       "style": "voice"
      },
      {
       "speaker": "데라",
-      "text": "…그래서?",
-      "en": "…So?",
+      "text": "그 입 다물어라. 여기선 그 말이 곧 반역이다.",
+      "en": "Shut your mouth. Here, those words are treason.",
       "src": "story",
       "style": "voice"
-     },
-     {
-      "speaker": "아브람",
-      "text": "어제 진흙이던 것이 오늘 신이 됩니까.",
-      "en": "Does what was clay yesterday become a god today?",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "데라",
-      "text": "아브람. 그 입 다물어라. 여기서는 그 말이 곧 반역이다.",
-      "en": "Abram. Hold your tongue. Here, those words are treason.",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "text": "아브람은 대답하지 않았다.",
-      "en": "Abram did not answer.",
-      "src": "story",
-      "style": "narration"
      }
     ],
     "direction": "아브람이 깎은 신상을 선반에 올려놓고 돌아서고, 데라가 끌을 내려놓으며 다가선다(point_accuse). 카메라: 선반 신상 얼굴 클로즈 → 두 사람 투샷으로 물러남. 효과음: 끌 내려놓는 소리(foley_jar_place), 선반 삐걱(wood_chest_close). 스팅어 sting_ominous(낮게)."
@@ -1170,8 +1066,8 @@
    "timeBudgetMin": 4,
    "signatureProp": "roof_sky",
    "goal": {
-    "ko": "지붕 위에서 해와 달과 별을 차례로 오래 바라보자.",
-    "en": "From the roof, gaze long at the sun, the moon, and the stars in turn."
+    "ko": "마당에 서서 해와 달과 별을 차례로 오래 바라보자.",
+    "en": "Stand in the yard and gaze long at the sun, the moon, and the stars in turn."
    },
    "introForbidden": [
     "음성",
@@ -1189,8 +1085,8 @@
      "style": "narration"
     },
     {
-     "text": "아브람은 홀로 지붕에 올랐다. 낮에 깎은 눈들이 아직 눈앞에 어른거렸다.",
-     "en": "Abram climbed onto the roof alone. The eyes he had carved that day still flickered before him.",
+     "text": "아브람은 홀로 공방 마당에 나섰다. 낮에 깎은 눈들이 아직 눈앞에 어른거렸다.",
+     "en": "Abram stepped out alone into the workshop yard. The eyes he had carved that day still hovered before him.",
      "src": "story",
      "style": "narration"
     },
@@ -1202,8 +1098,8 @@
      "style": "voice"
     },
     {
-     "text": "지붕 위에서 해와 달과 별을 차례로 오래 바라보자.",
-     "en": "From the roof, gaze long at the sun, the moon, and the stars in turn.",
+     "text": "마당에 서서 해와 달과 별을 차례로 오래 바라보자.",
+     "en": "Stand in the yard and gaze long at the sun, the moon, and the stars in turn.",
      "src": "story",
      "style": "narration"
     }
@@ -1381,8 +1277,8 @@
         "아버지를 생각함": [
          {
           "speaker": "아브라함",
-          "text": "그날 밤 나는 아버지 걱정부터 했다. 그분은 아버지와 함께 떠나게 하셨지.",
-          "en": "That night my first worry was my father. And He let me set out with him.",
+          "text": "그날 밤 나는 아버지 걱정부터 했지.",
+          "en": "That night I thought of my father first.",
           "src": "story",
           "style": "voice"
          }
@@ -1519,8 +1415,8 @@
      "anchor": "offering_table",
      "lines": [
       {
-       "text": "저녁 무렵 한 여인이 고운 밀가루 한 그릇을 신들께 바치라며 두고 갔다.",
-       "en": "Toward evening a woman had left a bowl of fine flour, to be offered to the gods.",
+       "text": "저녁에 한 여인이 신들께 바칠 밀가루를 두고 갔다.",
+       "en": "That evening a woman left flour as an offering to the gods.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "narration"
@@ -1537,15 +1433,8 @@
      "lines": [
       {
        "speaker": "아브람",
-       "text": "…이러면 되겠다.",
-       "en": "…This will do.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "자, 이제 내가 내려칠 건데, 한번 막아봐라.",
-       "en": "Now, I'm going to strike. Try to stop me.",
+       "text": "자, 내려친다. 막아 봐라.",
+       "en": "Here it comes. Stop it if you can.",
        "src": "story",
        "style": "voice"
       }
@@ -1560,22 +1449,8 @@
      "anchor": "idol_row",
      "lines": [
       {
-       "speaker": "아브람",
-       "text": "이얏!",
-       "en": "Hah!",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "도망가 봐라!",
-       "en": "Try to run away!",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "text": "물론, 아무것도 막지 못했고 아무것도 도망치지 못했다.",
-       "en": "Of course, nothing could stop him, and nothing could escape.",
+       "text": "아무것도 막지 못했고, 아무것도 도망치지 못했다.",
+       "en": "Nothing stopped it, and nothing ran away.",
        "src": "story",
        "style": "narration"
       }
@@ -1591,15 +1466,8 @@
      "lines": [
       {
        "speaker": "아브람",
-       "text": "…하나만 남겨두고, 도끼는 이 손에.",
-       "en": "…I'll leave just one, and the axe goes in this hand.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "…네가 한 거다. 그렇게 말해라.",
-       "en": "…You did it. Say that.",
+       "text": "도끼는 네 손에. …네가 한 거다.",
+       "en": "The axe goes in your hand. …You did it.",
        "src": "story",
        "style": "voice"
       }
@@ -1614,22 +1482,9 @@
      "anchor": "workshop_door",
      "lines": [
       {
-       "text": "아침 햇살이 부서진 조각들 위로 들어왔다.",
-       "en": "Morning light fell across the broken pieces.",
-       "src": "story",
-       "style": "narration"
-      },
-      {
        "speaker": "데라",
-       "text": "…이게, 대체…",
-       "en": "…What on earth…",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "데라",
-       "text": "아브람! 이게 어떻게 된 일이냐?",
-       "en": "Abram! What is the meaning of this?",
+       "text": "…이게 대체… 아브람! 무슨 일이냐!",
+       "en": "…What is this… Abram! What happened here!",
        "src": "story",
        "style": "voice"
       }
@@ -1651,32 +1506,24 @@
        "lines": [
         {
          "speaker": "아브람",
-         "text": "제가 음식을 좀 차려 드렸더니,",
-         "en": "I set out some food for them,",
-         "src": "tradition",
-         "cite": "창세기 라바 38:13",
-         "style": "voice"
-        },
-        {
-         "speaker": "아브람",
-         "text": "저희끼리 먼저 먹겠다고 다투다가, 저 큰 녀석이 작은 것들을 죄다 부숴버렸지 뭡니까.",
-         "en": "and they quarreled over who would eat first, and that big one smashed all the little ones to pieces!",
+         "text": "음식을 차렸더니, 큰 녀석이 작은 것들을 다 부쉈습니다.",
+         "en": "I set out food, and the big one smashed all the little ones.",
          "src": "tradition",
          "cite": "창세기 라바 38:13",
          "style": "voice"
         },
         {
          "speaker": "데라",
-         "text": "말도 안 되는 소리! 저것들이 어떻게 스스로 움직인단 말이냐?",
-         "en": "Nonsense! How could those things move by themselves?",
+         "text": "말도 안 된다! 저것들이 어떻게 움직여!",
+         "en": "Nonsense! How could those things move!",
          "src": "tradition",
          "cite": "창세기 라바 38:13",
          "style": "voice"
         },
         {
          "speaker": "아브람",
-         "text": "방금 아버지 입으로, 저것들이 아무것도 아님을 시인하셨습니다.",
-         "en": "Father, you just admitted with your own mouth that they are nothing.",
+         "text": "방금 아버지 입으로 그리 말씀하셨습니다.",
+         "en": "You just said so yourself, Father.",
          "src": "tradition",
          "cite": "창세기 라바 38:13",
          "style": "voice"
@@ -1806,23 +1653,10 @@
     "lines": [
      {
       "speaker": "데라",
-      "text": "…",
-      "en": "…",
+      "text": "내가 믿건 안 믿건, 이건 국법이다!",
+      "en": "Whether I believe or not, this is the law of the land!",
       "src": "story",
       "style": "voice"
-     },
-     {
-      "speaker": "데라",
-      "text": "내가 믿건 안 믿건, 이건 국법이야!",
-      "en": "Whether I believe it or not, this is the law of the land!",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "text": "데라는 니므롯 왕의 분노가 너무도 두려웠다.",
-      "en": "Terah was terribly afraid of King Nimrod's wrath.",
-      "src": "story",
-      "style": "narration"
      }
     ],
     "direction": "밤 → 아침 디졸브. 데라가 문을 열고 들어와 부서진 조각 사이에 멈춰 선다(cower), 아브람은 큰 신상 곁에 선다. 마지막 줄에서 데라가 아브람의 손목을 붙잡는다. 카메라: 도끼를 쥔 큰 신상의 그림자 → 데라 얼굴로 돌리 인. 효과음: wood_door_open, 파편 밟는 소리(footstep_stone), 손목 잡는 소리(foley_rope_tie). 스팅어 sting_ominous."
@@ -1933,16 +1767,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "불에 절하라. 불은 모든 것을 삼킨다.",
-       "en": "Bow to fire. Fire devours everything.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "그렇다면 불을 끄는 물에 절해야지요.",
-       "en": "Then we should bow to water, which puts out fire.",
+       "text": "불에 절하라! 불은 모든 것을 삼킨다.",
+       "en": "Bow to fire! Fire devours all.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -1959,16 +1785,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "좋다, 물에 절하라.",
-       "en": "Very well, bow to water.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "물을 싣고 다니는 구름이 더 크지 않습니까.",
-       "en": "But are not the clouds that carry the water greater?",
+       "text": "물이라? 좋다, 물에 절하라.",
+       "en": "Water? Very well, bow to water.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -1985,16 +1803,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "그럼 구름에 절하라.",
-       "en": "Then bow to the clouds.",
-       "src": "tradition",
-       "cite": "창세기 라바 38:13",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브람",
-       "text": "구름을 흩어 버리는 바람은 어떻습니까.",
-       "en": "And what of the wind that scatters the clouds?",
+       "text": "구름이라… 그럼 구름에 절하라.",
+       "en": "Clouds… then bow to the clouds.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -2019,8 +1829,8 @@
       },
       {
        "speaker": "아브람",
-       "text": "바람을 들이쉬고 내쉬며 견디는 것은 사람입니다.",
-       "en": "It is man who breathes the wind in and out, and endures it.",
+       "text": "그 바람을 숨 쉬며 견디는 것은 사람입니다.",
+       "en": "It is man who breathes that wind and endures it.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -2037,8 +1847,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "틀렸다. 다시 말해 보아라, 공방집 아들아.",
-       "en": "Wrong. Try again, workshop boy.",
+       "text": "틀렸다, 공방집 아들아.",
+       "en": "Wrong, workshop boy.",
        "src": "story",
        "style": "voice"
       }
@@ -2054,8 +1864,8 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "말장난은 그만. 나는 불에 절한다. 네 신더러 거기서 너를 건지라 해라.",
-       "en": "Enough wordplay. I bow to fire. Let your god save you from it.",
+       "text": "말장난은 그만. 나는 불에 절한다.",
+       "en": "Enough wordplay. I bow to fire.",
        "src": "tradition",
        "cite": "창세기 라바 38:13",
        "style": "voice"
@@ -2078,8 +1888,8 @@
        "lines": [
         {
          "speaker": "아브람",
-         "text": "불도 물도 바람도 지으신 분이 계십니다. 그분이 건지십니다.",
-         "en": "There is One who made fire, water and wind. He will save me.",
+         "text": "불도 바람도 지으신 분이 건지십니다.",
+         "en": "The One who made fire and wind will save me.",
          "src": "story",
          "style": "voice"
         }
@@ -2092,8 +1902,8 @@
        "trait": "trust",
        "lines": [
         {
-         "text": "아브람은 입을 다문 채 왕을 마주 보았다. 먼저 눈을 돌린 쪽은 왕이었다.",
-         "en": "Abram faced the king with his mouth shut. It was the king who looked away first.",
+         "text": "먼저 눈을 돌린 쪽은 왕이었다.",
+         "en": "It was the king who looked away first.",
          "src": "story",
          "style": "narration"
         }
@@ -2107,14 +1917,14 @@
        "lines": [
         {
          "speaker": "아브람",
-         "text": "벌은 저 하나에게 내리십시오. 아버지는 왕께 충성하셨습니다.",
-         "en": "Let the punishment fall on me alone. My father has been loyal to you.",
+         "text": "벌은 제게만 내리십시오. 아버지는 충성하셨습니다.",
+         "en": "Punish me alone. My father has been loyal.",
          "src": "story",
          "style": "voice"
         },
         {
-         "text": "데라가 고개를 들었다. 아들의 등이 자기 앞을 막아서 있었다.",
-         "en": "Terah raised his head. His son's back stood between him and the throne.",
+         "text": "데라가 고개를 들었다. 아들의 등이 앞을 막고 있었다.",
+         "en": "Terah looked up. His son's back stood between him and the king.",
          "src": "story",
          "style": "narration"
         }
@@ -2181,31 +1991,17 @@
     "lines": [
      {
       "speaker": "니므롯",
-      "text": "데라.",
-      "en": "Terah.",
+      "text": "데라. 네 아들이 부순 건 흙이 아니다. 나다.",
+      "en": "Terah. What your son broke was not clay. It was me.",
       "src": "story",
       "style": "voice"
      },
      {
       "speaker": "니므롯",
-      "text": "네 아들이 우상을 부순 게 아니야. 내 신하가 나를 부순 것이다.",
-      "en": "Your son did not break the idols. A servant of mine has broken me.",
+      "text": "끌고 가라. 풀무불이다!",
+      "en": "Take him. The furnace!",
       "src": "story",
       "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "여봐라, 아브람을 끌고 가라. 풀무불형이다!",
-      "en": "Guards! Take Abram away. The sentence is the furnace!",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "text": "아브람은 옥에 갇혔고, 성 밖에서는 가마에 불을 지피기 시작했다.",
-      "en": "Abram was thrown into prison, and outside the city they began to stoke the kiln.",
-      "src": "tradition",
-      "cite": "야살 12장",
-      "style": "narration"
      }
     ],
     "direction": "니므롯이 왕좌에서 일어나(command) 데라를 내려다보고, 호위병 둘이 아브람의 양팔을 잡는다(bound). 데라는 무릎이 꺾인다(kneel). 카메라: 니므롯 얼굴로 천천히 밀고 들어간 뒤, 끌려 나가는 아브람 뒷모습으로 컷. 효과음: war_drum_stinger(스팅어), capture_chain_bind, crowd_murmur."
@@ -2353,29 +2149,15 @@
      "lines": [
       {
        "speaker": "니므롯",
-       "text": "아브람.",
-       "en": "Abram.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "니므롯",
-       "text": "네 신이 있다면, 지금 부르거라. 내가 기다려 주마.",
+       "text": "네 신이 있다면 지금 불러라. 기다려 주마.",
        "en": "If you have a god, call him now. I will wait.",
        "src": "story",
        "style": "voice"
       },
       {
        "speaker": "아브람",
-       "text": "…부를 필요 없습니다. 이미 여기 계십니다.",
-       "en": "…There is no need to call. He is already here.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "니므롯",
-       "text": "그래, 그래. 풀무불에 들어갔다가 나오면, 넌 자유다. 하하하!",
-       "en": "Yes, yes. If you go into the furnace and come out, you are free. Ha ha ha!",
+       "text": "부를 필요 없습니다. 이미 여기 계십니다.",
+       "en": "No need to call. He is already here.",
        "src": "story",
        "style": "voice"
       }
@@ -2386,8 +2168,8 @@
    "result": {
     "lines": [
      {
-      "text": "병사들이 아브람을 들어 불 속에 던졌다. 불길이 던진 자들까지 덮쳤다.",
-      "en": "The soldiers lifted Abram and threw him into the fire. The flames swallowed the throwers too.",
+      "text": "아브람이 불 속에 던져졌다. 불길이 던진 자들까지 삼켰다.",
+      "en": "Abram was thrown into the fire. The flames swallowed even those who threw him.",
       "src": "tradition",
       "cite": "야살 12장",
       "style": "narration"
@@ -2395,13 +2177,6 @@
      {
       "text": "사흘 동안 아무도 가마에 다가가지 못했다.",
       "en": "For three days no one could go near the kiln.",
-      "src": "tradition",
-      "cite": "야살 12장",
-      "style": "narration"
-     },
-     {
-      "text": "사흘째, 불 속에서 사람 그림자 하나가 천천히 걷고 있었다.",
-      "en": "On the third day, a single human shadow was walking slowly within the fire.",
       "src": "tradition",
       "cite": "야살 12장",
       "style": "narration"
@@ -2415,20 +2190,6 @@
      },
      {
       "speaker": "니므롯",
-      "text": "하…하…하?",
-      "en": "Ha… ha… ha?",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "아니, 이럴 수가…",
-      "en": "What? How can this be…",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
       "text": "우연이다! 우연이야!",
       "en": "A coincidence! It's a coincidence!",
       "src": "story",
@@ -2436,45 +2197,23 @@
      },
      {
       "speaker": "니므롯",
-      "text": "데라, 이리 나와라.",
-      "en": "Terah, come out here.",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "네 아들이 더 있지 않느냐. 그놈도 같은 신을 믿는지 확인해 보자.",
-      "en": "Don't you have another son? Let's see whether he believes in the same god.",
+      "text": "데라, 네 아들이 하나 더 있지. 그놈도 같은 신을 믿나 보자.",
+      "en": "Terah, you have another son. Let us see if he believes in the same god.",
       "src": "story",
       "style": "voice"
      },
      {
       "speaker": "데라",
-      "text": "폐하, 하란은 이 일과 아무 상관이 없습니다—",
-      "en": "Your Majesty, Haran has nothing to do with this—",
+      "text": "폐하, 하란은 상관없습니다—",
+      "en": "Your Majesty, Haran has nothing to do with—",
       "src": "story",
       "style": "voice"
      },
      {
       "speaker": "니므롯",
-      "text": "끌어내라.",
-      "en": "Drag him out.",
-      "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "니므롯",
-      "text": "너는 누구의 편이냐.",
+      "text": "너는 누구 편이냐.",
       "en": "Whose side are you on?",
       "src": "story",
-      "style": "voice"
-     },
-     {
-      "speaker": "하란",
-      "text": "…아브람이 살아 나왔으니, 아브람의 신이 이긴 거다.",
-      "en": "…Abram came out alive, so Abram's God has won.",
-      "src": "tradition",
-      "cite": "야살 12장",
       "style": "voice"
      },
      {
@@ -2484,12 +2223,6 @@
       "src": "tradition",
       "cite": "야살 12장",
       "style": "voice"
-     },
-     {
-      "text": "그 대답이 믿음이었는지 두려움이었는지, 하란 자신도 몰랐을 것이다.",
-      "en": "Whether that answer was faith or fear, perhaps even Haran did not know.",
-      "src": "story",
-      "style": "narration"
      },
      {
       "text": "하란은 불 속에 던져졌고, 다시 나오지 못했다.",
@@ -2511,12 +2244,6 @@
       "en": "Ha… Haran… Haran, my boy…",
       "src": "story",
       "style": "voice"
-     },
-     {
-      "text": "데라는 그 불 앞에 오래 무릎을 꿇고 있었다. 아무도 그를 일으키지 못했다.",
-      "en": "Terah knelt before that fire for a long time. No one could raise him up.",
-      "src": "story",
-      "style": "narration"
      }
     ],
     "direction": "장미 동산·넷째 사람 없음. 던져지는 순간 화면이 하얗게 타고(flash) 던진 병사 둘이 불길에 휩싸여 쓰러진다(실루엣). 사흘 경과는 하늘색 3단 디졸브. 불 속 그림자 하나가 걷다 걸어 나오고, 끊어진 밧줄이 땅에 떨어지는 클로즈업(시그니처 소품 burned_cords). 니므롯은 뒷걸음질(cower), 하란은 끌려 나와 가마 앞에서 머뭇거린다. 하란의 장면은 불길 쪽을 보지 않고 데라의 얼굴에 머무는 카메라로 처리(비명 녹음 쓰지 않음). 효과음: fire_burst, fire_protection, body_fall, crowd_murmur, 스팅어 sting_grief. 데라의 마지막 줄 뒤 3초 정적."
@@ -2928,8 +2655,8 @@
         ],
         "데라의 끌": [
          {
-          "text": "아브람은 아버지의 끌로 무덤 돌에 두 이름을 새겼다. 데라, 그리고 하란.",
-          "en": "With his father's chisel, Abram carved two names on the grave stone: Terah, and Haran.",
+          "text": "아브람은 아버지의 끌로 무덤 돌에 새겼다. 데라, 그리고 하란.",
+          "en": "With his father's chisel Abram carved the gravestone: Terah, and Haran.",
           "src": "story",
           "style": "narration"
          }
@@ -3189,8 +2916,8 @@
       },
       {
        "speaker": "아브라함",
-       "text": "우르의 지붕에서 들은 그 말씀이었다. 이번엔 아버지의 집이 더해졌지.",
-       "en": "It was the word I had heard on the roof in Ur. This time, my father's house was added.",
+       "text": "우르에서 들은 그 말씀이었다. 이번엔 아버지의 집이 더해졌지.",
+       "en": "It was the word I heard in Ur. This time, my father's house was added.",
        "src": "story",
        "style": "voice"
       }
@@ -3371,37 +3098,23 @@
      "lines": [
       {
        "speaker": "아브라함",
-       "text": "그 불을 지핀 자의 이름은 니므롯이다.",
-       "en": "The one who kindled that fire was named Nimrod.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브라함",
-       "text": "그가 걸친 것은 아담이 입었던 가죽옷이라고도 한다. 그 옷이 그 나라 왕의 상징이지.",
-       "en": "They say what he wore was the garment of skins that Adam had worn. That garment is the sign of that kingdom's king.",
+       "text": "그 불을 지핀 니므롯은 아담의 가죽옷을 입고 다녔지.",
+       "en": "Nimrod, who lit that fire, wore the garment of skins Adam once wore.",
        "src": "tradition",
        "cite": "야살 7장",
        "style": "voice"
       },
       {
        "speaker": "에서",
-       "text": "…그 사람, 아직도 살아있어요?",
+       "text": "…그 사람, 아직 살아 있어요?",
        "en": "…Is that man still alive?",
        "src": "story",
        "style": "voice"
       },
       {
        "speaker": "아브라함",
-       "text": "살아 있다.",
-       "en": "He is alive.",
-       "src": "story",
-       "style": "voice"
-      },
-      {
-       "speaker": "아브라함",
-       "text": "이제는 늙었지, 나처럼. 그래도 아직 들에 사냥을 나간다더구나.",
-       "en": "He is old now, like me. Still, they say he goes out hunting in the fields.",
+       "text": "살아 있다. 늙었지만 아직 들에 사냥을 나간다더구나.",
+       "en": "He is. Old now, but they say he still goes hunting in the fields.",
        "src": "tradition",
        "cite": "야살 27장",
        "style": "voice"
@@ -3552,18 +3265,6 @@
    "result": {
     "lines": [
      {
-      "text": "새벽, 아브라함은 화로 앞에서 눈을 감고 있었다. 잠든 숨소리였다.",
-      "en": "At dawn Abraham sat with his eyes closed before the brazier. He was breathing in sleep.",
-      "src": "story",
-      "style": "narration"
-     },
-     {
-      "text": "에서는 활을 메고 장막을 나섰다. 할아버지를 깨우지 않으려고 발소리를 죽였다.",
-      "en": "Esau slung his bow and left the tent, quieting his steps so as not to wake his grandfather.",
-      "src": "story",
-      "style": "narration"
-     },
-     {
       "speaker": "아브라함",
       "text": "…에서냐. 조심해 다녀오너라.",
       "en": "…Esau? Go carefully, and come back.",
@@ -3662,8 +3363,8 @@
      "anchor": "ridge",
      "lines": [
       {
-       "text": "아담이 입던 가죽옷. 니므롯의 힘이 그 옷에서 나온다고들 했다.",
-       "en": "The garment of skin Adam once wore. People said Nimrod's strength came from it.",
+       "text": "할아버지가 말한 그 옷, 아담의 가죽옷이었다.",
+       "en": "The garment Grandfather spoke of — Adam's garment of skins.",
        "src": "tradition",
        "cite": "야살 7장; 야살 27장",
        "style": "narration"
@@ -3939,8 +3640,8 @@
     ],
     "endLines": [
      {
-      "text": "그는 어둠 속에서 일어나, 절뚝이며 다시 걷기 시작했다. 갈 곳은 하나뿐이었다 — 야곱의 장막.",
-      "en": "He rose from the darkness and began to walk again, limping. There was only one place to go — Jacob's tent.",
+      "text": "그는 절뚝이며 다시 걸었다. 갈 곳은 하나, 야곱의 장막이었다.",
+      "en": "He limped on. There was only one place to go — Jacob's tent.",
       "src": "story",
       "style": "narration"
      }
@@ -4043,35 +3744,23 @@
      "anchor": "stew_pot",
      "lines": [
       {
-       "text": "야곱은 놀라지 않았다. 관찰했다.",
-       "en": "Jacob was not startled. He observed.",
-       "src": "story",
-       "style": "narration"
-      },
-      {
-       "text": "형의 손에 묻은 피, 겨드랑이의 가죽옷, 문밖을 힐끔거리는 눈.",
-       "en": "The blood on his brother's hands, the skin garment under his arm, the eyes glancing toward the door.",
+       "text": "야곱은 형의 손에 묻은 피와 가죽옷을 말없이 보았다.",
+       "en": "Jacob silently took in the blood on his brother's hands and the garment.",
        "src": "story",
        "style": "narration"
       },
       {
        "speaker": "야곱",
-       "text": "형의 장자권으로 내 팥죽을 사드시오.",
-       "en": "Buy my stew with your birthright, brother.",
+       "text": "형의 장자권으로 내 팥죽을 사시오.",
+       "en": "Buy my stew with your birthright.",
        "src": "bible",
        "cite": "창 25:31",
        "style": "voice"
       },
       {
-       "text": "멀리서 말발굽 소리.",
-       "en": "Hoofbeats in the distance.",
-       "src": "story",
-       "style": "narration"
-      },
-      {
        "speaker": "에서",
-       "text": "내가 지금 죽게 생겼는데— 이깟 장자권이 다 무슨 소용이냐. 너 해라!",
-       "en": "I'm about to die here— what good is a birthright to me? Take it!",
+       "text": "내가 죽게 생겼는데 장자권이 무슨 소용이냐. 너 해라!",
+       "en": "I am about to die — what good is a birthright? Take it!",
        "src": "bible",
        "cite": "창 25:32",
        "style": "voice"
@@ -4099,12 +3788,6 @@
        "en": "Jacob gave Esau bread and lentil stew.",
        "src": "bible",
        "cite": "창 25:34",
-       "style": "narration"
-      },
-      {
-       "text": "그는 팥죽을 삼켰다. 삼키면서 문밖을 보았다.",
-       "en": "He swallowed the stew. As he swallowed, he looked toward the door.",
-       "src": "story",
        "style": "narration"
       }
      ]
@@ -4210,8 +3893,8 @@
    "result": {
     "lines": [
      {
-      "text": "성경은 이렇게 적는다. \"에서가 장자의 명분을 가볍게 여겼더라.\"",
-      "en": "Scripture says it this way: \"Thus Esau despised his birthright.\"",
+      "text": "에서가 장자의 명분을 가볍게 여겼더라.",
+      "en": "Esau despised his birthright.",
       "src": "bible",
       "cite": "창 25:34",
       "style": "narration"
@@ -4231,14 +3914,14 @@
       "style": "voice"
      },
      {
-      "text": "그날 저녁 언덕 위 장막에서 무슨 일이 있었는지는, 이 이야기의 끝에서 말하겠다.",
-      "en": "What happened that evening in the tent on the hill will be told at the end of this story.",
+      "text": "그날 저녁 그 장막의 일은, 이 이야기의 끝에서 말하겠다.",
+      "en": "What happened in that tent that evening, I will tell at the end of this story.",
       "src": "story",
       "style": "narration"
      },
      {
-      "text": "이제 시간은 다시 하란으로 돌아간다. 다음 권부터, 아브람이 약속을 따라 걸은 생애가 이어진다.",
-      "en": "Now time turns back to Haran. From the next book, the life Abram walked by following the promise continues.",
+      "text": "이야기는 다시 하란으로 돌아간다. 약속을 따라 걸은 아브람의 생애로.",
+      "en": "The story returns to Haran — to the life Abram walked by the promise.",
       "src": "story",
       "style": "narration"
      }

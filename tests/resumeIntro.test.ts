@@ -12,6 +12,7 @@ import { createChapterFlow } from '../src/game/chapterFlow';
 import { createGameState } from '../src/game/gameState';
 import { ChapterLog, serializeLog, type LogEntry } from '../src/game/chapterLog';
 import { currentTask, hasChapterProgress, resumeCardText, resumeFromSave, RESUME_CARD_SEC } from '../src/game/saveSession';
+import { runKit, activeKits, stopAllKits, tickBook1Kits } from '../src/systems/actions/book1/kitDriver';
 import { cancelTimers } from '../src/game/timers';
 import { BOOKS } from '../src/data/books';
 import type { Step } from '../src/systems/cutscene/cutscene';
@@ -111,5 +112,33 @@ describe('이어하기: 장 도입을 건너뛴다', () => {
     expect(b.played.filter((t) => t?.startsWith('staging_'))).toEqual([]);
     b.flow.loadChapter(2, 3); // 다음 장은 평소대로
     expect(b.played).toContain('staging_2_3');
+  });
+});
+
+describe('이어하기: 카드가 kit 위젯에 가리지 않는다', () => {
+  it('카드가 떠 있는 동안 hud.minigame 은 null, 카드가 끝나면 위젯이 나타난다', () => {
+    stopAllKits();
+    const saved = saveWith(1, 3, [{ k: 'a', id: 'npc_terah' }]);
+    const b = boot(saved, true);
+    const hud: any = { minigame: null, activeDialogue: null };
+    const owner = new Interactions();
+    const sentinel: any = { id: 'kit_sentinel', act() {} };
+    owner.add(sentinel);
+    const kit: any = { running: false, done: false, state: { kind: 'hold' }, start() { this.running = true; }, update() {} };
+    runKit(kit, {}, { hud, player: null, owner, sentinel });
+    expect(hud.minigame).toBe(kit.state);
+    hud.activeDialogue = { text: 'card' }; // resumeFromSave 의 카드
+    const rh: any = b.hud; // 카드 토스트는 makeHud 가 기록
+    resumeFromSave(saved, b.state, b.player as any, b.interactions, b.log, rh);
+    expect(rh.toasts.some((t: { key: string }) => t.key === 'resume-card')).toBe(true);
+    expect(hud.minigame, '카드 직후 위젯은 내려간다').toBeNull();
+    tickBook1Kits(0.016, 0, 0, false);
+    tickBook1Kits(0.016, 0, 0, false);
+    expect(hud.minigame, '카드가 떠 있는 동안 계속 숨김').toBeNull();
+    hud.activeDialogue = null; // 카드 끝
+    tickBook1Kits(0.016, 0, 0, false);
+    expect(hud.minigame).toBe(kit.state);
+    expect(activeKits().focus).toBe(kit);
+    stopAllKits();
   });
 });

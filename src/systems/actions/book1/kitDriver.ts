@@ -41,7 +41,7 @@ const input = createKitInput();
 const K_HELD = 0, K_PRESS = 1, K_RELEASE = 2, K_CONFIRM = 3, K_PICK = 4, K_MOVE = 5, K_TOUCH = 6;
 const keys = new Int8Array(7);
 
-let hudRef: { minigame: MinigameState | null; canvas?: { getBoundingClientRect(): { left: number; top: number; width: number } }; uiW?: number } | null = null;
+let hudRef: { minigame: MinigameState | null; activeDialogue?: unknown; canvas?: { getBoundingClientRect(): { left: number; top: number; width: number } }; uiW?: number } | null = null;
 let playerRef: { speedMul: number } | null = null;
 let listening = false;
 /** 미니게임 위젯의 칸·패널 (HUD 모듈 — 브라우저에서 리스너를 걸 때 늦게 불러온다: 테스트·순수 모듈이 DOM 을 끌어오지 않게) */
@@ -108,10 +108,17 @@ function clearSlot(s: Slot): void {
   s.kit = null; s.opts = null; s.owner = null; s.sentinel = null; s.armed = false;
 }
 
+/** 이어하기 카드가 떠 있는 동안 kit 위젯을 내려 둔다 (남은 최대 초). 카드(대사)가 끝나면 풀린다 */
+let cardHold = 0;
+const CARD_HOLD_MAX = 12;
+
+/** 이어하기 「이어서」 카드를 띄운 직후 부른다 — 카드가 끝날 때까지 되살린 kit 의 위젯을 숨기고 kit 시간도 멈춘다 */
+export function holdKitsForCard(): void { cardHold = CARD_HOLD_MAX; if (hudRef && hudRef.minigame) hudRef.minigame = null; }
+
 function syncHud(): void {
   if (!hudRef) return;
   const k = focus.kit ?? mobile.kit;
-  const next = k ? k.state : null;
+  const next = k && cardHold <= 0 ? k.state : null;
   if (hudRef.minigame !== next) hudRef.minigame = next;
 }
 
@@ -150,6 +157,7 @@ export function stopKit(kit: Kit | null): void {
 
 /** 모든 kit 를 내린다 (장 시작·끝) */
 export function stopAllKits(): void {
+  cardHold = 0;
   clearSlot(focus);
   clearSlot(mobile);
   syncHud();
@@ -176,6 +184,13 @@ function stale(s: Slot): boolean {
 export function tickBook1Kits(dt: number, px: number, pz: number, paused: boolean): void {
   if (stale(focus)) { clearSlot(focus); syncHud(); syncSpeed(); }
   if (stale(mobile)) { clearSlot(mobile); syncHud(); syncSpeed(); }
+  if (cardHold > 0) {
+    cardHold -= dt;
+    if (!hudRef || !hudRef.activeDialogue) cardHold = 0; // 카드(대사)가 끝났다
+    else paused = true;
+    if (cardHold > 0 && hudRef && hudRef.minigame) hudRef.minigame = null;
+    if (cardHold <= 0) { keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0; syncHud(); }
+  }
   const s = focus.kit ? focus : mobile.kit ? mobile : null;
   if (!s || !s.kit) { keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0; return; }
   if (paused) {

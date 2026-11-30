@@ -6,7 +6,7 @@ import type { Beat, ChapterSpec } from '../../../data/chapterSpec/schema';
 import type { SetPick } from '../pickTypes';
 import { availableOptions, choiceById, recordChoice } from '../../../game/choiceLedger';
 import { beatStep, beatSteps, registerPreludeHook } from '../../scenes/frame';
-import type { Rig } from './rig';
+import type { Rig, Pt } from './rig';
 
 /**
  * 8장 · 밤중의 탈출. 막간(장막·에서, 현재층): esau_heart_1 선택 — 막간 컷신 안에서 고른다 (registerPreludeHook).
@@ -65,13 +65,29 @@ registerPreludeHook(8, esauHeartPreludeSteps);
 
 const PACK_CORRECT = [0, 1, 2]; // 물가죽 · 보리 자루 · 장막천
 
+/**
+ * 순찰 시야 (우르 밤거리). 세 병사의 자리는 무대 앵커(patrolA/patrolB 폴리라인 위의 점)이고, 시야는 길을 향한다:
+ *  1) patrolA[1] 큰길 한가운데에서 시작점 쪽(서)을 본다 — 수레 그늘(hideSpots[0])은 시야 밖
+ *  2) patrolB[2] 우물 모퉁이에서 큰길(남)을 훑는다 — 장작더미·가림막 그늘은 시야 밖
+ *  3) patrolA 끝에서 동문(동)을 훑는다 — 항아리 그늘은 시야 밖
+ * 그늘 네 곳은 어떤 시각에도 시야 밖이고, 세 시야가 번갈아 훑으므로 멈춰 서서 틈을 기다려야 지난다 (tests/book1Stages 가 검증).
+ * 새 배열은 장 시작 때 한 번만 만든다 (프레임마다 아님).
+ */
+export function ch8Cones(patrolMid: Pt, wellCorner: Pt, patrolEnd: Pt): VisionCone[] {
+  return [
+    { x: patrolMid.x, z: patrolMid.z, dir: Math.PI, angle: 0.8, range: 5.0, sweep: 0.6, speed: 0.9 },
+    { x: wellCorner.x, z: wellCorner.z, dir: Math.PI / 2, angle: 0.8, range: 4.2, sweep: 0.7, speed: 1.1 },
+    { x: patrolEnd.x, z: patrolEnd.z, dir: 0, angle: 0.7, range: 4.6, sweep: 0.6, speed: 0.8 },
+  ];
+}
+
 export function setupCh8(r: Rig): void {
   const ur = r.ctx.urStage;
   // 이미 부서진 우상과 큰 우상 손의 도끼 (무대는 장마다 새로 지어진다)
   for (const idol of ur?.idols?.smallIdols ?? []) idol.visible = false;
   if (ur?.idols?.axeMesh) ur.idols.axeMesh.visible = true;
 
-  const START = r.at('street_start'), MID = r.at('alley_mid'), PATROL = r.at('patrol'), WELL = r.at('well_square'), GATE = r.at('east_gate');
+  const START = r.at('street_start'), MID = r.at('alley_mid'), PATROL = r.at('patrol'), WELL = r.at('well_square'), GATE = r.at('east_gate'), PEND = r.at('patrol_end');
   const road = r.interaction('terah_road'), spotted = r.interaction('patrol_spotted'), pass = r.interaction('patrol_pass');
   const pack = r.kitSpec('pack_slots'), sneak = r.kitSpec('patrol_stealth');
   /** 0 봇짐 · 1 유품 선택 · 2 순찰 피하기 · 3 결과 */
@@ -96,11 +112,7 @@ export function setupCh8(r: Rig): void {
     }
     return false;
   };
-  const cones: VisionCone[] = [
-    { x: PATROL.x, z: PATROL.z + 2.8, dir: -Math.PI / 2, angle: 0.8, range: 5.2, sweep: 0.8, speed: 0.9 },
-    { x: WELL.x, z: WELL.z - 3.4, dir: Math.PI / 2, angle: 0.75, range: 5.0, sweep: 0.7, speed: 1.1 },
-    { x: GATE.x - 5.5, z: GATE.z + 3.2, dir: -Math.PI / 2, angle: 0.7, range: 4.6, sweep: 0.6, speed: 0.8 },
-  ];
+  const cones = ch8Cones(PATROL, WELL, PEND);
 
   const stealth = new PatrolStealth({
     label: sneak.verb, cones, goalX: GATE.x, goalZ: GATE.z, goalRadius: 2.0,

@@ -48,7 +48,7 @@ export function setupCh5(r: Rig): void {
       if (stage !== 1) return;
       stage = 2;
       const bowl = ur?.idols?.offeringBowl;
-      if (bowl) { bowl.position.set(BIG.x, 0.42, BIG.z + 0.7); bowl.visible = true; }
+      if (bowl) { bowl.position.set(BIG.x, 0.42, BIG.z - 0.4); bowl.visible = true; }
       r.sfx('foley_jar_place');
       r.burst('glory_sparkles', BIG, 0.5, 14);
       refresh();

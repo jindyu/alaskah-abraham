@@ -203,8 +203,8 @@ describe('1권 결과 장면: 9점 장 형식 F4', () => {
     const ev = ctx.ev;
     const present = ev.findIndex((e) => e.kind === 'grade' && e.key === 'present');
     const caps = ev.filter((e) => e.kind === 'caption');
-    expect(present).toBeGreaterThan(ev.indexOf(caps[3]));
-    expect(present).toBeLessThan(ev.indexOf(caps[4]));
+    expect(present).toBeGreaterThan(ev.indexOf(caps[caps.length - 3]));
+    expect(present).toBeLessThan(ev.indexOf(caps[caps.length - 2]));
   });
 
   it('12장 마지막 줄은 검은 화면 위, 끝나면 화면을 되돌린다', () => {

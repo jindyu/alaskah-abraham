@@ -4,7 +4,7 @@ import { WalkKit } from './walkKits';
 
 /**
  * 7장 · 풀무불 (아브람). 결박된 걸음(속도 35%, 가마에 가까울수록 열기·흔들림) 내내, 길 위 세 지점에서 멈춰 기도(길게 누르기 ×3).
- * 회수: 첫째 기도 — 6장 palace_answer, 둘째 기도 — 3장 customer_answer(군중 속 노인: 갈래마다 다른 반응·소리·입자).
+ * 회수: 첫째 기도 — 6장 palace_answer. 3장 customer_answer(군중 속 노인)는 결과 장면에서 한 번만 나온다.
  * 가마 앞 → 니므롯 → 결과 장면.
  */
 const PRAYERS = [
@@ -14,7 +14,7 @@ const PRAYERS = [
 ];
 
 export function setupCh7(r: Rig): void {
-  const START = r.at('walk_start'), MOUTH = r.at('furnace_mouth'), CROWD = r.at('crowd');
+  const START = r.at('walk_start'), MOUTH = r.at('furnace_mouth');
   const bound = r.kitSpec('bound_walk'), pray = r.kitSpec('pray_hold');
   const dare = r.interaction('nimrod_dare');
   let prayed = 0;
@@ -40,16 +40,6 @@ export function setupCh7(r: Rig): void {
   });
   walking.start();
 
-  /** 군중 속 노인(3장 손님): 갈래마다 다른 대사와 행동 */
-  const elder = (): void => {
-    const tag = r.pick('customer_answer');
-    r.say(r.payoff('customer_answer'));
-    if (!tag) return;
-    if (tag === r.optionTag('customer_answer', 0)) { r.sfx('foley_jar_place'); r.burst('stone_debris', CROWD, 0.3, 10); } // 품에서 신상을 꺼내 발치에 내려놓는다
-    else if (tag === r.optionTag('customer_answer', 2)) { r.sfx('crowd_murmur'); r.burst('impact_dust', CROWD, 0.4, 8); } // 흙이라던 말에 웅성임
-    else r.burst('altar_smoke', CROWD, 1.2, 6); // 말없이 산 신을 품에 안고 선 채
-  };
-
   PRAYERS.forEach((p, i) => {
     const spec = r.interaction(p.id);
     const at = r.at(p.anchor);
@@ -61,7 +51,6 @@ export function setupCh7(r: Rig): void {
         prayed = i + 1;
         r.say(spec.lines);
         if (i === 0) r.say(r.payoff('palace_answer'));
-        if (i === 1) elder();
         refresh();
       },
     });

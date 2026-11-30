@@ -54,11 +54,11 @@ const FALLBACK: Record<string, Record<string, Pt>> = {
   },
   ur_workshop: {
     spawn: { x: 0, z: 3.2 },
-    workbench: { x: -1.5, z: -6.5 }, idol_shelf: { x: -3.5, z: -8.0 }, shop_counter: { x: 0, z: -2.6 },
-    roof_west: { x: -2.5, z: -6.5 }, roof_east: { x: 3.0, z: -6.0 }, roof_center: { x: 0.5, z: -7.0 },
-    offering_table: { x: 3.8, z: -6.5 }, workshop_corner: { x: 2.2, z: -7.2 }, idol_row: { x: -3.5, z: -8.0 },
-    big_idol: { x: 0, z: -8.0 }, workshop_door: { x: 0, z: -2.6 },
-    street_start: { x: 0, z: -2.2 }, alley_mid: { x: 12, z: 3.4 }, patrol: { x: 14, z: 3.6 }, well_square: { x: 20.5, z: 4.0 },
+    workbench: { x: -2.4, z: -8.3 }, idol_shelf: { x: -4.4, z: -8.3 }, shop_counter: { x: 0, z: -1.8 },
+    roof_west: { x: -2.4, z: -0.8 }, roof_east: { x: 2.4, z: -0.8 }, roof_center: { x: 0, z: -0.8 }, rooftop: { x: 0, z: -0.8 },
+    offering_table: { x: 3.2, z: -7.5 }, workshop_corner: { x: 2.0, z: -7.0 }, idol_row: { x: -3.5, z: -8.3 },
+    big_idol: { x: 0, z: -8.0 }, big_idol_pedestal: { x: 0, z: -9.2 }, workshop_door: { x: 0, z: -3.0 },
+    street_start: { x: 0, z: -2.2 }, alley_mid: { x: 12, z: 3.4 }, patrol: { x: 14, z: 3.6 }, well_square: { x: 20.5, z: 1.6 }, patrol_end: { x: 26, z: 3.8 },
     east_gate: { x: 31.5, z: 3.0 },
   },
   ur_furnace: {
@@ -116,10 +116,24 @@ function fromStage(stageId: string, st: Record<string, unknown> | null, name: st
   } else if (stageId === 'ur_workshop') {
     const d = st.urDetails;
     switch (name) {
+      case 'workbench': return pick(d, 'workbench');
+      case 'idol_shelf': return pick(d, 'idolShelf');
+      case 'idol_row': return pick(d, 'idolRow');
+      case 'big_idol': return pick(d, 'bigIdolFront');
+      case 'big_idol_pedestal': return pick(d, 'bigIdolPedestal');
+      case 'offering_table': return pick(d, 'flourBowl');
+      case 'workshop_corner': return pick(d, 'axeRack');
+      case 'workshop_door': return pick(d, 'workshopDoor');
+      case 'shop_counter': return pick(d, 'customerSpot');
+      case 'rooftop': return pick(d, 'rooftop');
+      case 'roof_west': return pick(d, 'rooftopSun');
+      case 'roof_east': return pick(d, 'rooftopMoon');
+      case 'roof_center': return pick(d, 'rooftopStar');
       case 'street_start': return pick(d, 'streetStart');
       case 'east_gate': return pick(d, 'eastGate');
       case 'alley_mid': return pick(d, 'streetRoute', 2);
       case 'patrol': return pick(d, 'patrolA', 1);
+      case 'patrol_end': return pick(d, 'patrolA', -1);
       case 'well_square': return pick(d, 'patrolB', 2);
     }
   } else if (stageId === 'haran') {

@@ -1,0 +1,93 @@
+{
+  "0": {
+    "intro": "cutscene=book1_intro",
+    "after": "{\"book\":1,\"chapter\":0,\"stage\":\"abraham_tent\"}",
+    "kit": "kind=hold",
+    "result": "tag=book1_result_0",
+    "portrait_intro": "cutscene=book1_intro",
+    "portrait_after": "{\"book\":1,\"chapter\":0,\"stage\":\"abraham_tent\"}",
+    "portrait_kit": "kind=hold",
+    "portrait_result": "tag=book1_result_0"
+  },
+  "1": {
+    "intro": "cutscene=staging_1_1",
+    "after": "{\"book\":1,\"chapter\":1,\"stage\":\"abraham_tent\"}",
+    "kit": "kind=timing",
+    "walk_kit": "finished via anchor teleport",
+    "result": "tag=book1_result_1"
+  },
+  "2": {
+    "intro": "cutscene=staging_1_2",
+    "after": "{\"book\":1,\"chapter\":2,\"stage\":\"ur_palace\"}",
+    "kit": "kind=stealth",
+    "walk_kit": "finished via anchor teleport",
+    "result": "tag=book1_result_2"
+  },
+  "3": {
+    "resume_saved": "{\"book\":1,\"chapter\":3,\"stage\":\"ur_workshop\"} keys=abraham.save.v1.prev:247,abraham.save.v1:306,abraham.save.v1.prevAt:13",
+    "resume_toast_log": "[\"이어서 — 제2장 · 우상 공방\\n끌로 신상의 눈을 깎고, 가게에 온 손님을 맞자.\"]",
+    "resume_after": "{\"book\":1,\"chapter\":3,\"stage\":\"ur_workshop\"} toasts=\"\" goal=\"끌로 신상의 눈을 깎고, 가게에 온 손님을 맞자. / ▪ 끌로 신상의 눈을 깎고, 가게에 온 손님을 맞자.\""
+  },
+  "4": {
+    "intro": "cutscene=staging_1_4",
+    "after": "{\"book\":1,\"chapter\":4,\"stage\":\"ur_workshop\"}",
+    "kit": "kind=hold",
+    "result": "tag=book1_result_4"
+  },
+  "5": {
+    "intro": "cutscene=staging_1_5",
+    "after": "{\"book\":1,\"chapter\":5,\"stage\":\"ur_workshop\"}",
+    "kit": "kind=charge",
+    "result": "tag=book1_result_5"
+  },
+  "6": {
+    "intro": "cutscene=staging_1_6",
+    "after": "{\"book\":1,\"chapter\":6,\"stage\":\"ur_palace\"}",
+    "kit": "kind=cards",
+    "result": "tag=book1_result_6"
+  },
+  "7": {
+    "resume_saved": "{\"book\":1,\"chapter\":7,\"stage\":\"ur_furnace\"} keys=abraham.save.v1.prev:244,abraham.save.v1:292,abraham.save.v1.prevAt:13",
+    "resume_toast_log": "[\"이어서 — 제6장 · 풀무불\\n멈춰 기도하자\"]",
+    "resume_after": "{\"book\":1,\"chapter\":7,\"stage\":\"ur_furnace\"} toasts=\"\" goal=\"묶인 몸으로 가마까지 걸어가며, 세 번 멈춰 기도하자. / ▪ 멈춰 기도하자\""
+  },
+  "8": {
+    "intro": "cutscene=staging_1_8",
+    "after": "{\"book\":1,\"chapter\":8,\"stage\":\"ur_workshop\"}",
+    "kit": "kind=slots",
+    "walk_kit": "finished via anchor teleport",
+    "result": "tag=book1_result_8",
+    "portrait_intro": "cutscene=staging_1_8",
+    "portrait_after": "{\"book\":1,\"chapter\":8,\"stage\":\"ur_workshop\"}",
+    "portrait_kit": "kind=slots",
+    "portrait_result": "tag=book1_result_8"
+  },
+  "9": {
+    "intro": "cutscene=staging_1_9",
+    "after": "{\"book\":1,\"chapter\":9,\"stage\":\"haran\"}",
+    "kit": "kind=hold",
+    "result": "tag=book1_result_9"
+  },
+  "10": {
+    "intro": "cutscene=staging_1_10",
+    "after": "{\"book\":1,\"chapter\":10,\"stage\":\"abraham_tent\"}",
+    "kit": "kind=sequence",
+    "result": "tag=book1_result_10"
+  },
+  "11": {
+    "resume_saved": "{\"book\":1,\"chapter\":11,\"stage\":\"esau_field\"} keys=abraham.save.v1.prev:242,abraham.save.v1:302,abraham.save.v1.prevAt:13",
+    "resume_toast_log": "[\"이어서 — 제10장 · 들판\\n몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자.\"]",
+    "resume_after": "{\"book\":1,\"chapter\":11,\"stage\":\"esau_field\"} toasts=\"\" goal=\"몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자. / ▪ 몸을 낮추고 발자국을 따라, 사냥하는 무리에게 다가가자.\""
+  },
+  "12": {
+    "intro": "cutscene=staging_1_12",
+    "after": "{\"book\":1,\"chapter\":12,\"stage\":\"esau_camp\"}",
+    "kit": "kind=hold",
+    "walk_kit": "finished via anchor teleport",
+    "result": "tag=book1_result_12",
+    "portrait_intro": "cutscene=staging_1_12",
+    "portrait_after": "{\"book\":1,\"chapter\":12,\"stage\":\"esau_camp\"}",
+    "portrait_kit": "kind=hold",
+    "portrait_result": "tag=book1_result_12"
+  }
+}
