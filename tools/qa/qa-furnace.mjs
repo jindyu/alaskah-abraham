@@ -32,6 +32,8 @@ async function runQa() {
     if (msg.type() === 'error') console.error('[Browser Error]', msg.text());
   });
 
+  // 첫 실행 도움말이 열려 있으면 메뉴로 취급되어 컷신 시간이 멈춘다 — 다른 QA 처럼 본 것으로 둔다
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('abraham.help.seen.v1', '1'); } catch { /* 저장소 없음 */ } });
   await page.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded', timeout: 15000 });
   await waitFor(page, () => !!window.__abraham && !!window.__AGY_DEBUG__, { timeout: 20000 });
 
@@ -58,59 +60,34 @@ async function runQa() {
     console.warn(`  ! 풀무불 장면이 돌지 않음 (${tag || '없음'}) — 다시 트리거`);
   }
 
-  // 다음 자막까지 넘기기 (단계 시작 0.6초 동안은 입력을 받지 않으므로 넉넉히 누른다)
-  const advanceTo = async (searchStr, maxPress = 40) => {
-    for (let k = 0; k < maxPress; k++) {
-      const cur = await page.evaluate(() => window.__AGY_DEBUG__?.cutscene?.caption?.text || '');
-      if (cur.includes(searchStr)) return true;
+  // 자막이 바뀔 때마다 차례로 찍는다 (대본 문구가 바뀌어도 깨지지 않게 — 문구 검색 대신 순서)
+  const fs2 = await import('node:fs');
+  for (const f of fs2.readdirSync(QA_DIR)) if (f.endsWith('.png')) fs2.unlinkSync(path.join(QA_DIR, f));
+  let last = '', n = 0;
+  for (let w = 0; w < 40; w++) { if (await page.evaluate(() => !!window.__AGY_DEBUG__?.cutscene?.running)) break; await sleep(250); }
+  for (let k = 0; k < 160 && n < 12; k++) {
+    const st = await page.evaluate(() => ({ run: !!window.__AGY_DEBUG__?.cutscene?.running, cap: window.__AGY_DEBUG__?.cutscene?.caption?.text || '' }));
+    if (!st.run) break;
+    if (st.cap && st.cap !== last) {
+      last = st.cap; n++;
+      await sleep(900); // 타자 효과·카메라가 자리 잡게
+      const name = `${String(n).padStart(2, '0')}_caption.png`;
+      await page.screenshot({ path: path.join(QA_DIR, name) });
+      console.log(`  ✓ 캡처: ${name} — ${st.cap.slice(0, 40)}`);
+      await sleep(700);
       await page.keyboard.press('Space');
-      await sleep(350);
     }
-    console.warn(`  ! 자막을 찾지 못함: ${searchStr}`);
-    return false;
-  };
-  const shot = async (name, desc) => {
-    await page.screenshot({ path: path.join(QA_DIR, name) });
-    console.log(`  ✓ 캡처: ${name} (${desc})`);
-  };
-
-  // 샷 1: 던져짐 — 하얗게 타는 화면 뒤 쓰러진 병사들
-  await advanceTo('병사들이 아브람을 들어');
-  await sleep(700);
-  await shot('01_thrown_into_fire.png', '던져짐, 던진 자들이 쓰러짐');
-
-  // 샷 2: 사흘째 불 속을 걷는 그림자
-  await advanceTo('사람 그림자 하나가');
-  await sleep(900);
-  await shot('02_walking_in_fire.png', '불 속을 걷는 그림자');
-
-  // 샷 3: 걸어 나옴, 타서 끊어진 결박 줄 클로즈업 (시그니처 소품)
-  await advanceTo('줄만 타서 끊어져');
-  await sleep(700);
-  await shot('03_burned_cords.png', '결박만 탄 줄');
-
-  // 샷 4: 니므롯 — "우연이다"
-  await advanceTo('우연이다');
-  await sleep(600);
-  await shot('04_nimrod_chance.png', '뒷걸음질 뒤 우연이라 우기는 니므롯');
-
-  // 샷 5: 하란 — 불길을 보지 않고 데라의 얼굴에 머무는 카메라
-  await advanceTo('다시 나오지 못했다');
-  await sleep(600);
-  await shot('05_terah_face.png', '하란의 죽음, 데라의 얼굴');
-
-  // 샷 6: 데라의 마지막 줄과 정적, 장면이 끝난 뒤 주인공이 돌아왔는지
-  await advanceTo('아무도 그를 일으키지 못했다');
-  await sleep(800);
-  await shot('06_terah_kneels.png', '무릎 꿇은 데라');
+    await sleep(300);
+  }
   for (let k = 0; k < 6; k++) { await page.keyboard.press('Space'); await sleep(400); }
   await sleep(3600);
   const after = await page.evaluate(() => ({ running: !!window.__AGY_DEBUG__?.cutscene?.running, caption: window.__AGY_DEBUG__?.cutscene?.caption?.text ?? null }));
   if (after.running) console.warn('  ! 장면이 아직 끝나지 않음', after);
-  await shot('07_after_scene.png', '장면 뒤 정리된 화면');
+  await page.screenshot({ path: path.join(QA_DIR, '99_after_scene.png') });
+  console.log('  ✓ 캡처: 99_after_scene.png (장면 뒤 정리된 화면)');
 
   await browser.close();
-  console.log('[QA] 풀무불 결과 장면 7컷 캡처 완료');
+  console.log(`[QA] 풀무불 결과 장면 캡처 완료`);
 }
 
 runQa().catch((err) => {
