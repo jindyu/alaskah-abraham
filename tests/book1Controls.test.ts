@@ -192,12 +192,12 @@ describe('B3 11장: 들키면 그 kit 의 자리로', () => {
   });
 });
 
-describe('B4 대사를 넘기는 E 는 kit 판정이 아니다', () => {
+describe('B4 kit 중의 대사는 E 를 받지 않는 자막 — E 는 늘 kit 판정', () => {
   function wire(advanceOk = true) {
     const handlers = new Map<string, (e: unknown) => void>();
     const target = { addEventListener: (t: string, f: (e: unknown) => void) => { handlers.set(t, f); } } as unknown as Window;
     const advance = vi.fn(() => advanceOk);
-    const hud: Record<string, unknown> = { advanceDialogue: advance, activeDialogue: null, canvas: { getBoundingClientRect: () => ({ width: 0 }) }, uiW: 0 };
+    const hud: Record<string, unknown> = { advanceDialogue: advance, activeDialogue: null, dialogueRect: { x: 0, y: 0, w: 0, h: 0 }, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 960 }) }, uiW: 960 };
     bindInput(target, {
       hud: hud as never, keys: new Set(), panels: { routeKey: () => false, routePointer: () => false } as never, panelOpen: () => false, transitioning: () => false,
       aim: () => null, onActError: () => undefined, openChapterSelect: () => undefined, openPause: () => undefined,
@@ -208,10 +208,11 @@ describe('B4 대사를 넘기는 E 는 kit 판정이 아니다', () => {
       kitKey(code, true);
     };
     const release = (code: string): void => { kitKey(code, false); };
-    return { press, release, advance, hud };
+    const down = (x: number, y: number): void => handlers.get('pointerdown')!({ isPrimary: true, target: null, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse' });
+    return { press, release, advance, hud, down };
   }
-  it('화자 대사가 떠 있으면 E 는 대사를 넘기고, 그 누름은 타이밍 kit 판정(빗맞음)이 되지 않는다', () => {
-    const { press, release, hud } = wire();
+  it('화자 대사가 떠 있어도 E 는 대사를 넘기지 않고 타이밍 kit 판정이 된다 (누름마다 판정 하나)', () => {
+    const { press, release, hud, advance } = wire();
     const s = setupChapter(1, new Map());
     advanceToInteraction(s, 'brick_timing');
     s.interactions.get('brick_timing')!.act();
@@ -221,32 +222,36 @@ describe('B4 대사를 넘기는 E 는 kit 판정이 아니다', () => {
     const prev = kit.onFeedback;
     kit.onFeedback = (o, i, st) => { fb.push(o); prev?.(o, i, st); };
     tickBook1Kits(DT, 0, 0, false); // 무장
-    hud.activeDialogue = { speaker: '데라', text: '…', age: 1, life: 3 };
-    press('KeyE'); tickBook1Kits(DT, 0, 0, false); release('KeyE'); tickBook1Kits(DT, 0, 0, false);
-    press('Space'); tickBook1Kits(DT, 0, 0, false); release('Space'); tickBook1Kits(DT, 0, 0, false);
-    expect(fb).toEqual([]);
-    // 대사가 없으면 E 는 kit 판정
-    hud.activeDialogue = null;
-    press('KeyE'); tickBook1Kits(DT, 0, 0, false); release('KeyE');
-    expect(fb.length).toBe(1);
+    hud.activeDialogue = { speaker: '니므롯', text: '…', age: 1, life: 3 };
+    for (let n = 0; n < 4; n++) {
+      // 표식이 금빛 안에 들 때만 누른다 — 그 누름이 하나도 빠지지 않아야 한다
+      for (let f = 0; f < 400; f++) { const m = kit.state; if (m.marker > 0.02 && m.marker >= m.zoneStart + 0.02 && m.marker <= m.zoneEnd - 0.02) break; tickBook1Kits(DT / 4, 0, 0, false); }
+      press(n % 2 ? 'Space' : 'KeyE'); tickBook1Kits(DT / 4, 0, 0, false); release(n % 2 ? 'Space' : 'KeyE'); tickBook1Kits(DT / 4, 0, 0, false);
+    }
+    expect(advance).not.toHaveBeenCalled();
+    expect(fb).toEqual(['success', 'success', 'success', 'success']);
   });
-  it('막 떠서 아직 넘길 수 없는 대사 중의 E 도 kit 로 가지 않는다 (길게 누르기도 세지 않음)', () => {
-    const { press, release, hud } = wire(false);
+  it('막 뜬 대사 중에도 길게 누르기가 그대로 쌓이고, 대사 패널을 눌러도 넘기지 않는다 (탭은 kit 몫)', () => {
+    const { press, release, hud, advance, down } = wire(false);
     const s = setupChapter(7, new Map());
     s.interactions.get('pray_1')!.act();
     const kit = activeKits().focus!;
     expect(kit.state.kind).toBe('hold');
     tickBook1Kits(DT, 0, 0, false);
     hud.activeDialogue = { speaker: '니므롯', text: '…', age: 0.1, life: 3 };
-    press('KeyE');
-    for (let f = 0; f < 30; f++) tickBook1Kits(DT, 0, 0, false);
-    expect(kit.state.progress).toBe(0);
-    release('KeyE');
-    hud.activeDialogue = null;
+    hud.dialogueRect = { x: 0, y: 0, w: 500, h: 500 };
     press('KeyE');
     for (let f = 0; f < 10; f++) tickBook1Kits(DT, 0, 0, false);
     expect(kit.state.progress).toBeGreaterThan(0);
     release('KeyE');
+    down(10, 10);
+    expect(advance).not.toHaveBeenCalled();
+  });
+  it('kit 가 없으면 E 는 예전처럼 화자 대사를 넘긴다', () => {
+    const { press, advance, hud } = wire();
+    hud.activeDialogue = { speaker: '데라', text: '…', age: 1, life: 3 };
+    press('KeyE');
+    expect(advance).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -375,7 +380,6 @@ describe('B7 걷는 동안의 목표 핀 · 목표 패널 둘째 줄', () => {
     // 2장: 상자를 받든 뒤
     const s2 = setupChapter(2, allPicks(0));
     s2.interactions.get('procession_carry')!.act();
-    s2.interactions.get('procession_lift_done')!.act(); // 어깨에 받쳐 든 뒤 행렬
     cases.push([2, 'procession_carry_pin', () => undefined]);
     const pin2 = s2.interactions.get('procession_carry_pin')!;
     expect(pin2.label()).toBe(getChapterSpec(2)!.interactions.find((i) => i.id === 'throne_arrive')!.label);
@@ -419,18 +423,24 @@ describe('B7 걷는 동안의 목표 핀 · 목표 패널 둘째 줄', () => {
 });
 
 describe('빈 kit 이 판정된다', () => {
-  it('9장 말뚝: 타이밍 판정 (구간 밖은 빗맞음, 4번 맞혀야)', () => {
+  it('9장 돌무지: 돌을 들어 올린 뒤 흔들리는 돌을 금빛에 얹는다 (구간 밖은 미끄러져 다시 들어 올림)', () => {
     const s = setupChapter(9, allPicks(0));
-    advanceUntil(s, () => s.interactions.get('drive_stakes')!.label() !== null);
-    s.interactions.get('drive_stakes')!.act();
+    advanceUntil(s, () => s.interactions.get('cairn_take')!.label() !== null);
+    s.interactions.get('cairn_take')!.act();
+    s.interactions.get('cairn_stones')!.act();
     const kit = activeKits().focus!;
-    expect(kit.state.kind).toBe('timing');
-    expect(kit.state.steps).toBe(4);
+    expect(kit.state.kind).toBe('hold'); // 먼저 돌무지 위로 들어 올린다
     tickBook1Kits(DT, 0, 0, false);
+    kitKey('KeyE', true);
+    for (let f = 0; f < 120 && kit.state.kind === 'hold'; f++) tickBook1Kits(DT, 0, 0, false);
+    kitKey('KeyE', false);
+    expect(kit.state.kind).toBe('timing');
+    for (let f = 0; f < 60 && (kit as unknown as { settling: boolean }).settling; f++) tickBook1Kits(DT, 0, 0, false);
     for (let f = 0; f < 200 && kit.state.marker >= kit.state.zoneStart - 0.05; f++) tickBook1Kits(1 / 60, 0, 0, false);
     kitKey('KeyE', true); kitKey('KeyE', false); tickBook1Kits(1 / 60, 0, 0, false);
     expect(kit.state.flash).toBe('miss');
-    expect(kit.state.step).toBe(0);
+    expect(kit.state.kind).toBe('hold'); // 떨어진 돌을 다시 들어 올린다
+    expect(kit.running).toBe(true);
   });
   it('10장 불씨: 짧게 3번·길게 1번, 박자가 어긋나면(너무 오래 쉬면·짧을 때 길게) 처음부터', () => {
     const k = new RhythmInput({ label: 'x', pattern: [false, false, false, true] });
@@ -453,13 +463,13 @@ describe('빈 kit 이 판정된다', () => {
     const s = setupChapter(10, allPicks(0));
     s.interactions.get('revive_fire')!.act();
     expect(activeKits().focus!.state.kind).toBe('rhythm');
+    stopAllKits();
   });
   it('2장 행렬: 기울면 2초 동안 정말 멈춰 선다 (speedMul 0), 북 박자가 위젯에 보인다', async () => {
     const { Player } = await import('../src/entities/player');
     const pl = new Player();
     const s = setupChapter(2, allPicks(0), () => 0, { player: pl });
     s.interactions.get('procession_carry')!.act();
-    s.interactions.get('procession_lift_done')!.act(); // 어깨에 받쳐 든 뒤 행렬
     const walk = activeKits().mobile as WalkKit;
     expect(walk.state.walk).toBe('pace');
     let sawPulse = false;
@@ -520,13 +530,14 @@ describe('B6 시야 부채꼴', () => {
 
 describe('선택이 행동을 바꾼다 (결정적)', () => {
   it('2장에서 고개를 들었으면 6장 논증이 한 라운드 더 (뒤섞인 카드), 아니면 넷 (+ 라운드마다 「어째서냐」 까닭 카드)', () => {
-    const base = 4 + REASONS.length;
+    const base = 4; // 위젯 단계 = 물음 수 (원소 카드와 「어째서냐」 까닭 카드는 한 물음)
     for (const [i, rounds] of [[0, base], [1, base + 1], [2, base]] as const) {
       const picks = allPicks(0); picks.set('bow_nimrod', tag('bow_nimrod', i));
       const s = setupChapter(6, picks);
       advanceUntil(s, () => activeKits().focus !== null);
       const kit = activeKits().focus! as Kit;
       expect(kit.state.steps, `bow_nimrod ${i}`).toBe(rounds);
+      expect((kit as unknown as { roundCount: number }).roundCount).toBe(rounds === base + 1 ? 4 + REASONS.length + 1 : 4 + REASONS.length);
       // 물음은 대사 창이 아니라 위젯의 물음 칸 (명세 prompts)
       expect(kit.state.label).toBe(getChapterSpec(6)!.kit.find((k) => k.id === 'element_cards')!.prompts![0].text);
       expect(kit.state.asker).toBe('니므롯');

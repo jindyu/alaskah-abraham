@@ -35,8 +35,11 @@ function sourcePoint(c: SceneContext, out: Float64Array): void {
  * title: 회상 제목 카드 문구 (기본: 도착하는 층의 배지 문구). '' 이면 카드 없이 디졸브만 —
  * 바로 뒤에 장 제목 카드가 오는 장 도입에서는 층 이름을 배지(왼쪽 위, 잠깐)에만 두어 같은 정보가 세 번 겹치지 않게 한다.
  */
-export function createFrameTransition(c: SceneContext, from: FrameLayer | null, to: FrameLayer, opts: { title?: string } = {}): Step[] {
+export function createFrameTransition(c: SceneContext, from: FrameLayer | null, to: FrameLayer, opts: { title?: string; entry?: boolean } = {}): Step[] {
   if (!from || from === to) return [];
+  // 장 들머리: 색은 장 흐름이 이미 도착 층으로 바로 입혔다 (첫 프레임부터 그 층의 색 — docs/BOOK1_SHOTS.md §0).
+  // 앞 층의 색으로 되돌리지 않고 불꽃·연기·빛만으로 넘어감을 보인다
+  if (opts.entry) return entrySteps(c, to, opts.title ?? '');
   // [x, z] 와 [디졸브 반환점 지났나] — 클로저 let 대신 고정 버퍼
   const at = new Float64Array(2);
   const flags = new Uint8Array(1);
@@ -94,4 +97,28 @@ export function createFrameTransition(c: SceneContext, from: FrameLayer | null, 
       { do: () => { c.hud.cinematicTitle = null; } },
     ] as Step[] : []),
   ];
+}
+
+/** 장 들머리의 층 넘김 표지 (색은 이미 도착 층) — 과거로는 불꽃과 따뜻한 빛, 현재로는 연기와 화로 탁 소리 */
+function entrySteps(c: SceneContext, to: FrameLayer, title: string): Step[] {
+  const at = new Float64Array(2);
+  const toPresent = to === 'present';
+  const steps: Step[] = [
+    { do: () => {
+      sourcePoint(c, at);
+      c.renderer.setGradePreset(to, 0);
+      if (toPresent) {
+        c.audio.playSfx(CRACK_SFX);
+        c.hud.flash(DARK, 0.3);
+        c.particles?.emit('altar_smoke', at[0], 0.6, at[1], 24);
+      } else {
+        c.audio.playSfx(EMBER_SFX);
+        c.hud.flash(WARM, DISSOLVE_SEC);
+        c.particles?.emit('embers', at[0], 0.5, at[1], 36);
+      }
+    } },
+    { wait: toPresent ? RETURN_SEC * 0.5 : DISSOLVE_SEC * 0.5 },
+  ];
+  if (title) steps.push({ do: () => { c.hud.cinematicTitle = title; } }, { wait: TITLE_CARD_SEC }, { do: () => { c.hud.cinematicTitle = null; } });
+  return steps;
 }

@@ -24,9 +24,11 @@ import { createKitInput, clearKitEdges } from '../src/systems/actions/kit/types'
 import { WalkKit, BEAT_WINDOW } from '../src/systems/actions/book1/walkKits';
 import { GazeHold, CH4_TIMES } from '../src/systems/actions/book1/ch04';
 import { ROUND_ORDERS, roundCards } from '../src/systems/actions/book1/ch06';
-import { BlastPrayer, HeatBlast, BLAST_WARN, HEAT_WARN } from '../src/systems/actions/book1/ch07';
-import { IDOL_FILL_RATE, PACK_FAMILY_PROMPT, PACK_IDOL_LINE, keepsakeFromPack } from '../src/systems/actions/book1/ch08';
-import { CAIRN_LOADS } from '../src/systems/actions/book1/ch09';
+import { BlastPrayer, HeatBlast, BLAST_WARN, HEAT_WARN, HEAT_WALL } from '../src/systems/actions/book1/ch07';
+import { IDOL_FILL_RATE, PACK_FAMILY_PROMPT, PACK_IDOL_LINE, keepsakeFromPack, ALERT_FILL, ALERT_SPEED } from '../src/systems/actions/book1/ch08';
+import { STONES } from '../src/systems/actions/book1/ch09';
+import { StoneBalance } from '../src/systems/actions/kit/stoneBalance';
+import { RitualKit } from '../src/systems/actions/kit/ritual';
 import { OrderedPick, VERB_AIM_NOTICE, VERB_LAYOUT } from '../src/systems/actions/book1/ch12';
 import { PatrolStealth } from '../src/systems/actions/kit/patrolStealth';
 import { getChapterSpec } from '../src/data/chapterSpec/schema';
@@ -193,6 +195,27 @@ describe('7장 풀무불: 열기에 밀리고, 열기에 기도가 끊긴다 (�
   });
 });
 
+describe('7장 우회 차단: 기도 없이 걸어 들어가지 못한다', () => {
+  it('기도하지 않고 앞으로만 걸으면 첫 기도 지점에서 열기의 벽에 떠밀리고, 가마 앞에 닿아도 걸음이 끝나지 않는다', () => {
+    const s = setupChapter(7, allPicks(0));
+    const walk = activeKits().mobile!;
+    // 앞으로 계속 걷는다 (떠밀리면 그 자리에서 다시) — 20초
+    let z = 17; let pushes = 0;
+    for (let f = 0; f < 30 * 20; f++) {
+      const n = s.played.teleports.length;
+      z = Math.max(0, z - 1.26 * DT);
+      tickBook1Kits(DT, 0, z, false);
+      if (s.played.teleports.length > n) { pushes++; z = s.played.teleports.at(-1)!.z; }
+    }
+    expect(pushes).toBeGreaterThan(0);
+    expect(walk.state.notice === HEAT_WALL || pushes > 0).toBe(true);
+    expect(z).toBeGreaterThan(10); // 첫 기도 지점(z 11.6) 근처에 묶여 있다
+    // 가마 바로 앞에 서 있어도(순간이동) 기도 셋 전에는 끝나지 않는다
+    for (let f = 0; f < 30; f++) tickBook1Kits(DT, 0, 0.5, false);
+    expect(walk.done).toBe(false);
+  });
+});
+
 describe('8장 봇짐 → 유품 · 왕의 신상', () => {
   const tags = ['하란의 겉옷', '데라의 끌', '롯의 나무 낙타'];
   const items = getChapterSpec(8)!.kit.find((k) => k.id === 'pack_slots')!.items!;
@@ -261,18 +284,54 @@ describe('8장 봇짐 → 유품 · 왕의 신상', () => {
   });
 });
 
-describe('9장 돌무지: 세 번 날라 일곱 돌', () => {
-  it('3·2·2 로 나르고, 무덤 터에서 금빛 타이밍으로 하나씩 쌓는다 — 나르기 3번', () => {
-    expect(CAIRN_LOADS.reduce((a, b) => a + b, 0)).toBe(7);
-    expect(CAIRN_LOADS.length).toBe(3);
+describe('8장 들킨 결과가 장면을 바꾼다', () => {
+  it('들킬 때마다 파수꾼 경계가 오른다 (훑기가 빨라지고 시야가 빨리 찬다, 최대 2단계)', () => {
+    const s = setupChapter(8, allPicks(0));
+    s.interactions.get('pack_slots')!.act();
+    tickBook1Kits(DT, 0, 0, false);
+    for (const d of [1, 2, 3, 4, 5, 7]) { kitKey(`Digit${d}`, true); tickBook1Kits(DT, 0, 0, false); }
+    kitKey('Enter', true); tickBook1Kits(DT, 0, 0, false);
+    const st = activeKits().mobile as unknown as PatrolStealth & { c: { fillRate: number } };
+    expect(st).toBeInstanceOf(PatrolStealth);
+    const base = st.cones.map((c) => c.speed ?? 1);
+    st.replay(['miss'], true);
+    expect(st.c.fillRate).toBeCloseTo(0.9 + ALERT_FILL);
+    st.cones.forEach((c, i) => expect(c.speed).toBeCloseTo(base[i] * (1 + ALERT_SPEED)));
+    st.replay(['miss', 'miss'], true);
+    expect(st.c.fillRate).toBeCloseTo(0.9 + ALERT_FILL * 2);
+    expect(s.played.sfx).toContain('horn_chase');
+  });
+});
+
+describe('9장 돌무지: 일곱 돌을 하나씩 안아 나르고 얹는다', () => {
+  it('나르기 일곱 번, 돌마다 들어 올려 금빛에 얹고, 빗맞으면 높은 돌무지는 맨 위 돌까지 떨어져 하나 더 얹는다', () => {
+    const k = new StoneBalance({ label: 'x', liftLabel: 'y', heaveLabel: 'z', cairn: { placed: 3, total: 7 } });
+    const fb: Array<[string, number]> = []; k.onFeedback = (o, i) => { fb.push([o, i]); };
+    k.start();
+    expect(k.state.kind).toBe('hold');
+    k.replay(['success'], true); // 들어 올림 없이 결과만: 얹음
+    expect(fb.at(-1)).toEqual(['success', 3]);
+    expect(k.done).toBe(true);
+    const cairn = { placed: 4, total: 7 };
+    const k2 = new StoneBalance({ label: 'x', liftLabel: 'y', cairn });
+    const fb2: Array<[string, number]> = []; k2.onFeedback = (o, i) => { fb2.push([o, i]); };
+    k2.start();
+    k2.replay(['miss'], true);
+    expect(k2.knocked).toBe(true);
+    expect(cairn.placed).toBe(3);
+    expect(k2.remaining).toBe(2);
+    expect(k2.state.kind).toBe('hold');
+    k2.replay(['success', 'success'], true);
+    expect(cairn.placed).toBe(5);
+    expect(k2.done).toBe(true);
     const s = setupChapter(9, allPicks(0));
     const acts: string[] = [];
     s.interactions.onAct = (id) => { acts.push(id); };
-    playChapter(s);
+    playChapter(s, { missFirst: true });
     expect(s.played.completed).toBe(1);
-    expect(acts.filter((a) => a === 'cairn_take').length).toBe(3);
-    expect(acts.filter((a) => a === 'cairn_stones').length).toBe(3);
-    expect(s.played.sfx.filter((x) => x === 'stone_altar_stack').length).toBeGreaterThanOrEqual(7);
+    expect(acts.filter((a) => a === 'cairn_take').length).toBe(STONES);
+    expect(acts.filter((a) => a === 'cairn_stones').length).toBe(STONES);
+    expect(s.played.sfx.filter((x) => x === 'stone_altar_stack').length).toBeGreaterThanOrEqual(STONES);
   });
 });
 
@@ -302,11 +361,17 @@ describe('12장 네 동사: 뒤섞인 동사를 순서대로', () => {
     clearKitEdges(inp); inp.press = true; k2.update(DT, inp);
     expect(k2.state.step).toBe(1);
   });
-  it('장 안: 네 동사 kit 가 섞인 동사이고, 회수 줄이 「먹고」「마시고」 뒤에 나온다', () => {
+  it('장 안: 맹세 → 죽 받기 → 먹고·마시고·일어나 → 걸어 나가기, 회수 줄이 「먹고」「마시고」 뒤에 나온다', () => {
     const s = setupChapter(12, allPicks(0));
+    const acts: string[] = [];
+    s.interactions.onAct = (id) => { acts.push(id); };
     playChapter(s);
     expect(s.played.completed).toBe(1);
-    const kit = [...s.played.kitsSeen].find((k) => k instanceof OrderedPick)!;
+    const kit = [...s.played.kitsSeen].find((k) => k instanceof RitualKit)!;
     expect(kit).toBeTruthy();
+    expect(acts.indexOf('eat')).toBeGreaterThan(-1);
+    expect(acts.indexOf('esau_goes')).toBeGreaterThan(acts.indexOf('eat'));
+    for (const id of ['seal_contract', 'stew_eat', 'waterskin_empty']) expect(s.played.sfx).toContain(id);
   });
+
 });

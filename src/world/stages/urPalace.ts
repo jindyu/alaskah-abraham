@@ -20,6 +20,15 @@ export interface UrPalaceStage {
   /** 광장 군중·행렬 (삼각형 수 확인용) */
   crowd: VoxelCrowd;
   updateAnimations(dt: number, time: number): void;
+  /**
+   * 1권 장별 꾸밈 (docs/BOOK1_SHOTS.md §0 「장마다 다른 장소」): 2장 = 낮의 광장 행렬(구경꾼·행렬),
+   * 6장 = 재판이 열린 왕좌홀 — 구경꾼을 물리고 창을 든 호위 두 줄·왕좌 뒤 붉은 장막·높은 횃대·단상 앞 불 고리로 닫힌 방처럼.
+   */
+  applyChapter?(book: number, chapter: number): void;
+  /**
+   * 「오늘부터 나는 태양이다」(2장): 왕좌 뒤 금빛 해 원반이 떠오르고 왕좌 빛이 확 밝아졌다가 몇 초에 걸쳐 잦아든다 (할당 없음)
+   */
+  sunBurst?(sec?: number): void;
 }
 
 export interface UrPalaceAnchors {
@@ -390,6 +399,21 @@ export function buildUrPalaceStage(): UrPalaceStage {
   }
   root.add(crowd.mesh);
 
+  // ─────────────────────────────────────────────────────────────
+  // 7. 6장 재판의 왕좌홀 꾸밈 (기본 숨김 — applyChapter(1, 6) 이 켠다)
+  // ─────────────────────────────────────────────────────────────
+  const court = buildCourtDressing(tz);
+  court.group.visible = false;
+  root.add(court.group);
+  for (const l of court.lights) { l.intensity = 0; root.add(l); }
+  let courtOn = false;
+  // 2장 「나는 태양이다」: 왕좌 뒤 금빛 해 원반과 빛살 (기본 숨김)
+  const sun = buildSunDisc();
+  sun.position.set(0, 4.6, tz - 1.4);
+  sun.visible = false;
+  root.add(sun);
+  const sunT = new Float64Array(2); // [남은 시간, 전체 시간]
+
   return {
     root,
     col,
@@ -405,8 +429,30 @@ export function buildUrPalaceStage(): UrPalaceStage {
     bounds: { minX: -PALACE_HALF + 4, maxX: PALACE_HALF - 4, minZ: -PALACE_HALF + 4, maxZ: PALACE_HALF - 4 },
     thronePos: new THREE.Vector3(0, 1.9, tz),
     braziers,
+    applyChapter(book: number, chapter: number) {
+      courtOn = book === 1 && chapter === 6;
+      court.group.visible = courtOn;
+      crowd.mesh.visible = !courtOn;
+      throneLight.intensity = courtOn ? 5.5 : 2.4;
+      throneLight.color.setHex(courtOn ? 0xffb070 : 0xfff0c0);
+      for (const l of court.lights) l.intensity = courtOn ? 3.2 : 0;
+    },
+    sunBurst(sec = 4.5) {
+      sunT[0] = sunT[1] = sec;
+      sun.visible = true;
+    },
     updateAnimations(dt: number, time: number) {
-      crowd.update(dt);
+      if (sunT[0] > 0) {
+        sunT[0] = Math.max(0, sunT[0] - dt);
+        const age = sunT[1] - sunT[0];
+        const k = Math.min(1, age / 0.5) * Math.min(1, sunT[0] / 1.2);
+        sun.scale.setScalar(0.6 + 0.4 * Math.min(1, age / 0.8));
+        sun.rotation.z = time * 0.25;
+        throneLight.intensity = (courtOn ? 5.5 : 2.4) + 14 * k;
+        if (sunT[0] === 0) { sun.visible = false; throneLight.intensity = courtOn ? 5.5 : 2.4; }
+      }
+      if (!courtOn) crowd.update(dt);
+      else for (let i = 0; i < court.lights.length; i++) court.lights[i].intensity = 3.0 + Math.sin(time * 7.0 + i * 2.1) * 0.35;
       // 화로 불빛 자연스러운 플리커
       for (let i = 0; i < braziers.length; i++) {
         const bl = braziers[i];
@@ -414,4 +460,90 @@ export function buildUrPalaceStage(): UrPalaceStage {
       }
     },
   };
+}
+
+/**
+ * 6장 재판의 왕좌홀: 단상 앞 카펫 양옆에 창을 든 호위 두 줄(복셀 입상), 왕좌 뒤 벽을 덮는 붉은 장막과 금빛 술,
+ * 단상 앞 변론 자리를 둘러싼 높은 횃대 넷, 카펫 끝을 막는 낮은 청동 난간. 2장 광장 행렬과 첫눈에 다른 방이 되게.
+ */
+function buildCourtDressing(tz: number): { group: THREE.Group; lights: THREE.PointLight[] } {
+  const b = new VoxelBuilder(1999, false);
+  // 왕좌 뒤 붉은 장막 (뒷벽 앞, 세 폭) + 금빛 술 + 위 가로대
+  for (const cx of [-4.2, 0, 4.2]) {
+    b.box(cx, 0.4, -13.05, 3.6, 6.6, 0.12, cx === 0 ? 0x6a0e16 : 0x8a1820, { tex: 'wool' });
+    b.box(cx, 0.4, -12.96, 0.16, 6.6, 0.1, 0xd4a024, { tex: 'metal', ao: false });
+  }
+  b.box(0, 7.0, -13.0, 13.0, 0.3, 0.3, 0xd4a024, { tex: 'metal' });
+  // 창을 든 호위 입상 두 줄 (카펫 |x|=2.6, z -4.8 ~ 5.2) — 투구·갑옷·방패·창
+  for (let k = 0; k < 6; k++) {
+    const z = -4.8 + k * 2.0;
+    for (const sx of [-1, 1]) {
+      const x = sx * 2.75;
+      b.box(x, 0, z, 0.5, 0.95, 0.36, 0x3a2418, { tex: 'wool' });            // 다리·아랫자락
+      b.box(x, 0.95, z, 0.6, 0.7, 0.42, 0x8a6a2a, { tex: 'metal' });          // 비늘 갑옷
+      b.box(x, 1.65, z, 0.36, 0.34, 0.34, 0xb08058, { tex: 'plain' });       // 얼굴
+      b.box(x, 1.95, z, 0.42, 0.22, 0.42, 0xd4a024, { tex: 'metal' });       // 투구
+      b.box(x - sx * 0.38, 0.1, z, 0.1, 2.7, 0.1, 0x4a2e1e, { tex: 'wood' }); // 창대
+      b.box(x - sx * 0.38, 2.8, z, 0.16, 0.34, 0.16, 0xc8ccd0, { tex: 'metal' }); // 창날
+      b.box(x + sx * 0.36, 0.8, z + 0.05, 0.1, 0.8, 0.6, 0x7a1c24, { tex: 'wool' }); // 방패
+    }
+  }
+  // 변론 자리(0,-4.2)를 둘러싼 높은 횃대 넷
+  const torch: [number, number][] = [[-2.0, -2.4], [2.0, -2.4], [-2.6, -5.2], [2.6, -5.2]];
+  for (const [x, z] of torch) {
+    b.box(x, 0, z, 0.5, 0.25, 0.5, 0x3a2a1c, { tex: 'stone' });
+    b.box(x, 0.25, z, 0.14, 2.1, 0.14, 0x2a1a10, { tex: 'metal' });
+    b.box(x, 2.35, z, 0.5, 0.2, 0.5, 0x22160e, { tex: 'metal' });
+    b.box(x, 2.55, z, 0.34, 0.3, 0.34, 0xff6a18, { tex: 'flame', jitter: 0, ao: false });
+    b.box(x, 2.85, z, 0.18, 0.2, 0.18, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+  }
+  // 카펫 남쪽 끝을 막는 낮은 청동 난간 (재판이 열린 닫힌 방 — 광장으로 트인 2장과 다르게)
+  b.box(-3.4, 0, 6.6, 4.6, 0.7, 0.18, 0x8a623c, { tex: 'metal' });
+  b.box(3.4, 0, 6.6, 4.6, 0.7, 0.18, 0x8a623c, { tex: 'metal' });
+  for (const x of [-5.6, -1.2, 1.2, 5.6]) b.box(x, 0, 6.6, 0.26, 0.95, 0.26, 0xd4a024, { tex: 'metal' });
+  // 난간 밖 남쪽: 바닥에 무릎 꿇고 지켜보는 신하들의 깔개 줄 (재판의 방청석 — 아래쪽이 빈 바닥으로 남지 않게)
+  const robes = [0x5a2a1c, 0x2c3c6a, 0x6a5228, 0x4a1c24, 0x3a4a2a];
+  for (let row = 0; row < 3; row++) {
+    const z = 8.0 + row * 1.5;
+    for (const sx of [-1, 1]) {
+      b.box(sx * 4.0, 0.01, z, 5.4, 0.04, 1.1, row % 2 ? 0x7a2418 : 0x6a3a1c, { tex: 'wool', ao: false });
+      for (let k = 0; k < 4; k++) {
+        const x = sx * (2.1 + k * 1.25 + (row % 2) * 0.3);
+        const col = robes[(k + row + (sx > 0 ? 2 : 0)) % robes.length];
+        b.box(x, 0.04, z, 0.62, 0.55, 0.7, col, { tex: 'wool' });            // 꿇은 몸
+        b.box(x, 0.59, z - 0.05, 0.5, 0.42, 0.42, col, { tex: 'wool' });       // 상체
+        b.box(x, 1.01, z - 0.08, 0.3, 0.28, 0.3, 0xa87850, { tex: 'plain' });  // 머리
+        b.box(x, 1.27, z - 0.08, 0.34, 0.1, 0.34, 0x2a1a10, { tex: 'wool' });  // 두건
+      }
+    }
+  }
+  void tz;
+  const group = b.build();
+  group.name = 'palace_court_dressing';
+  const lights: THREE.PointLight[] = [];
+  for (const [x, z] of torch) {
+    const l = new THREE.PointLight(0xff7a2a, 0, 8.0, 1.3);
+    l.position.set(x, 3.0, z);
+    lights.push(l);
+  }
+  return { group, lights };
+}
+
+/** 금빛 해 원반 (가운데 원판 + 열두 빛살) — 왕좌 뒤 벽 앞에 세운다 */
+function buildSunDisc(): THREE.Group {
+  const b = new VoxelBuilder(2001, false);
+  b.box(0, -1.1, 0, 2.2, 2.2, 0.2, 0xffd040, { tex: 'metal', ao: false });
+  b.box(0, -0.8, 0.08, 1.5, 1.6, 0.2, 0xfff0a0, { tex: 'flame', jitter: 0, ao: false });
+  const g = b.build();
+  const rg = new THREE.Group();
+  for (let k = 0; k < 12; k++) {
+    const rb = new VoxelBuilder(2003 + k, false);
+    rb.box(0, 1.25, 0, 0.26, 1.1, 0.12, k % 2 ? 0xffc030 : 0xffe680, { tex: 'flame', jitter: 0, ao: false });
+    const m = rb.build();
+    m.rotation.z = (k / 12) * Math.PI * 2;
+    rg.add(m);
+  }
+  const out = new THREE.Group();
+  out.add(g, rg);
+  return out;
 }

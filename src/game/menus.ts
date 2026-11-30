@@ -15,6 +15,7 @@ import { tr } from '../i18n/tr';
 import { BOOKS } from '../data/books';
 import { handleBacklogClick, backlogScroll } from '../ui/hudBacklog';
 import { toggleBacklog } from './panelToggles';
+import { KIT_ASSIST_LABEL, kitAssist, nextKitAssist, setKitAssist } from '../systems/actions/book1/kitDriver';
 
 /** 클릭·탭으로 Cutscene(스크립트 컷신)을 넘길 때 쓰는 고정 키 이벤트 (Cutscene.key 는 code·repeat 만 본다) */
 const SKIP_KEY = { code: 'Space', repeat: false } as KeyboardEvent;
@@ -230,9 +231,9 @@ export function installMenus(d: MenuDeps): void {
   }, 5);
 
   // 2. 일시정지 메뉴 [Esc]
-  const PAUSE_MENU_COUNT = 10;
+  const PAUSE_MENU_COUNT = 11;
   function activatePauseItem(idx: number): void {
-    if (idx === 0 || idx === 9) {
+    if (idx === 0 || idx === 10) {
       // 계속하기 / 닫기
       hud.pauseMenu.open = false;
     } else if (idx === 1) {
@@ -267,6 +268,11 @@ export function installMenus(d: MenuDeps): void {
       sessionSet('abraham.lang.v1', next);
       hud.toast('lang', null, `${tr('언어')}: ${LANG_LABEL[next]}`);
     } else if (idx === 7) {
+      // 조작 돕기: 끔 → 돕기(금빛 넓게·표식 느리게) → 자동 넘김(손맛 kit 를 건너뜀) → 끔. 브라우저에 기억한다
+      const next = nextKitAssist(kitAssist());
+      setKitAssist(next);
+      hud.toast('save-assist', null, `${tr('조작 돕기')}: ${tr(KIT_ASSIST_LABEL[next])}`);
+    } else if (idx === 8) {
       // 이 장 건너뛰기 (막힌 장을 넘길 수 있게, 확인 후 다음 장으로)
       hud.pauseMenu.open = false;
       hud.choice = {
@@ -278,7 +284,7 @@ export function installMenus(d: MenuDeps): void {
           if (sel === 1) d.advance();
         },
       };
-    } else if (idx === 8) {
+    } else if (idx === 9) {
       // 새로 시작 (확인 후 현재 저장은 백업으로 남기고 처음부터)
       hud.pauseMenu.open = false;
       hud.choice = {

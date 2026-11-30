@@ -9,6 +9,7 @@ import { setupBook1Actions, BOOK1_CHAPTER_STAGES } from '../src/systems/actions/
 import { activeKits, kitKey, stopAllKits, tickBook1Kits } from '../src/systems/actions/book1/kitDriver';
 import { Player } from '../src/entities/player';
 import { PatrolStealth } from '../src/systems/actions/kit/patrolStealth';
+import { TrackBand } from '../src/systems/actions/kit/trackBand';
 import { WalkKit } from '../src/systems/actions/book1/walkKits';
 import { HEAT_WARN } from '../src/systems/actions/book1/ch07';
 import type { Kit } from '../src/systems/actions/kit/types';
@@ -155,7 +156,8 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false,
   const think = (): void => { for (let i = 0, n = Math.round(pickSec / DT); i < n && kit.running; i++) tk(); };
   tickBook1Kits(DT, px, pz, false); // 무장 틱 (kit 를 건 E 누름은 버려진다)
   let lastTap = -99;
-  for (let f = 0; f < 4000 && !kit.done && kit.running; f++) {
+  const slotted = (): boolean => { const a = activeKits(); return a.focus === kit || a.mobile === kit; };
+  for (let f = 0; f < 4000 && !kit.done && kit.running && slotted(); f++) {
     switch (st.kind) {
       case 'timing': {
         const inZone = st.marker >= st.zoneStart && st.marker <= st.zoneEnd;
@@ -213,7 +215,10 @@ export function solveKit(s: Setup, kit: Kit, mobile: boolean, missFirst = false,
       }
       case 'keep': {
         // 지키기: 일부러 한 번 넘친 뒤(갈래 B), 구간 가운데를 기준으로 눌렀다 뗀다 (사람이 게이지를 보며 손을 조절)
-        if (!missed) {
+        // 시선 따라가기(TrackBand)는 대상을 한 번 찾아 조금 지켜본 뒤에야 놓칠 수 있다 — 그때까지는 따라간다
+        const tracking = kit instanceof TrackBand && st.progress < 0.2;
+        if (!missed && tracking && st.flash === 'miss') missed = true;
+        if (!missed && !tracking) {
           if (st.tap) { if (heldKeys.has('KeyE')) key('KeyE', false); else key('KeyE', true); } else key('KeyE', true);
           if (st.flash === 'miss') { missed = true; key('KeyE', false); }
           break;

@@ -17,6 +17,9 @@ export function dockBottom(h: Hud): number {
   return h.edge.bottom + (h.touch && portrait ? Math.ceil((touchClusterTopCss(h.cssH, true) + 8) / h.cssScale) : 0);
 }
 
+/** kit 자막(대사)과 위젯 사이 틈 (UI 칸) */
+export const CAPTION_GAP = 8;
+
 /** 세로 화면에서 대사창이 차지할 수 있는 화면 높이 비율 */
 const PORTRAIT_DIALOGUE_MAX = 0.28;
 
@@ -81,6 +84,8 @@ export function drawDialogue(h: Hud, dt: number): void {
   // 2) 대사 글자 크기 (16px) 및 줄바꿈
   // 화자 없는 안내(이야기꾼·전승 표기)는 작고 낮게, 화자 있는 대사는 크게
   const narration = !d.speaker;
+  // 손맛 kit 위젯이 떠 있으면 대사는 위젯 바로 위의 자막: E·탭을 받지 않고(input.ts) 읽기 시간이 지나면 저절로 사라진다 — 위젯을 덮지 않는다
+  const caption = !!h.minigame && !h.letterbox && minigameRect.h > 0;
   const baseFontSize = narration ? NARRATION_PX : SPEECH_PX;
   const cleanText = d.text.trim();
   const maxInnerW = narration ? Math.min(560, Math.round(h.w * 0.8) - 40) : Math.min(520, Math.round(h.w * 0.82) - 40);
@@ -89,7 +94,9 @@ export function drawDialogue(h: Hud, dt: number): void {
   const lineH = (narration ? NARRATION_LINE_H : SPEECH_LINE_H) + h.grow(baseFontSize);
   const padTop = d.speaker ? (portrait ? 14 : 18) : (portrait ? 6 : 8);
   const padBottom = portrait ? 6 : narration ? 8 : 12;
-  const maxLines = portrait ? Math.max(2, Math.min(3, Math.floor((h.h * PORTRAIT_DIALOGUE_MAX - padTop - padBottom) / lineH))) : 3;
+  let maxLines = portrait ? Math.max(2, Math.min(3, Math.floor((h.h * PORTRAIT_DIALOGUE_MAX - padTop - padBottom) / lineH))) : 3;
+  // 자막 자리: 위젯 위 ~ 화면 위 HUD 아래. 자리가 모자라면 줄 수를 줄인다 (최소 2줄)
+  if (caption) maxLines = Math.max(2, Math.min(maxLines, Math.floor((minigameRect.y - CAPTION_GAP - (32 + e.top) - padTop - padBottom) / lineH)));
   const lines = h.wrapMemo(cleanText, maxInnerW, baseFontSize, maxLines);
 
   const lineElements = scratchEls;
@@ -132,14 +139,15 @@ export function drawDialogue(h: Hud, dt: number): void {
   const minPanelY = 32 + e.top;
   // 세로 터치 화면은 화자가 있는 대사도 조작부 바로 위에 붙인다 (화면 중간에 떠서 장면을 가리지 않게)
   const dockLow = narration || (h.touch && h.cssH > h.cssW * 1.15);
-  if (dockLow) panelY = Math.max(minPanelY, h.h - panelH - 14 - dockBottom(h));
-  const maxPanelY2 = Math.max(minPanelY, h.h - panelH - 4 - dockBottom(h));
-  panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, maxPanelY2, h.promptRect);
-  // 손맛 kit 위젯(먼저 그려짐)도 덮지 않는다 — 위나 아래로 비키고, 둘 다 안 되면 위젯 바로 위로
-  if (h.minigame && minigameRect.h > 0) {
+  if (caption) {
+    // 위젯 바로 위, 위젯 가운데에 맞춤 (화자 뱃지가 패널 위로 10 칸 올라오므로 그만큼 더 띄운다)
     const mr = minigameRect;
-    panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, maxPanelY2, mr, 6);
-    if (panelY < mr.y + mr.h + 6 && panelY + panelH > mr.y - 6 && panelX < mr.x + mr.w && panelX + panelW > mr.x) panelY = Math.max(minPanelY, mr.y - panelH - 6);
+    panelX = Math.max(minX, Math.min(maxX, Math.round(mr.x + mr.w / 2 - panelW / 2)));
+    panelY = Math.max(minPanelY, mr.y - panelH - CAPTION_GAP);
+  } else {
+    if (dockLow) panelY = Math.max(minPanelY, h.h - panelH - 14 - dockBottom(h));
+    const maxPanelY2 = Math.max(minPanelY, h.h - panelH - 4 - dockBottom(h));
+    panelY = avoidPrompt(panelY, panelX, panelW, panelH, minPanelY, maxPanelY2, h.promptRect);
   }
 
   // 5) 부드러운 페이드인 / 페이드아웃 및 팝업 애니메이션
@@ -161,7 +169,7 @@ export function drawDialogue(h: Hud, dt: number): void {
 
   // 7) 캐릭터를 향하는 말풍선 꼬리 포인터
   const pointerX = Math.max(panelX + 24, Math.min(panelX + panelW - 24, Math.round(p.x)));
-  if (curY > p.y + 10) {
+  if (!caption && curY > p.y + 10) {
     g.fillStyle = WOOD;
     g.fillRect(pointerX - 4, curY - 3, 8, 3);
     g.fillRect(pointerX - 2, curY - 5, 4, 2);

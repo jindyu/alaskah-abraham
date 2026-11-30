@@ -3,7 +3,8 @@ import type { Step, CaptionStyle } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
 import { Actor } from '../../../entities/actor';
 import { wearHideCloak } from '../book1/visuals';
-import { zoomTo } from '../book1/sceneKit';
+import { measureBox, zoomTo } from '../book1/sceneKit';
+import { shotMark } from '../shotMark';
 import { VoxelBuilder } from '../../../world/voxel';
 import { PAL } from '../../../world/palette';
 import data from '../../../data/staging.json';
@@ -33,7 +34,13 @@ export interface StagingBeat {
   speaker?: string;
   hold?: number;
 }
-export interface StagingCast { id: string; at: Pt; face?: Pt; when?: StagingWhen }
+export interface StagingCast { id: string; at: Pt; face?: Pt; when?: StagingWhen; /** 서 있는 바닥 높이 (단상 위 등, 기본 0) */ y?: number }
+/**
+ * 샷 표식의 대상 하나 (tools/qa/book1Shots.json 의 subjects 이름과 같게).
+ * actor = 'player'(주인공) 또는 등장인물 id, obj = 무대 안 Object3D 이름, box = [x, y0, z, 폭, 높이, 깊이] 측정 상자(무대에 구워진 소품)
+ */
+export interface StagingShotSubject { name: string; actor?: string; obj?: string; box?: [number, number, number, number, number, number] }
+export interface StagingShot { id: string; subjects: StagingShotSubject[] }
 export interface StagingChapter {
   book: number;
   chapter: number;
@@ -47,6 +54,12 @@ export interface StagingChapter {
   start: Pt;
   /** 첫 화면 카메라 초점 (선택, 없으면 start) — 주인공 자리와 첫 구도의 중심이 다를 때 */
   camStart?: Pt;
+  /** 첫 화면 초점 높이 (기본 1.2) — 높은 소품(왕좌·큰 신상)을 화면 가운데로 */
+  camY?: number;
+  /** 도입 첫 화면의 샷 표식 (docs/BOOK1_SHOTS.md 의 「도입」 컷) */
+  shot?: StagingShot;
+  /** 세로 화면(390×844)에서 덮어쓸 첫 구도 (화각 하한 때문에 위아래가 넓게 보인다) */
+  portrait?: { camStart?: Pt; camY?: number; zoom?: number; tilt?: number; framing?: number };
   cast?: StagingCast[];
   beats: StagingBeat[];
 }
@@ -126,6 +139,8 @@ export const STAGING_PROP_SFX = 'foley_cloth_rustle';
 
 // ── 단계 만들기 (빌드 시점에만 할당한다 — 프레임마다 도는 frame 콜백은 숫자만 만진다) ──
 const FOCUS_Y = 1.2;
+/** 놀이 카메라 기울기 (pixelRenderer.BASE_TILT 와 같은 값 — 렌더러 모듈은 불러올 때 location 을 읽어 테스트에서 쓸 수 없다) */
+const BASE_TILT = 50;
 const MIN_MOVE = 1.0;
 const MAX_MOVE = 3.5;
 const SPEED = 2.2;
@@ -138,10 +153,44 @@ function stageRoot(c: SceneContext): THREE.Object3D | null {
   return c.stageManager?.stage?.root ?? null;
 }
 
-function placeActor(root: THREE.Object3D | null, a: Actor, at: Pt, face?: Pt): void {
-  a.root.position.set(at[0], 0, at[1]);
+function placeActor(root: THREE.Object3D | null, a: Actor, at: Pt, face?: Pt, y = 0): void {
+  a.root.position.set(at[0], y, at[1]);
   if (face) a.face({ x: face[0], z: face[1] });
   root?.add(a.root);
+}
+
+/**
+ * 도입 첫 화면의 카메라 (docs/BOOK1_SHOTS.md 장별 「도입」: 기울기·화각·초점). 장 흐름이 장을 불러오자마자(전환 연출·제목 카드보다 먼저) 부르고,
+ * 연출의 첫 단계가 한 번 더 부른다 — 첫 프레임부터 샷 리스트의 구도다.
+ */
+export function applyStagingCamera(c: SceneContext, s: StagingChapter): void {
+  if (!c.renderer) return; // 테스트 대역 (렌더러 없음)
+  // 세로 화면은 화각 하한(폭 ≈15 유닛) 때문에 위아래로 32 유닛이 보여 무대 밖 빈 곳이 화면을 채운다 → 도입은 확대 2 로 붙인다
+  const portrait = !!(c.renderer as { isPortrait?: boolean }).isPortrait;
+  const po = portrait ? s.portrait : undefined;
+  c.renderer.setTilt(po?.tilt ?? s.tilt);
+  (c.renderer as { setFraming?: (f: number) => void }).setFraming?.(po?.framing ?? s.framing ?? 1);
+  const z = po?.zoom ?? Math.max(s.zoom ?? 1, portrait ? 2 : 1);
+  if (z > 1) zoomTo(c, z);
+  c.player.root.position.set(s.start[0], 0, s.start[1]);
+  const cs = po?.camStart ?? s.camStart ?? s.start;
+  c.setCameraFocus(cs[0], po?.camY ?? s.camY ?? FOCUS_Y, cs[1]);
+}
+
+/** 샷 표식 대상 (도입 첫 화면) — 등장인물·주인공·무대 물체·측정 상자 */
+function shotSubjects(c: SceneContext, shot: StagingShot, actors: Map<string, Actor>, outObjs: THREE.Object3D[], outNames: string[]): void {
+  outObjs.length = 0; outNames.length = 0;
+  const root = stageRoot(c);
+  for (const sub of shot.subjects) {
+    let o: THREE.Object3D | undefined;
+    if (sub.actor === 'player') o = c.player.root;
+    else if (sub.actor) o = actors.get(sub.actor)?.root;
+    else if (sub.obj) o = root?.getObjectByName(sub.obj) ?? undefined;
+    else if (sub.box) { const b = sub.box; o = measureBox(c, sub.name, b[0], b[1], b[2], b[3], b[4], b[5]); }
+    if (!o) continue;
+    outObjs.push(o);
+    outNames.push(sub.name);
+  }
 }
 
 /** 한 장의 연출 대본을 Cutscene 단계 배열로 만든다 */
@@ -149,28 +198,32 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
   const actors = new Map<string, Actor>();
   let fx = s.camStart ? s.camStart[0] : s.start[0];
   let fz = s.camStart ? s.camStart[1] : s.start[1];
+  const fy = s.camY ?? FOCUS_Y;
   const steps: Step[] = [];
   let titleCleared = false;
+  const shotObjs: THREE.Object3D[] = [];
+  const shotNames: string[] = [];
 
   steps.push({ do: () => {
     c.hud.cinematicTitle = s.title.ko;
-    c.renderer.setTilt(s.tilt);
-    if (s.framing) (c.renderer as { setFraming?: (f: number) => void }).setFraming?.(s.framing);
-    if (s.zoom && s.zoom > 1) zoomTo(c, s.zoom);
-    c.player.root.position.set(s.start[0], 0, s.start[1]);
-    c.setCameraFocus(fx, FOCUS_Y, fz);
+    applyStagingCamera(c, s);
     c.audio.playBgm(s.bgm);
     const root = stageRoot(c);
     for (const m of s.cast ?? []) {
       if (!whenHolds(m.when, getPick)) continue;
       const a = new Actor(m.id);
       actors.set(m.id, a);
-      placeActor(root, a, m.at, m.face);
+      placeActor(root, a, m.at, m.face, m.y ?? 0);
       // 1권의 니므롯은 처음 등장할 때부터 짐승 가죽옷을 입는다 (10·11장의 가죽옷 회수를 미리 심어 둔다)
       if (s.book === 1 && m.id === 'nimrod') wearHideCloak(a);
     }
   } });
   steps.push({ wait: 0.9 });
+  if (s.shot) {
+    const shot = s.shot;
+    steps.push({ do: () => { shotSubjects(c, shot, actors, shotObjs, shotNames); shotMark(shot.id, shotObjs, shotNames); } });
+    steps.push({ wait: 0.5 });
+  }
 
   for (const beat of s.beats) {
     if (!whenHolds(beat.when, getPick)) continue;
@@ -235,7 +288,7 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
           a.updateAnimation(dt, p < 1);
         }
         lastP = p;
-        c.setCameraFocus(fx0 + (tx - fx0) * e, FOCUS_Y, fz0 + (tz - fz0) * e);
+        c.setCameraFocus(fx0 + (tx - fx0) * e, fy, fz0 + (tz - fz0) * e);
       } });
       fx = tx; fz = tz;
     }
@@ -263,11 +316,24 @@ export function createStagingSteps(c: SceneContext, s: StagingChapter, getPick: 
     }
   }
 
+  // 끝: 도입 구도에서 놀이 카메라(기울기 50°·화각 1·주인공 초점)로 부드럽게 (뚝 끊기지 않게) — 확대는 먼저 되돌린다
+  const ease = new Float64Array(6); // [기울기0, 화각0, 초점 x0, z0, 주인공 x, z]
   steps.push({ do: () => {
-    c.renderer.resetTilt();
-    if (s.zoom && s.zoom > 1) zoomTo(c, 1);
     c.hud.cinematicTitle = null;
+    const r = c.renderer as { tilt?: number; viewFraming?: number };
+    ease[0] = typeof r.tilt === 'number' ? r.tilt : s.tilt;
+    ease[1] = (typeof r.viewFraming === 'number' ? r.viewFraming : s.framing ?? 1);
+    ease[2] = fx; ease[3] = fz;
+    ease[4] = c.player.root.position.x; ease[5] = c.player.root.position.z;
+    zoomTo(c, 1);
   } });
+  steps.push({ animate: 0.9, frame: (p: number) => {
+    const e = p * p * (3 - 2 * p);
+    c.renderer.setTilt(ease[0] + (BASE_TILT - ease[0]) * e);
+    (c.renderer as { setFraming?: (f: number) => void }).setFraming?.(ease[1] + (1 - ease[1]) * e);
+    c.setCameraFocus(ease[2] + (ease[4] - ease[2]) * e, fy + (0.7 - fy) * e, ease[3] + (ease[5] - ease[3]) * e);
+  } });
+  steps.push({ do: () => { c.renderer.resetTilt(); } });
   return steps;
 }
 

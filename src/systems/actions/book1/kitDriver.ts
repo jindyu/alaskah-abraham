@@ -1,14 +1,17 @@
-import { clearKitEdges, createKitInput, type Kit, type MinigameState } from '../kit/types';
+import { clearKitEdges, createKitInput, type Kit, type KitFeedback, type MinigameState } from '../kit/types';
 import type { Interactable, Interactions } from '../../interaction';
 import { toUiCoords } from '../../../game/pointer';
 import { noteError } from '../../../core/diagnostics';
+import { getAudioManager } from '../../../audio/audioManager';
 
 /**
  * 손맛 kit 구동기 (1권 장 논리 WP5). 프레임 루프가 tickBook1Kits 를 매 프레임 한 번 부른다.
  *
  * - 자리 둘: focus(멈춰 서서 하는 kit — 타이밍·충전·길게 누르기·순서·고르기·카드)와 mobile(걸으면서 하는 kit — 순찰 은신·걸음).
  *   focus 가 돌면 mobile 은 멈추고 플레이어 걸음은 0 이다 (예: 7장 결박된 걸음 중 기도). focus 가 끝나면 mobile 의 속도 배율(결박 0.35)로 돌아간다.
- * - 화자 있는 대사가 떠 있을 때 누른 E·Space 는 대사 몫이다 (input.ts 가 swallowKitPress 로 알린다) — kit 판정으로 들어가지 않는다.
+ * - kit 가 도는 동안 E·Space·탭은 늘 kit 몫이다. 그동안 뜨는 대사는 위젯 위의 자막으로 그려지고 읽기 시간이 지나면 저절로 사라진다
+ *   (hudDialogue — 넘기기로 E 를 받지 않는다. input.ts 도 kit 중에는 대사를 넘기지 않는다).
+ * - 조작 돕기(일시정지 메뉴 「조작 돕기」, setKitAssist): assist 는 금빛 구간 넓게·표식 느리게, skip 은 kit 가 뜨면 곧 건너뜀(skipped).
  * - 입력은 창 키 이벤트를 직접 듣는다 (E·Space 길게 누르기, 숫자 1~9, Enter, ←/→) — 화자 대사 넘기기와 겹쳐도 kit 입력이 빠지지 않게.
  *   화면 탭은 hud 미니게임 칸(minigameHit) → 항목 고르기, 패널 위 누름 → E 와 같음.
  * - kit 를 건 상호작용(sentinel)이 장 전환으로 사라지면 kit 도 멈춘다 (다음 장으로 새지 않게).
@@ -28,7 +31,48 @@ export interface KitRunOpts {
   onStart?: () => void;
   /** kit 가 자리에서 내려갈 때 한 번 (끝남·장 전환·stopAllKits) — onStart 에서 지은 것을 치운다 */
   onStop?: () => void;
+  /** 판정 성공 때 낼 동사 효과음 id (실제 플레이에서만 — 이어하기 재생 때는 내지 않는다). 없으면 장 feedback 이 내는 소리만 */
+  hitSfx?: string;
+  /** 빗맞음 때 낼 동사 효과음 id (예: 'foley_cloth_rustle' 대신 그 동작의 소리). 없으면 장 feedback 이 내는 소리만 */
+  missSfx?: string;
+  /**
+   * 위젯 오른쪽 위 계수(지금/전체)를 목표 패널과 같게 맞추려고 덮어쓴다 (예: 6장 — 까닭 라운드를 더해 kit 는 8단계지만 목표는 4).
+   * 둘 다 있어야 쓴다. 프레임마다 불리므로 할당하지 말 것
+   */
+  count?: () => number;
+  countOf?: () => number;
 }
+
+/** 조작 돕기: off = 그대로 · assist = 금빛 구간 넓게, 표식·게이지 느리게 · skip = kit 를 곧 건너뜀 */
+export type KitAssist = 'off' | 'assist' | 'skip';
+export const KIT_ASSISTS: readonly KitAssist[] = ['off', 'assist', 'skip'];
+/** 메뉴에 쓰는 이름 (한국어 원문 — 그릴 때 tr) */
+export const KIT_ASSIST_LABEL: Record<KitAssist, string> = { off: '끔', assist: '돕기', skip: '자동 넘김' };
+const ASSIST_KEY = 'abraham.kitassist.v1';
+/** 돕기: 시간이 이만큼 느리게 (타이밍·충전·지키기·은신·걷기 게이지) */
+export const ASSIST_SLOW = 0.7;
+/** 돕기: 금빛 구간 폭 배율 (최소 +0.08) */
+export const ASSIST_WIDEN = 1.5;
+/** 자동 넘김: kit 가 뜬 뒤 이만큼(초) 보여 주고 건너뛴다 (무엇을 넘겼는지 보이게) */
+export const ASSIST_SKIP_DELAY = 0.5;
+
+function loadAssist(): KitAssist {
+  try {
+    const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(ASSIST_KEY);
+    if (v === 'assist' || v === 'skip') return v;
+  } catch (e) { noteError('kit:assistLoad', e); }
+  return 'off';
+}
+let assist: KitAssist = loadAssist();
+/** 지금 조작 돕기 */
+export function kitAssist(): KitAssist { return assist; }
+/** 조작 돕기를 바꾸고 기억한다 (브라우저 저장소) */
+export function setKitAssist(v: KitAssist): void {
+  assist = v === 'assist' || v === 'skip' ? v : 'off';
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ASSIST_KEY, assist); } catch (e) { noteError('kit:assistSave', e); }
+}
+/** 다음 조작 돕기 (메뉴에서 누를 때마다 끔 → 돕기 → 자동 넘김 → 끔) */
+export function nextKitAssist(v: KitAssist = assist): KitAssist { return v === 'off' ? 'assist' : v === 'assist' ? 'skip' : 'off'; }
 
 interface Slot {
   kit: Kit | null;
@@ -36,10 +80,40 @@ interface Slot {
   owner: Interactions | null;
   sentinel: Interactable | null;
   armed: boolean;
+  /** kit 가 원래 걸어 둔 onFeedback (구동기가 효과음을 끼워 넣으려고 감싼 동안 — 내릴 때 되돌린다) */
+  fb: KitFeedback | null;
+  /** 감싼 피드백 (자리마다 한 번 만든다) */
+  wrap: KitFeedback;
+  /** 돕기로 넓힌 금빛 구간 (kit 가 구간을 다시 정하면 값이 달라져 다시 넓힌다) */
+  azs: number; aze: number;
+  /** 이 자리에서 kit 가 돈 시간 (자동 넘김) */
+  age: number;
 }
 
-const focus: Slot = { kit: null, opts: null, owner: null, sentinel: null, armed: false };
-const mobile: Slot = { kit: null, opts: null, owner: null, sentinel: null, armed: false };
+function makeSlot(): Slot {
+  const s: Slot = { kit: null, opts: null, owner: null, sentinel: null, armed: false, fb: null, wrap: () => undefined, azs: -1, aze: -1, age: 0 };
+  s.wrap = (o, i, st) => {
+    // 자동 넘김의 skip 은 장 논리에 알리지 않는다 (장 feedback 은 success 가 아니면 빗맞음으로 다룬다) — 끝남(onComplete)만 간다
+    if (o === 'skip' && autoSkipping) return;
+    if (ticking && s.opts) {
+      const id = o === 'success' ? s.opts.hitSfx : o === 'miss' ? s.opts.missSfx : undefined;
+      if (id) { try { (audioSink ?? getAudioManager())?.playSfx(id); } catch (e) { noteError('kit:sfx', e); } }
+    }
+    s.fb?.(o, i, st);
+  };
+  return s;
+}
+
+const focus: Slot = makeSlot();
+const mobile: Slot = makeSlot();
+/** 실제 플레이의 update 안인가 (이어하기 재생·테스트의 replay 에서는 효과음을 내지 않는다) */
+let ticking = false;
+/** 자동 넘김으로 skip 을 넣는 중 */
+let autoSkipping = false;
+/** 효과음을 낼 곳 (없으면 전역 AudioManager) */
+let audioSink: { playSfx(id: string): void } | null = null;
+/** 효과음을 낼 곳을 건다 (테스트·장 문맥의 감싼 audio). null 이면 전역 AudioManager */
+export function setKitAudio(a: { playSfx(id: string): void } | null): void { audioSink = a; }
 const input = createKitInput();
 
 /** 키 상태: [held, press, release, confirm, pick(+1), move, touchHeld] */
@@ -63,7 +137,10 @@ let swallowNext = false;
 /** 대사가 가져간 누름을 아직 떼지 않았다 (그동안 held 아님, 뗄 때 release 도 없음) */
 let swallowHeld = false;
 
-/** 화자 있는 대사가 E·Space 를 가져갔을 때 부른다 — 그 누름은 kit 판정이 아니다 */
+/**
+ * 그 누름은 kit 판정이 아니다 (다음 E 하나를 버린다). input.ts 는 이제 부르지 않는다 — kit 중의 대사는 E 를 받지 않는 자막이다.
+ * 옛 호출부와의 호환으로 남긴다
+ */
 export function swallowKitPress(): void { if (active()) swallowNext = true; }
 
 /** 키 입력 하나를 kit 입력에 반영한다 (창 리스너와 테스트가 같이 쓴다) */
@@ -143,7 +220,8 @@ export function kitActive(): boolean { return active(); }
 
 function clearSlot(s: Slot): void {
   const stop = s.kit ? s.opts?.onStop : undefined;
-  s.kit = null; s.opts = null; s.owner = null; s.sentinel = null; s.armed = false;
+  if (s.kit && s.kit.onFeedback === s.wrap) s.kit.onFeedback = s.fb;
+  s.kit = null; s.opts = null; s.owner = null; s.sentinel = null; s.armed = false; s.fb = null; s.azs = -1; s.aze = -1; s.age = 0;
   if (stop) { try { stop(); } catch (e) { noteError('kit:onStop', e); } }
 }
 
@@ -178,7 +256,9 @@ export function runKit(
   if (env.player) playerRef = env.player;
   if (s.kit && s.kit !== kit) clearSlot(s); // 그 자리의 앞 kit 를 치운다 (onStop)
   const fresh = s.kit !== kit;
-  s.kit = kit; s.opts = opts; s.owner = env.owner; s.sentinel = env.sentinel; s.armed = false;
+  if (!fresh && kit.onFeedback === s.wrap) kit.onFeedback = s.fb; // 같은 kit 를 다시 걸 때 감싼 것을 겹쳐 감싸지 않게
+  s.kit = kit; s.opts = opts; s.owner = env.owner; s.sentinel = env.sentinel; s.armed = false; s.azs = -1; s.aze = -1; s.age = 0;
+  s.fb = kit.onFeedback; kit.onFeedback = s.wrap;
   if (fresh && opts.onStart) { try { opts.onStart(); } catch (e) { noteError('kit:onStart', e); } }
   if (!kit.running && !kit.done) kit.start();
   syncHud();
@@ -247,8 +327,47 @@ export function tickBook1Kits(dt: number, px: number, pz: number, paused: boolea
   }
   keys[K_PRESS] = 0; keys[K_RELEASE] = 0; keys[K_CONFIRM] = 0; keys[K_PICK] = 0; keys[K_MOVE] = 0;
   const kit = s.kit;
+  s.age += dt;
+  let kdt = dt;
+  if (assist === 'assist') { kdt = dt * assistSlow(kit.state); widenZone(s, kit.state); }
+  else if (assist === 'skip' && s.age >= ASSIST_SKIP_DELAY) input.skip = true;
   if (o?.onTick) o.onTick(dt, px, pz, kit.state);
-  if (s.kit === kit) kit.update(dt, input);
+  if (s.kit === kit) {
+    ticking = true; autoSkipping = input.skip;
+    try { kit.update(kdt, input); } finally { ticking = false; autoSkipping = false; }
+  }
   clearKitEdges(input);
   syncHud();
+}
+
+/** 돕기에서 시간을 늦추는 kit 인가 (표식·게이지가 시간으로 움직이는 것만 — 길게 누르기·순서·고르기·박자는 그대로) */
+function assistSlow(m: MinigameState): number {
+  if (m.walk) return ASSIST_SLOW;
+  return m.kind === 'timing' || m.kind === 'charge' || m.kind === 'keep' || m.kind === 'stealth' ? ASSIST_SLOW : 1;
+}
+
+/** 돕기: 금빛 구간을 가운데를 두고 넓힌다. kit 가 구간을 다시 정하면(다시 시작·장 논리의 setZone) 그 값을 다시 넓힌다 */
+function widenZone(s: Slot, m: MinigameState): void {
+  if (m.kind !== 'timing' && m.kind !== 'charge' && m.kind !== 'keep') return;
+  if (m.zoneStart === s.azs && m.zoneEnd === s.aze) return;
+  const w = m.zoneEnd - m.zoneStart;
+  if (w <= 0 || w >= 1) { s.azs = m.zoneStart; s.aze = m.zoneEnd; return; }
+  const nw = Math.min(1, Math.max(w * ASSIST_WIDEN, w + 0.08));
+  const lo = m.kind === 'keep' ? 0.05 : 0, hi = m.kind === 'keep' ? 0.95 : 1;
+  let a = (m.zoneStart + m.zoneEnd) / 2 - nw / 2, b = a + nw;
+  if (a < lo) { b += lo - a; a = lo; }
+  if (b > hi) { a -= b - hi; b = hi; }
+  m.zoneStart = Math.max(lo, a); m.zoneEnd = Math.min(hi, b);
+  s.azs = m.zoneStart; s.aze = m.zoneEnd;
+}
+
+/**
+ * 위젯 계수(지금/전체)를 덮어쓰는 값 (KitRunOpts.count/countOf). 있으면 out 에 채우고 true — hudMinigame 이 목표 패널과 같은 수를 그린다
+ */
+export function kitWidgetCount(out: { n: number; of: number }): boolean {
+  const s = focus.kit ? focus : mobile.kit ? mobile : null;
+  const o = s?.opts;
+  if (!o || !o.count || !o.countOf) return false;
+  try { out.n = o.count(); out.of = o.countOf(); } catch (e) { noteError('kit:count', e); return false; }
+  return out.of > 0;
 }

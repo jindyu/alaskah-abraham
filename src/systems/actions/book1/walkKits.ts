@@ -7,7 +7,8 @@ import type { KitInput, KitOutcome, MinigameKind } from '../kit/types';
  *             박자 밖에서 누르거나 북을 흘려보내면 게이지가 오르고 잠깐 걸음이 처진다(slowed). 너무 빠르거나(달리기) 오래 멈춰도 오른다.
  *             넘치면 miss → 2초 고쳐 들기 (pausing 이 참인 동안 장 논리가 걸음 속도를 0 으로 — 정말 멈춰 선다). 막히지 않는다:
  *             두 번 넘친 뒤에는 게이지가 반만 오른다. 박자 판정 하나하나는 기록하지 않는다 (이어하기는 넘침·도착만 — 결과만 남긴다)
- *  - heat   : 결박된 걸음(7장). 목표에 가까울수록 열기(progress)가 오른다 — 열기에 밀려나는 것은 장 논리(ch07)가 한다
+ *  - heat   : 결박된 걸음(7장). 목표에 가까울수록 열기(progress)가 오른다 — 열기에 밀려나는 것·기도 지점을 넘지 못하게 막는 것은 장 논리(ch07)가 한다.
+ *             gate 가 거짓이면(기도를 다 하지 않았으면) 목표에 닿아도 끝나지 않는다
  *  - breath : 지친 걸음(12장). 걸으면 숨이 차오르고 가득 차면 쉬어야 한다(E 길게 누르기로 숨 고르기) — 실패 없음
  * 목표 반경에 닿으면 success 로 끝난다.
  */
@@ -19,6 +20,13 @@ export interface WalkKitConfig {
   goalX: number; goalZ: number; goalR: number;
   /** 북 박자(초) — onBeat 가 이 간격으로 불린다 (발소리 등) */
   beat?: number;
+  /**
+   * 도착을 받아들이는가 (없으면 늘). 거짓이면 목표 반경에 들어도 끝나지 않는다 —
+   * 7장: 세 번 기도하기 전에는 가마 앞에 닿아도 결박된 걸음이 끝나지 않는다 (기도 없이 걸어 들어가 우회하지 못하게)
+   */
+  gate?: () => boolean;
+  /** breath: 1 u 걸을 때 차는 숨 (기본 0.13) · 숨을 다 고르는 초 (기본 1.2) */
+  breathFill?: number; restSeconds?: number;
 }
 
 const PACE_MIN = 0.6, PACE_MAX = 4.4;
@@ -79,7 +87,7 @@ export class WalkKit extends KitBase {
     this.lx = input.px; this.lz = input.pz;
     if (dt > 0) this.speed += ((moved / dt) - this.speed) * Math.min(1, dt * 6);
     if (s.pulse > 0) s.pulse = Math.max(0, s.pulse - dt * 2.5);
-    if (d <= c.goalR) { this.record('success', 0); this.finish(false); return; }
+    if (d <= c.goalR && (!c.gate || c.gate())) { this.record('success', 0); this.finish(false); return; }
 
     if (c.mode === 'pace') this.stepPace(dt, input);
     else if (c.mode === 'heat') {
@@ -87,11 +95,11 @@ export class WalkKit extends KitBase {
       this.tickBeat(dt, true, s.progress);
     } else {
       if (this.resting) {
-        if (input.held) s.progress = Math.max(0, s.progress - dt / 1.2);
+        if (input.held) s.progress = Math.max(0, s.progress - dt / (c.restSeconds ?? 1.2));
         if (s.progress <= 0) { this.resting = false; s.marker = 0; this.tickBeat(1e9, true, 0); }
         return;
       }
-      s.progress = Math.min(1, s.progress + moved * 0.13);
+      s.progress = Math.min(1, s.progress + moved * (c.breathFill ?? 0.13));
       if (s.progress >= 1) { this.resting = true; s.marker = 1; }
       if (moved > 0) this.tickBeat(dt, true, s.progress);
     }

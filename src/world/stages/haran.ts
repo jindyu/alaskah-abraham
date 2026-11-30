@@ -20,6 +20,10 @@ export interface HaranStage {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   spawn: { x: number; z: number };
   anchors: HaranAnchors;
+  /** 무덤 묶음 (평석·흰 천·등잔·돌무지 자리) — 자식 graveStone 이 머리돌 */
+  grave?: THREE.Object3D;
+  /** 머리돌 (9장 결과 샷의 대상) */
+  graveStone?: THREE.Object3D;
 }
 
 /** 하란 앵커 (9장: 물 긷기·말뚝 박기·돌무지 장례) */
@@ -279,29 +283,39 @@ export function buildHaranStage(): HaranStage {
   // 언덕 무덤 터 (signature 2): 낮은 구릉 + 데라의 무덤 + 돌무지 자리 7곳 + 옮길 돌 더미 + 홀로 선 위성류
   const HX = 12.0, HZ = 0.5, GX = 13.0, GZ = -0.2;
   moundVox(vb, HX, HZ, 4.2, 3.3, 0.45, [0xb89a6a, 0xa88a5c, 0xc4a674], 0.5, 'dune');
-  vb.box(GX, 0.3, GZ, 1.9, 0.18, 0.9, 0x8a7a68, { tex: 'stone', jitter: 0.05 });
-  vb.box(GX, 0.48, GZ, 1.5, 0.14, 0.7, 0x9a8a76, { tex: 'stone', jitter: 0.05 });
-  vb.box(GX + 1.25, 0.3, GZ, 0.32, 1.5, 0.7, 0xc8b898, { tex: 'stone' }); // 머리돌 (9장 대표 소품 — 멀리서도 무덤으로 읽히게 높게)
-  vb.box(GX + 1.25, 1.8, GZ, 0.42, 0.12, 0.8, 0xb0a080, { tex: 'stone' });
-  vb.box(GX - 0.2, 0.62, GZ, 1.2, 0.05, 0.5, 0xd8ccb0, { tex: 'wool', ao: false }); // 덮은 흰 천
+  // 무덤 (따로 묶음 'haran_grave': 9장 결과 샷이 무덤·머리돌을 대상으로 잰다)
+  const gvb = new VoxelBuilder(1341, false);
+  gvb.box(GX, 0.3, GZ, 1.9, 0.18, 0.9, 0x8a7a68, { tex: 'stone', jitter: 0.05 });
+  gvb.box(GX, 0.48, GZ, 1.5, 0.14, 0.7, 0x9a8a76, { tex: 'stone', jitter: 0.05 });
+  gvb.box(GX - 0.2, 0.62, GZ, 1.2, 0.05, 0.5, 0xd8ccb0, { tex: 'wool', ao: false }); // 덮은 흰 천
   for (const dz of [-0.75, 0.75]) { // 무덤 머리맡 기름 등잔 둘
-    vb.box(GX + 1.25, 0.3, GZ + dz, 0.22, 0.22, 0.22, PAL.clay[1], { tex: 'soil' });
-    vb.box(GX + 1.25, 0.52, GZ + dz, 0.1, 0.12, 0.1, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
+    gvb.box(GX + 1.25, 0.3, GZ + dz, 0.22, 0.22, 0.22, PAL.clay[1], { tex: 'soil' });
+    gvb.box(GX + 1.25, 0.52, GZ + dz, 0.1, 0.12, 0.1, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
   }
   const cairnSlots: Pt[] = [];
   for (let k = 0; k < 7; k++) {
     const th = Math.PI + (k * Math.PI) / 6;
     const sx = GX + Math.cos(th) * 2.0, sz = GZ + 0.2 + Math.sin(th) * 1.8;
     cairnSlots.push(pt(sx, sz));
-    cairnSlotMark(vb, sx, sz);
+    cairnSlotMark(gvb, sx, sz);
   }
+  const grave = gvb.build();
+  grave.name = 'haran_grave';
+  // 머리돌 (9장 대표 소품 — 멀리서도 무덤으로 읽히게 높게)
+  const hvb = new VoxelBuilder(1343, false);
+  hvb.box(GX + 1.25, 0.3, GZ, 0.32, 1.5, 0.7, 0xc8b898, { tex: 'stone' });
+  hvb.box(GX + 1.25, 1.8, GZ, 0.42, 0.12, 0.8, 0xb0a080, { tex: 'stone' });
+  const graveStone = hvb.build();
+  graveStone.name = 'haran_grave_stone';
+  grave.add(graveStone);
+  root.add(grave);
   const STONES = pt(8.6, 1.6);
   for (let k = 0; k < 9; k++) {
     vb.box(STONES.x + (k % 3) * 0.45 - 0.45, Math.floor(k / 6) * 0.22, STONES.z + Math.floor((k % 6) / 3) * 0.4, 0.4, 0.22, 0.34, tintColor(PAL.stone[1 + (k % 2)], 0.9 + (k % 4) * 0.05), { tex: 'stone', jitter: 0.05 });
   }
   col.addBox(STONES.x, STONES.z, 1.5, 1.0);
   const tam = buildTamarisk();
-  tam.position.set(GX + 1.9, 0, GZ - 1.9);
+  tam.position.set(GX - 2.8, 0, GZ - 2.6); // 머리돌 뒤를 비워 둔다 (9장 결과: 머리돌이 나무 둥치와 겹치지 않게)
   root.add(tam);
 
   // 마당 가장자리 우물 (낙타·양이 물 마시는 곳)
@@ -396,5 +410,5 @@ export function buildHaranStage(): HaranStage {
     cairnSlots,
     stonePile: pt(STONES.x, STONES.z),
   };
-  return { root, col, bounds: col.bounds, spawn: { x: 0, z: 3 }, anchors };
+  return { root, col, bounds: col.bounds, spawn: { x: 0, z: 3 }, anchors, grave, graveStone };
 }

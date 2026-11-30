@@ -56,7 +56,7 @@ describe('wireChapterActions', () => {
     d.frame = { shift: (to: string) => { shifts.push(to); return true; } } as any;
     d.getPick = () => undefined;
     wireChapterActions(d);
-    const order = ['hang_game_take', 'hang_game_hoist_done', 'dress_game_done', 'stoke_brazier_done', 'roast_game_done', 'ask_story', 'sand_table'];
+    const order = ['hang_game_take', 'hang_game', 'stoke_brazier_done', 'ask_story', 'sand_table'];
     for (const id of order) d.interactions.get(id)!.act();
     expect(shifts).toEqual(['legend']);
   });

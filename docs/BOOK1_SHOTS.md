@@ -2,6 +2,7 @@
 
 `docs/BOOK1_PLAN.md` §9.1-1. 13장마다 컷 셋(**도입 첫 화면 · 행동 중 · 결과 핵심 비트**)을 글로 먼저 정하고, 캡처를 이 표와 대조해 합격·불합격을 가린다.
 캡처: `docs/qa/r3b/chNN_{intro,kit,resultcam}.png` (가로 960×600), `chNN_portrait_*.png` (세로 390×844).
+**4차부터 판정은 숫자로** (§4): 컷마다 `shotMark(id, …)` 표식 → `tools/qa/book1Shots.json` 조건 → `docs/qa/book1_shots/shots_check.json`·`index.md`. 이 문서가 사람이 읽는 원본이고, JSON 은 이 문서의 **합격** 문장을 숫자로 옮긴 것이다 (둘이 어긋나면 이 문서를 고치고 JSON 을 맞춘다).
 
 ## 0. 공통 규칙
 
@@ -125,3 +126,75 @@
 - **지붕 걷기**: `stageManager.stage.urDetails.setRoofCut(true|false)`, 상태는 `.roofCut`. 3·5장은 이미 걷혀 있다(지붕 슬래브·난간·옥상 살림·앞벽 윗부분·차양). 결과 장면에서 공방 안을 비스듬히(26~34°) 잡을 때 따로 부를 필요 없음. 4장 결과는 공방이 아닌 지붕 동네 `rooftopSpot`(y=0)에서 한다.
 - **신상**: `idols.smallIdols` 가 5개(3장: 작업대 0~2 + 받침 3·4 / 5장: 큰 신상 둘레 0~4, 1.6배). `CARVED_IDOL_INDEX=1` 그대로. 큰 신상 위치 (1.4, −9.2), 3·5장 1.3배. 도끼(`axeMesh`)는 3·5장 처음엔 숨김.
 - **바벨탑**: 장막이 `sand_tower` 그룹을 찾아 `anchors.towerScale`(2.2)배로 키운다 — visuals 쪽 변경 불필요.
+
+## 4. 샷 검사 자동화 (R4-C, `docs/BOOK1_PLAN.md` §10-1)
+
+### 4.1 흐름
+1. 장면·장 코드가 컷이 **완성된 순간**(카메라 이동이 끝난 뒤) `shotMark(id, subjects, names)` 를 한 번 부른다 (`src/systems/scenes/shotMark.ts`, 컷신 단계라면 `{ do: () => shotMark(...) }`). 컷이 끝나면 `clearShotMark()` (선택).
+2. QA 봇(`npm run qa:book1-shots` 또는 `PORT=5201 node tools/qa/qa-book1-shots.mjs 0,3,12`)은 `shotState.seq` 가 바뀌고 `SHOT_SETTLE`(기본 400 ms) 뒤 시계를 멈추고(`__abraham.freeze`) 잰다 → `docs/qa/book1_shots/shots/<id>.png` / `<id>_portrait.png` (같은 id 가 또 오면 `__2`…). 다음 표식이 settle 전에 오면 앞 컷은 "못 찍은 표식"으로 남는다 — 컷은 최소 0.5초 머물 것.
+3. 측정: `window.__abraham.shotInfo()` — 대상마다 **보이는 메시들의 월드 경계 상자 8 모서리를 지금 카메라로 투영**한 화면 상자(3D 화면 비율 `f:[x0,y0,x1,y1]`, 위가 0), HUD 사각형(위젯·대사 창·레터박스). `window.__abraham.shotPixels()` — 지금 상태를 한 번 더 그려 읽은 3D 화면의 평균 밝기(Rec.709, 레터박스 줄 제외), 빈 공간 비율 = 하늘/지움색(아무것도 안 그려짐) + 무대 경계(`stage.bounds` ± 0.75) 밖 지오메트리(지도 끝 너머 바닥·원경).
+4. 판정(`tools/qa/shotCheck.mjs`): 컷마다 **PASS / FAIL(조건·측정값) / NOT MARKED(게임이 그 id 를 한 번도 안 냄)**. 같은 id 를 여러 번 찍으면 하나라도 실패면 FAIL.
+
+### 4.2 조건 (기본값 — 컷마다 JSON 에서 덮어씀)
+- **영역**: 대상 상자의 넓이 85% 이상이 영역 안. `central` = 가로·세로 20~80% (가운데 60%), `upper70` = 위 70% (위젯 띠 밖), `upper33`/`lower33` = 위/아래 1/3, `lower30`·`lower40` = 아래 30·40% (전경), `frame` = 화면 안.
+- **높이·가로**: 대상 상자 높이(가로) ÷ 3D 화면 높이(가로). "화면 높이 1/3 이상" = `height ≥ 0.333`.
+- **위 관계**: 행동 컷의 대상(`target` 등)의 중심이 `player` 중심보다 화면 위.
+- **인물 겹침**: 인물(`char`) 둘의 상자 IoU ≤ 0.15.
+- **HUD**: 필수 인물·소품 상자의 10% 넘게 HUD 밑이면 FAIL — 도입·결과 = 레터박스·대사 창, 행동 = 위젯·대사 창.
+- **없어야 할 것**(`absent`): 넘긴 객체가 화면에 2% 넘게 보이면 FAIL (예: 3·5장 지붕 묶음).
+- **화소**: 평균 밝기 ≥ 0.06 (밤 컷 0.035, 12장 결과 0.04), 빈 공간 ≤ 0.25 (컷마다 다름 — 4장 하늘 0.75, 9장 결과 0.15).
+- **세로 390×844**: 화면이 가로 ~15 · 세로 ~32 유닛이라 높이 조건 × 0.34, 가로 조건 × 1.17, 빈 공간 상한은 0.35 아래로 조이지 않음, `central` = 가로 10~90% · 세로 12~82%, `upper70` = 위 66%. 컷별 세로 덮어쓰기는 JSON `portrait.shots[id]`.
+- 숫자로 못 재는 문장(신상 얼굴이 읽힘, 금이 보임 …)은 JSON `manual` 에 남겨 사람이 본다.
+
+### 4.3 컷 id 와 넘길 대상
+
+id 형식 `chNN_<intro|kit|result>[_<비트>]`. 대상 이름은 아래 표 그대로 (`names` 인자). 인물은 그 인물의 root(`Object3D`), 소품은 그 묶음(Group/Mesh). 행동 컷은 언제나 `player` = `sceneCtx.player.root` 와 `target` = 지금 조작 대상 객체(또는 표에 적힌 이름). `hero` 는 `player` 의 별칭(JSON `aliases`), 행동 컷에서 표에 없는 이름으로 넘긴 대상이 하나뿐이면 그 컷의 필수 소품으로 친다(보고서에 메모). 같은 장의 두 번째 행동 비트는 `chNN_kit_<비트>` (예: `ch03_kit_paint`) — JSON 에 먼저 추가할 것. 표시: 영역 기본 `central`, `선택` = 넘기지 않아도 됨(넘기면 검사), `없어야` = 객체를 넘기되 화면에 없어야 함.
+
+| id | 대상 (names) | 화소 |
+|---|---|---|
+| `ch00_intro` | `brazier` · `esau` · `abraham`(frame, 선택) · `foreground`(lower40, 선택) | 밝기≥0.035 |
+| `ch00_kit` | `player` · `target`(upper70, player 위) | 기본 |
+| `ch00_result_shadow` | `doll`(frame) · `wall_shadow`(frame, 높이≥0.333) | 밝기≥0.035 |
+| `ch01_intro` | `sand_table`(가로≥0.333) · `city_model`(선택) | 기본 |
+| `ch01_kit` | `player` · `tower`(upper70, player 위) | 기본 |
+| `ch01_result_tower` | `tower`(높이≥0.25) · `brazier`(frame, 선택) | 기본 |
+| `ch02_intro` | `throne` · `terah` · `crowd_left`(frame, 선택) · `crowd_right`(frame, 선택) | 기본 |
+| `ch02_kit` | `player` · `crowd`(frame, 선택) | 기본 |
+| `ch02_result_nimrod` | `nimrod` · `throne`(frame, 선택) | 기본 |
+| `ch02_result_terah` | `terah` | 기본 |
+| `ch02_result_abram` | `abram` | 기본 |
+| `ch03_intro` | `terah` · `idol_shelf`(높이≥0.12) · `roof`(없어야) | 기본 |
+| `ch03_kit` | `player` · `target`(upper70, player 위) · `foreground`(lower30, 선택) | 기본 |
+| `ch03_kit_paint` | `player` · `target`(upper70, player 위) · `foreground`(lower30, 선택) | 기본 |
+| `ch03_result_twoshot` | `abram` · `terah` · `carved_idol` · `roof`(없어야) | 기본 |
+| `ch04_intro` | `abram` · `rooftop_rail`(선택) · `plaza`(없어야) · `palm`(없어야) | 밝기≥0.035, 빈 공간≤0.45 |
+| `ch04_kit` | `player` · `target`(upper70, player 위) | 밝기≥0.035, 빈 공간≤0.1 |
+| `ch04_result_sky` | `abram`(lower33) · `light_pillar`(frame, 선택) | 밝기≥0.035, 빈 공간≤0.75 |
+| `ch05_intro` | `big_idol` · `idol_ring`(선택) | 밝기≥0.035 |
+| `ch05_kit` | `player` · `target`(upper70, player 위) | 밝기≥0.035 |
+| `ch05_result_idol` | `big_idol`(화면 안 0.99) · `shards`(lower30, 선택) · `roof`(없어야) | 기본 |
+| `ch06_intro` | `throne`(upper33) · `nimrod`(frame) · `terah`(frame, 선택) | 기본 |
+| `ch06_kit` | `player` · `nimrod`(upper70, player 위) | 기본 |
+| `ch06_result_nimrod` | `nimrod` · `throne`(frame, 선택) | 기본 |
+| `ch07_intro` | `furnace` · `crowd`(frame, 선택) | 기본 |
+| `ch07_kit` | `player` · `furnace`(upper70, player 위) · `crowd`(frame, 선택) | 기본 |
+| `ch07_result_thrown` | `abram`(높이≥0.333) | 기본 |
+| `ch07_result_haran` | `haran`(높이≥0.333) | 기본 |
+| `ch07_result_terah` | `terah`(높이≥0.333) | 기본 |
+| `ch08_intro_interlude` | `brazier` · `esau` | 밝기≥0.035 |
+| `ch08_intro_alley` | `terah` · `sarai` · `lot` · `bundle`(선택) · `wall_lamp`(frame, 선택) | 밝기≥0.035, 빈 공간≤0.3 |
+| `ch08_kit` | `player` · `target`(upper70, player 위, 선택) · `patrol`(frame, 선택) | 밝기≥0.035, 빈 공간≤0.2 |
+| `ch08_result_gate` | `procession` · `gate` | 밝기≥0.035 |
+| `ch09_intro` | `terah` · `terah_tent`(선택) | 기본 |
+| `ch09_kit` | `player` · `grave_stone`(upper70, player 위) | 기본 |
+| `ch09_result_grave` | `grave_stone`(높이≥0.1667) · `cairn`(frame, 선택) | 빈 공간≤0.15 |
+| `ch10_intro` | `abraham` · `brazier` | 기본 |
+| `ch10_kit` | `player` · `hearth`(upper70, player 위) — 4차: 대표 조작이 불 살리기 | 기본 |
+| `ch10_result_wide` | `abraham` · `brazier` · `esau`(frame, 선택) | 기본 |
+| `ch11_intro` | `esau` · `nimrod_band`(frame, 선택) | 기본 |
+| `ch11_kit` | `player` · `target`(upper70, 선택) · `vision_cone`(frame, 선택) | 기본 |
+| `ch11_result_silhouette` | `nimrod` | 밝기≥0.035 |
+| `ch12_intro` | `cauldron` · `steam`(선택) · `jacob`(frame, 선택) | 기본 |
+| `ch12_kit` | `player` · `cauldron`(upper70, player 위) · `jacob`(frame, 선택) | 기본 |
+| `ch12_result_tent` | `dark_tent`(upper33) | 밝기≥0.04 |
+

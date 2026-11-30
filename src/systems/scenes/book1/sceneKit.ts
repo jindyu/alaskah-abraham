@@ -223,10 +223,16 @@ const zoomState = new Uint8Array(1);
 export function zoomTo(c: SceneContext, z: number): void {
   const r = c.renderer as { setZoom?: (z: number) => void };
   if (typeof r.setZoom !== 'function') return;
-  if (zoomState[0] === 0 && z > 1) afterCutsceneEnds(() => { zoomState[0] = 0; r.setZoom?.(1); });
+  // 되돌리기는 가장 최근에 확대를 건 장면 몫만 (앞 장면이 끝나며 부르는 되돌리기가 다음 장의 도입 확대를 풀지 않게 — 세대 번호로 가린다)
+  if (z > 1) {
+    const gen = ++zoomGen[0];
+    afterCutsceneEnds(() => { if (zoomGen[0] !== gen) return; zoomState[0] = 0; r.setZoom?.(1); });
+  }
   zoomState[0] = z > 1 ? z : 0;
   r.setZoom(z);
 }
+/** 확대를 건 차례 번호 */
+const zoomGen = new Uint32Array(1);
 
 // ─────────────────────────────────────────────────────────────
 // 지붕 걷어 내기 (공방 안 장면)
@@ -312,4 +318,102 @@ export function weave(lines: ReadonlyArray<Beat>, before: Record<number, Step[]>
   for (const k of keys) for (const s of before[k]) out.push(s);
   for (const s of closing) out.push(s);
   return out;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 샷 측정 상자 (docs/BOOK1_PLAN.md §10-1)
+// ─────────────────────────────────────────────────────────────
+const MEASURE_GEO = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+/** 그려지지 않는 재질 (material.visible=false) — 측정기는 Object3D.visible 만 보므로 경계 상자에는 들어간다 */
+const MEASURE_MAT = new THREE.MeshBasicMaterial({ visible: false });
+/**
+ * 무대에 합쳐 구워져 따로 잡을 수 없는 소품(화로·모래판·선반·왕좌 등)의 자리와 크기를 샷 표식(shotMark)에 넘기는 상자.
+ * 화면에는 그려지지 않는다. 같은 이름이면 무대 위의 것을 다시 쓴다 (무대를 바꾸면 무대와 함께 치워진다).
+ * (cx, y0, cz) = 바닥 가운데, (w, h, d) = 소품의 실제 폭·높이·깊이.
+ */
+export function measureBox(c: SceneContext, name: string, cx: number, y0: number, cz: number, w: number, h: number, d: number): THREE.Object3D {
+  const host = c.stageManager?.stage?.root ?? c.scene;
+  const key = `shot_${name}`;
+  let m = host?.getObjectByName(key) as THREE.Mesh | undefined;
+  if (!m) {
+    m = new THREE.Mesh(MEASURE_GEO, MEASURE_MAT);
+    m.name = key;
+    m.frustumCulled = false;
+    m.castShadow = m.receiveShadow = false;
+    host?.add(m);
+  }
+  m.position.set(cx, y0, cz);
+  m.scale.set(w, h, d);
+  return m;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 장면 빛 (결과 장면 동안만 낮밤 빛을 덮어쓴다)
+// ─────────────────────────────────────────────────────────────
+/** 덮어쓰기 전 값: [해 세기, 반구광 세기, 해 r,g,b, 반구광 r,g,b, 하늘 r,g,b, 쓰는 중] */
+const moodWas = new Float64Array(13);
+/**
+ * 결과 장면 동안 해·반구광을 어둡게(k) 하고 색을 입힌다(tint 0xRRGGBB) — 예: 7장 풀무불을 더 어둡고 붉게.
+ * sky 가 있으면 하늘색도 바꾼다. 컷신이 끝나면(정상·건너뛰기) 원래 값으로 되돌린다. 무대 빛(점광원)은 건드리지 않는다.
+ */
+export function moodLight(c: SceneContext, k: number, tint: number, sky?: number): void {
+  const L = c.lights;
+  if (!L) return;
+  const bg = c.scene?.background as THREE.Color | null | undefined;
+  if (moodWas[12] === 0) {
+    moodWas[0] = L.sun.intensity; moodWas[1] = L.hemi.intensity;
+    moodWas[2] = L.sun.color.r; moodWas[3] = L.sun.color.g; moodWas[4] = L.sun.color.b;
+    moodWas[5] = L.hemi.color.r; moodWas[6] = L.hemi.color.g; moodWas[7] = L.hemi.color.b;
+    if (bg && (bg as THREE.Color).isColor) { moodWas[8] = bg.r; moodWas[9] = bg.g; moodWas[10] = bg.b; moodWas[11] = 1; } else moodWas[11] = 0;
+    moodWas[12] = 1;
+    afterCutsceneEnds(() => restoreMood(c));
+  }
+  const t = new THREE.Color(tint);
+  L.sun.intensity = moodWas[0] * k;
+  L.hemi.intensity = moodWas[1] * k;
+  L.sun.color.setRGB(moodWas[2] * t.r, moodWas[3] * t.g, moodWas[4] * t.b);
+  L.hemi.color.setRGB(moodWas[5] * t.r, moodWas[6] * t.g, moodWas[7] * t.b);
+  if (sky !== undefined && bg && (bg as THREE.Color).isColor) bg.setHex(sky);
+}
+
+/** moodLight 를 되돌린다 (컷신이 끝날 때 저절로) */
+export function restoreMood(c: SceneContext): void {
+  if (moodWas[12] === 0) return;
+  moodWas[12] = 0;
+  const L = c.lights;
+  if (!L) return;
+  L.sun.intensity = moodWas[0]; L.hemi.intensity = moodWas[1];
+  L.sun.color.setRGB(moodWas[2], moodWas[3], moodWas[4]);
+  L.hemi.color.setRGB(moodWas[5], moodWas[6], moodWas[7]);
+  const bg = c.scene?.background as THREE.Color | null | undefined;
+  if (moodWas[11] === 1 && bg && (bg as THREE.Color).isColor) bg.setRGB(moodWas[8], moodWas[9], moodWas[10]);
+}
+
+/**
+ * 도입 연출(staging)이 무대에 세워 두고 간 인물을 결과 장면 동안 숨긴다 — 결과 장면은 자기 인물로 다시 세운다
+ * (예: 11장 조우지에 서 있던 니므롯이 엉킴 뒤에도 서 있었다). (x,z) 반경 r 안의, 무대 root 바로 아래 연출 인물이 아닌 묶음 중
+ * Actor 묶음만. 컷신이 끝나면 되돌린다 (restore=false 면 그대로 둔다 — 11장: 쓰러진 니므롯이 추격 중에 다시 서 있지 않게).
+ */
+/** Actor 의 뿌리 묶음인가 (다리 둘 + 몸통, 몸통 안에 1.85 높이의 말풍선 자리) — 무대 소품 묶음과 가른다 */
+function isActorRoot(o: THREE.Object3D): boolean {
+  if (o.children.length !== 3) return false;
+  const body = o.children[2];
+  for (const ch of body.children) if (ch.type === 'Group' && Math.abs(ch.position.y - 1.85) < 1e-3) return true;
+  return false;
+}
+
+export function hideStrays(c: SceneContext, x: number, z: number, r: number, restore = true): void {
+  const root = c.stageManager?.stage?.root;
+  if (!root) return;
+  const hidden: THREE.Object3D[] = [];
+  for (const o of root.children) {
+    if (o.userData.b1Temp || !o.visible || (o as THREE.Group).type !== 'Group') continue;
+    const p = o.position;
+    if (p.x === 0 && p.z === 0) continue;
+    if (Math.hypot(p.x - x, p.z - z) > r) continue;
+    if (!isActorRoot(o)) continue;
+    o.visible = false;
+    hidden.push(o);
+  }
+  if (restore && hidden.length > 0) afterCutsceneEnds(() => { for (const o of hidden) o.visible = true; });
 }

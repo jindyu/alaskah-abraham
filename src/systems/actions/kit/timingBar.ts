@@ -32,7 +32,7 @@ export class TimingBar extends KitBase {
   private wait = 0;
   private readonly period: number;
   private readonly assistAfter: number;
-  private readonly z0: number; private readonly z1: number;
+  private z0: number; private z1: number;
   private settle: number;
   private readonly restart: boolean;
   private readonly oneWay: boolean;
@@ -53,6 +53,22 @@ export class TimingBar extends KitBase {
 
   /** 판정 뒤 쉬는 중 (표식이 처음에 멈춰 있다) */
   get settling(): boolean { return this.wait > 0; }
+
+  /** 금빛 구간을 바꾼다 (처음 구간도 — 다시 시작·이어하기도 이 구간으로). 3장: 고른 깊이에 따라 */
+  setZone(start: number, end: number): void {
+    this.z0 = start; this.z1 = end;
+    this.state.zoneStart = start; this.state.zoneEnd = end;
+  }
+
+  /** 이룬 것이 무너졌다 (1장: 기운 탑의 윗단이 무너짐) — 성공 수를 n 만큼 되돌려 그만큼 더 해야 끝난다. 판정 피드백 안에서 불러도 된다 */
+  setback(n = 1): void {
+    const s = this.state;
+    this.successes = Math.max(0, this.successes - Math.max(0, n));
+    s.step = this.successes; s.progress = this.successes / s.steps;
+  }
+
+  /** 지금까지 이룬 성공 수 */
+  get successCount(): number { return this.successes; }
 
   protected reset(): void {
     this.t = 0; this.successes = 0; this.wait = 0;

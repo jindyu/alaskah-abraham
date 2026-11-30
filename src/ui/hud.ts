@@ -118,8 +118,34 @@ export class Hud {
   backlogHeader(title: string): void { backlogHeader(this.backlog, title); }
   /** 마지막으로 그린 대사창 사각형(UI 좌표, 높이 0 = 안 그림) — QA 가 세로 화면 높이 상한을 확인한다 */
   readonly dialogueRect = { x: 0, y: 0, w: 0, h: 0 };
-  /** 시네마틱 챕터 타이틀 */
-  cinematicTitle: string | null = null;
+  /**
+   * 시네마틱 장 제목·층 카드 (docs/BOOK1_SHOTS.md §0 「제목은 그림 위에 두지 않는다」): 화면 가운데 띠가 아니라
+   * 위쪽 레터박스 막대 안에 그린다 (레터박스가 없으면 같은 높이의 검은 막대를 잠깐 깐다). drawTitleCard 가 그린다.
+   * 공용 프레임 그리기(hudFrame)가 이 값을 보는 동안(drawingFrame)은 비어 있는 것으로 보여 가운데 띠를 그리지 않는다 —
+   * 대신 목표 패널 숨김은 여기서 직접 건다.
+   */
+  get cinematicTitle(): string | null { return this.drawingFrame ? null : this.titleText; }
+  set cinematicTitle(v: string | null) {
+    if (v !== this.titleText) { this.titleText = v; this.titleAge = 0; }
+  }
+  private titleText: string | null = null;
+  private titleAge = 0;
+  private drawingFrame = false;
+  /** 제목 카드의 줄 나누기는 글이 바뀔 때만 (프레임마다 split 하지 않는다) */
+  private titleSrc = '';
+  private titleLines: string[] = [''];
+  /**
+   * 한 줄이 새로 화면에 떴을 때 (컷신 자막·대사창) — 장 흐름의 시간층(FrameNarrative.onLine)이 받아 「말하는 층」의 색 보정을 고른다.
+   * draw 가 객체 동일성으로 바뀜을 알아채 한 번 부른다 (할당 없음)
+   */
+  onLineShown: ((text: string) => void) | null = null;
+  /** 층 카드 (시간층이 바뀌는 순간, 위쪽 레터박스 막대 안 한 줄 — 장 제목 카드가 떠 있으면 그것이 먼저) */
+  private layerCard: string | null = null;
+  private layerCardAge = 0;
+  /** 층 카드를 띄운다 (2.4초, 들고 날 때 흐려짐) */
+  showLayerCard(text: string): void { this.layerCard = text; this.layerCardAge = 0; }
+  private lastLineCap: object | null = null;
+  private lastLineDlg: object | null = null;
   /** 권/장 선택 오버레이 [Tab] */
   chapterSelect = { open: false, bookIndex: 1, chapterIndex: 0 };
   /** 일시정지 메뉴 [Esc] */
@@ -475,7 +501,77 @@ export class Hud {
   }
 
 
-  draw(dt: number, prompt: Prompt | null): void { drawFrame(this, dt, prompt); this.drawResumeCard(dt); }
+  draw(dt: number, prompt: Prompt | null): void {
+    this.noticeLine();
+    if (this.titleText) this.goalHideLeft = Math.max(this.goalHideLeft, 0.8);
+    this.drawingFrame = true;
+    try { drawFrame(this, dt, prompt); } finally { this.drawingFrame = false; }
+    this.drawTitleCard(dt);
+    this.drawResumeCard(dt);
+  }
+
+  /** 새로 뜬 자막·대사를 시간층에 알린다 (객체가 바뀔 때 한 번) */
+  private noticeLine(): void {
+    const cb = this.onLineShown;
+    const cap = this.caption as (CaptionState & { style?: string }) | null;
+    if (cap !== this.lastLineCap) {
+      this.lastLineCap = cap;
+      if (cap && cb && cap.style !== 'title') cb(cap.text);
+    }
+    const d = this.activeDialogue;
+    if (d !== this.lastLineDlg) {
+      this.lastLineDlg = d;
+      if (d && cb) cb(d.text);
+    }
+  }
+
+  /**
+   * 장 제목·층 카드: 위쪽 레터박스 막대 안 (그림 위에 띠를 두르지 않는다). 첫 줄(머리글)은 작게, 둘째 줄은 금빛.
+   * 레터박스가 아직 덜 내려왔으면 같은 높이의 검은 막대를 깐다 — 주인공·대표 소품이 있는 가운데는 늘 비어 있다.
+   * 할당 없음: 줄 나누기는 글이 바뀔 때만, 글자판은 pixelText 캐시
+   */
+  private drawTitleCard(dt: number): void {
+    let text = this.titleText;
+    let alphaMul = 1;
+    if (!text && this.layerCard) {
+      this.layerCardAge += dt;
+      const LIFE = 2.4;
+      if (this.layerCardAge >= LIFE) { this.layerCard = null; return; }
+      text = this.layerCard;
+      alphaMul = Math.min(1, (LIFE - this.layerCardAge) / 0.4);
+      this.titleAge = this.layerCardAge;
+    } else if (text) this.titleAge += dt;
+    if (!text) return;
+    if (this.chapterSelect.open || this.pauseMenu.open || this.help.open || this.codex.open || this.backlog.open) return;
+    if (text !== this.titleSrc) { this.titleSrc = text; this.titleLines = text.split('\n'); }
+    const lines = this.titleLines;
+    const g = this.ctx;
+    g.setTransform(this.d, 0, 0, this.d, 0, 0);
+    const top = this.edge.top;
+    const H = 11, T = 16;
+    const lhH = 14 + this.grow(H), lhT = 20 + this.grow(T);
+    const two = lines.length > 1;
+    const need = (two ? lhH + 2 : 0) + lhT + 12;
+    const barFull = Math.round(this.h * 0.12);
+    const bar = Math.max(barFull, need) + top;
+    const lb = Math.round(this.h * 0.12 * this.letterbox);
+    const a = Math.min(1, this.titleAge / 0.3) * alphaMul;
+    g.globalAlpha = this.titleText ? 1 : alphaMul;
+    g.fillStyle = '#0a0806';
+    // 레터박스 막대가 글보다 낮으면 그 아래를 이어 칠한다 (가운데 그림은 건드리지 않는다)
+    if (lb < bar) g.fillRect(0, lb, this.w, bar - lb);
+    g.globalAlpha = a;
+    const maxW = this.w - 24 - this.edge.left - this.edge.right;
+    let y = top + Math.max(4, Math.round((bar - top - need) / 2) + 6);
+    if (two) {
+      const h0 = this.txt(this.wrapMemo(lines[0], maxW, H, 1, '#d0c8b0')[0] ?? '', H, '#d0c8b0');
+      this.put(h0, Math.round(this.w / 2 - this.tw(h0) / 2), y);
+      y += lhH + 2;
+    }
+    const t1 = this.txt(this.wrapMemo(two ? lines[1] : lines[0], maxW, T, 1, '#ffe484')[0] ?? '', T, '#ffe484');
+    this.put(t1, Math.round(this.w / 2 - this.tw(t1) / 2), y);
+    g.globalAlpha = 1;
+  }
 
   /** 이어하기 카드 그리기 (두 줄, 큰 글자, 들어오고 나갈 때 흐려짐). 할당 없음: 줄바꿈은 wrapMemo, 글자판은 pixelText 캐시 */
   private drawResumeCard(dt: number): void {

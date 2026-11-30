@@ -1,7 +1,10 @@
 import type { Step, CaptionStyle } from '../../cutscene/cutscene';
 import type { SceneContext } from '../book1/book1Scenes';
 import type { Beat, ChapterSpec } from '../../../data/chapterSpec/schema';
+import * as THREE from 'three';
 import { Actor } from '../../../entities/actor';
+import { measureBox, zoomTo } from '../book1/sceneKit';
+import { shotMark } from '../shotMark';
 
 /**
  * 장 명세의 막간(prelude)·다리 대사(outroBridge)를 Cutscene 단계로 바꾼다.
@@ -36,8 +39,10 @@ export function registerPreludeHook(chapter: number, hook: PreludeHook | null): 
 export function preludeHookFor(chapter: number): PreludeHook | undefined { return preludeHooks.get(chapter); }
 
 /** 막간 단계: 장막의 늙은 아브라함을 자리에 앉히고 막간 대사 → (등록된) 막간 선택 */
+const SHOT_NAMES: readonly string[] = ['brazier', 'esau'];
 export function createPreludeSteps(c: SceneContext, spec: ChapterSpec): Step[] {
   const steps: Step[] = [];
+  const shotObjs: THREE.Object3D[] = [];
   steps.push({ do: () => {
     const st = c.stageManager?.stage;
     const tent = st?.tentDetails;
@@ -48,10 +53,18 @@ export function createPreludeSteps(c: SceneContext, spec: ChapterSpec): Step[] {
       a.root.position.set(seat.x, 0, seat.z + 1.0); // 자리 바로 앞 (자리 자체는 충돌체)
       a.face({ x: hearth.x, z: hearth.z });
       st.root.add(a.root); // 무대를 바꾸면 무대와 함께 치워진다
-      c.setCameraFocus((seat.x + hearth.x) * 0.5, 1.2, (seat.z + hearth.z) * 0.5);
+      // 0장 구성의 장막 (docs/BOOK1_SHOTS.md 8장 도입①): 기울기 24 — 화로와 에서가 한 화면
+      const p = c.player.root.position;
+      c.renderer.setTilt(24);
+      if ((c.renderer as { isPortrait?: boolean }).isPortrait) zoomTo(c, 2); // 세로: 장막 밖 빈 땅이 화면을 채우지 않게
+      c.setCameraFocus((p.x + hearth.x) * 0.5, 1.0, (p.z + hearth.z) * 0.5);
+      shotObjs.length = 0;
+      shotObjs.push(measureBox(c, 'brazier', hearth.x, 0, hearth.z, 1.3, 1.3, 1.3), c.player.root);
     }
   } });
   steps.push({ wait: 0.6 });
+  steps.push({ do: () => { if (shotObjs.length) shotMark(`ch${String(spec.chapter).padStart(2, '0')}_intro_interlude`, shotObjs, SHOT_NAMES); } });
+  steps.push({ wait: 0.5 });
   for (const s of beatSteps(spec.prelude)) steps.push(s);
   const hook = preludeHookFor(spec.chapter);
   if (hook) for (const s of hook(c, spec)) steps.push(s);

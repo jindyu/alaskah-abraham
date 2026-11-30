@@ -10,7 +10,8 @@ import type { Player } from '../entities/player';
 import type { ProtagonistId } from '../entities/cast';
 import type { SceneContext } from '../systems/scenes/book1/book1Scenes';
 import { createBook1IntroSteps } from '../systems/scenes/book1/book1Scenes';
-import { createStagingSteps, stagingFor } from '../systems/scenes/staging/chapterStaging';
+import { onBook1Line } from '../systems/scenes/book1/results';
+import { applyStagingCamera, createStagingSteps, stagingFor } from '../systems/scenes/staging/chapterStaging';
 import { FrameNarrative, createFrameTransition, createOutroBridgeSteps, createPreludeSteps, entryLayer, frameSpecFor, layerBadge } from '../systems/scenes/frame';
 import type { ChapterSpec } from '../data/chapterSpec/schema';
 import type { Step } from '../systems/cutscene/cutscene';
@@ -156,6 +157,8 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
 
   // 액자 시간층: 장을 불러올 때 색 보정·배지 (1권만, 다른 권은 보정을 끈다)
   const frame = new FrameNarrative({ renderer: sceneCtx.renderer, hud });
+  // 시간층 색 = 지금 말하는 줄의 층 (자막·대사창이 바뀔 때마다 HUD 가 알린다)
+  hud.onLineShown = (t: string) => { frame.onLine(t); if (state.book === 1) onBook1Line(sceneCtx, state.chapter, t); };
   /** 이번 불러오기가 이어하기라 장 도입을 건너뛰는가 (액션이 거는 도입 연출도 막는다) */
   let skipIntro = false;
   /** 도입 연출만 곧바로 끝난 것으로 치는 컷신 (이어하기의 첫 불러오기에서 액션 모듈이 거는 staging_* 재생) */
@@ -344,6 +347,8 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
   function enterStage(id: StageId, phase: 'prelude' | 'main' = 'main'): ReturnType<StageManager['loadStage']> {
     const st = stageManager.loadStage(id);
     d.applyAtmosphere(st.region, st.id);
+    // 1권 왕궁: 2장(광장 행렬)과 6장(밤의 왕좌홀)은 같은 무대의 다른 꾸밈 (docs/BOOK1_SHOTS.md §0 「장마다 다른 장소」)
+    if (state.book === 1) st.palaceDetails?.applyChapter?.(state.book, state.chapter);
     player.root.position.set(st.spawn.x, 0, st.spawn.z);
     playBed(st, phase);
     return st;
@@ -391,12 +396,14 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
     hud.goal = ctx.defaultGoal;
 
     // 시간층: 색 보정은 늘, 배지는 층이 앞 장과 달라졌을 때만. 전환 연출은 판을 연 첫 불러오기가 아닐 때만
-    const fr = frame.enterChapter(state.book, state.chapter, { instant: boot, layer: spec && !prelude ? spec.frameLayer : undefined });
+    // 1권은 첫 프레임부터 그 장(막간이면 막간)의 층 색 — 앞 장의 색이 남은 채 도입이 시작되지 않게 (전환 표지는 불꽃·연기·빛으로)
+    const fr = frame.enterChapter(state.book, state.chapter, { instant: boot || state.book === 1, layer: spec && !prelude ? spec.frameLayer : undefined });
     // 층이 바뀌면 배지(왼쪽 위)가 층을 알리고, 장 도입 연출(staging)이 장 제목 카드를 띄운다 — 그럴 때 전환에는 카드를 따로 두지 않는다
     const introStaging = state.book === 1 ? stagingFor(1, state.chapter) : null;
     const introCard = !!introStaging && introStaging.stage === stage.id;
     const transition: Step[] = !boot && fr.changed && fr.to
-      ? createFrameTransition(sceneCtx, fr.from, fr.to, { title: introCard ? '' : layerBadge(fr.to, spec).ko }) : [];
+      ? createFrameTransition(sceneCtx, fr.from, fr.to, { title: introCard ? '' : layerBadge(fr.to, spec).ko, entry: state.book === 1 }) : [];
+
     // 대사 기록 화면의 장 머리글
     hud.backlogHeader(bData.chapters[state.chapter]?.title ?? spec?.title ?? '');
 
@@ -438,6 +445,8 @@ export function createChapterFlow(d: ChapterFlowDeps): ChapterFlow {
       const newGameTitle = (!d.hasSave || state.playSeconds < 2) && state.chapter === 0;
       // 1권의 각 장도 들어올 때 직접 쓴 연출(staging.json)을 먼저 보인다 — 시간층이 바뀌었으면 전환 연출을 앞에 붙인다
       const s = stagingFor(1, state.chapter);
+      // 도입 첫 화면 구도: 전환 연출·제목 카드보다 먼저 (docs/BOOK1_SHOTS.md 장별 도입 — 이어하기는 놀이 카메라 그대로)
+      if (s && s.stage === stage.id) applyStagingCamera(sceneCtx, s);
       if (newGameTitle) {
         const intro = s && s.stage === stage.id ? createStagingSteps(sceneCtx, specBgm(s), getPick) : [];
         cutscene.play([...createBook1IntroSteps(sceneCtx), ...intro], undefined, 'book1_intro');

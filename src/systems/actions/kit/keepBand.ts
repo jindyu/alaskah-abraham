@@ -57,6 +57,15 @@ export class KeepBand extends KitBase {
     this.tap = cfg.tap ?? 0;
   }
 
+  /**
+   * 게이지를 한 번 확 민다 (0장: 기름이 떨어져 불길이 솟음). v 만큼 더하고(음수면 끌어내림) 0~1 로 자른다 — 넘침 판정은 다음 틱.
+   * 판정을 기록하지 않는다 (이어하기는 결과만)
+   */
+  kick(v: number): void {
+    if (!this.running || this.done) return;
+    this.state.marker = Math.max(0, Math.min(0.999, this.state.marker + v));
+  }
+
   /** 톡톡 누르기 방식인가 (위젯 안내·풀이가 다르다) */
   get tapping(): boolean { return this.tap > 0; }
 

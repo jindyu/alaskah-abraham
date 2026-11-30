@@ -44,12 +44,19 @@ export interface UrStage {
   applyChapter(book: number, chapter: number): { x: number; z: number };
   /** 동문 남쪽 기둥·성벽 몇 칸을 걷어 낸다 (8장 결과 장면: 문을 나서는 행렬을 비스듬히 잡을 때) */
   setGateCut(cut: boolean): void;
+  /** 동문 문틀 (문기둥 둘·열린 문짝·횃불). 자식 'ur_east_gate_post' = 뒤 문기둥과 문짝 (8장 결과 샷의 대상) */
+  eastGateFrame?: THREE.Object3D;
   /**
    * 공방 지붕(슬래브·난간·옥상 살림·앞벽 윗부분)을 걷는다/덮는다. 결과 장면이 공방 안을 비스듬히 잡을 때 지붕이 화면을 덮지 않게.
    * 3·5장은 applyChapter 가 걷어 둔다. 장면이 끝나도 되돌릴 필요 없음 (무대는 장마다 새로 지어진다)
    */
   setRoofCut(cut: boolean): void;
   readonly roofCut: boolean;
+  /**
+   * 4장 밤하늘 배경막 (지붕 동네 북쪽에 세운 별 하늘 — 직교 카메라는 낮은 기울기에서 하늘 대신 먼 땅·안개를 비추므로).
+   * k = 0 별 밤하늘 → 1 금빛 (결과 장면의 빛기둥). 4장 구성에서만 보인다
+   */
+  setSkyGold?(k: number): void;
 }
 
 /** 우르 밤거리 (8장 탈출): 동문까지의 길, 두 순찰 경로(왕복 폴리라인), 그늘 숨는 자리 + 공방(3·4·5장) 자리 */
@@ -279,6 +286,62 @@ function buildUrGround(): THREE.Mesh {
 /** 밤하늘 별 (카메라를 눕힌 장면용, 낮에는 StageManager 가 숨김) */
 function buildSky(root: THREE.Group): void { root.add(buildStars(180, 110, 21)); }
 
+/** 동문 문기둥 자리 (x = 성벽 안쪽 면, z = 틈의 북·남 끝) */
+const GATE_POST_X = 29.6;
+const GATE_POST_Z = [0.1, 5.9];
+
+/**
+ * 동문 문틀: 문기둥 둘(높이 3.6 + 청동 갓) · 북쪽 기둥에 달려 활짝 열린 문짝 · 기둥 위 횃불 바구니.
+ * 돌려주는 묶음의 이름은 'ur_east_gate' — 그 안의 'ur_east_gate_post' 가 뒤(북쪽) 문기둥·문짝 (8장 결과 샷의 대상)
+ */
+function buildEastGateFrame(): THREE.Group {
+  const grp = new THREE.Group();
+  grp.name = 'ur_east_gate';
+  const brick = tintColor(UR_BRICK, 1.05);
+  for (const gz of GATE_POST_Z) {
+    const g = new VoxelBuilder(gz < 1 ? 781 : 784, false);
+    g.box(GATE_POST_X, 0, gz, 0.7, 3.6, 0.7, brick, { tex: 'brick' });
+    g.box(GATE_POST_X, 3.6, gz, 0.9, 0.16, 0.9, 0xb88628, { tex: 'metal' });
+    // 횃불 바구니: 쇠 바구니 + 불꽃 (밤에 등불 풀이 켜진다)
+    g.box(GATE_POST_X, 3.76, gz, 0.5, 0.22, 0.5, 0x2a1a10, { tex: 'metal' });
+    g.box(GATE_POST_X, 3.98, gz, 0.36, 0.3, 0.36, 0xff8a24, { tex: 'flame', jitter: 0, ao: false });
+    g.box(GATE_POST_X, 4.28, gz, 0.18, 0.2, 0.18, 0xffd060, { tex: 'flame', jitter: 0, ao: false });
+    // 기둥 띠 (청유리)
+    g.box(GATE_POST_X, 2.6, gz, 0.74, 0.16, 0.74, LAPIS, { tex: 'stone' });
+    if (gz < 1) {
+      // 북쪽 기둥에 달린 문짝: 서쪽(성 안)으로 활짝 열려 남쪽을 본다 — 판자·청동 띠·징
+      const lz = gz + 0.05;
+      g.box(GATE_POST_X - 1.05, 0.05, lz, 1.5, 3.1, 0.14, 0x5a3a20, { tex: 'wood' });
+      for (const y of [0.5, 1.6, 2.7]) g.box(GATE_POST_X - 1.05, y, lz + 0.08, 1.52, 0.12, 0.04, 0xb88628, { tex: 'metal' });
+      for (let k = 0; k < 3; k++) for (const y of [0.95, 2.15]) g.box(GATE_POST_X - 1.55 + k * 0.5, y, lz + 0.1, 0.08, 0.08, 0.04, 0xd8b050, { tex: 'metal', jitter: 0 });
+    }
+    const part = g.build();
+    part.name = gz < 1 ? 'ur_east_gate_post' : 'ur_east_gate_front';
+    grp.add(part);
+  }
+  return grp;
+}
+
+/** 동문 밖 사막 땅 + 동쪽으로 뻗은 길 (원경을 비운 자리 x 34.6~48, z -6~12) */
+function buildEastGateRoad(): THREE.Group {
+  const g = new VoxelBuilder(782, false);
+  for (let x = 34.6; x < 48; x += 1.7) {
+    for (let z = -6; z < 12; z += 1.7) {
+      const h = hash2(Math.round(x * 3), Math.round(z * 3), 783);
+      const road = Math.abs(z - 3.0) < 1.3 + Math.sin(x * 0.4) * 0.3;
+      g.box(x + 0.85, -0.02, z + 0.85, 1.7, 0.02, 1.7, road ? (h < 0.5 ? 0xb89262 : 0xa88456) : (h < 0.5 ? 0xc8a66a : 0xbc9a60), { tex: road ? 'stone' : 'dune', ao: false, jitter: 0.04 });
+    }
+  }
+  // 길섶 마른 덤불·돌
+  for (let k = 0; k < 9; k++) {
+    const x = 35.5 + k * 1.4, z = 3.0 + (k % 2 ? 2.2 : -2.0) + hash2(k, 3, 785) * 0.6;
+    g.box(x, 0, z, 0.36, 0.22 + hash2(k, 5, 787) * 0.2, 0.3, k % 3 ? 0x8a7650 : 0x6a7040, { tex: 'stone' });
+  }
+  const grp = g.build(false, true);
+  grp.name = 'ur_east_road';
+  return grp;
+}
+
 function buildGateTrim(b: VoxelBuilder): void {
   // 문턱 포석 (문 안쪽 길이 성벽 너머로 이어지게)
   for (let k = 0; k < 8; k++) b.box(28.5 + k * 0.95, 0, 3.0, 0.9, 0.04, 2.6 - (k % 2) * 0.3, k % 2 ? 0xb08a5c : 0xa07c52, { tex: 'stone', ao: false });
@@ -416,7 +479,7 @@ export function buildUrStage(): UrStage {
   const gb = new VoxelBuilder(779, false);
   for (let z = -24; z <= 24; z += 3.6) {
     if (z > 0.5 && z < 6) continue;
-    (z > 6 && z < 17 ? gb : b).box(32, 0, z, 5.0, 5.0, 3.8, reg.brick, { tex: 'brick', jitter: 0.03 });
+    (z > 6 ? gb : b).box(32, 0, z, 5.0, 5.0, 3.8, reg.brick, { tex: 'brick', jitter: 0.03 });
   }
   for (const gz of [-0.9, 7.0]) {
     const tb = gz > 1 ? gb : b;
@@ -426,14 +489,15 @@ export function buildUrStage(): UrStage {
   }
   const gateSouthG = gb.build();
   root.add(gateSouthG);
-  // 걷어 낸 동안 남는 낮은 문 기둥 밑동 (문이 기둥 둘 사이로 읽히게)
-  const gsb = new VoxelBuilder(780, false);
-  gsb.box(32, 0, 7.0, 5.0, 1.1, 1.4, tintColor(reg.brick, 1.1), { tex: 'brick' });
-  gsb.box(30.0, 1.1, 7.0, 1.2, 0.2, 1.6, 0xd8b050, { tex: 'metal' });
-  const gateStubG = gsb.build();
-  gateStubG.visible = false;
-  root.add(gateStubG);
+  // (걷어 낸 동안에는 문틀의 앞 문기둥이 문을 읽히게 한다 — 예전의 낮은 밑동은 행렬의 다리를 가려 뺐다)
   buildGateTrim(b);
+  // 문틀: 성벽 틈 안쪽(서쪽 면)의 문기둥 둘 + 활짝 열린 뒤쪽 문짝 + 기둥 위 횃불 바구니 (8장 결과: 행렬이 이 문틀 사이로 나간다).
+  // 남쪽에서 보면 뒤 문기둥·열린 문짝이 행렬의 배경이 되고, 앞 문기둥은 가는 기둥 하나라 행렬을 가리지 않는다
+  const gateFrame = buildEastGateFrame();
+  root.add(gateFrame);
+  for (const gz of GATE_POST_Z) { LAMPS.push({ x: GATE_POST_X, y: 3.9, z: gz, kind: 'torch' }); col.addBox(GATE_POST_X, gz, 0.7, 0.7); }
+  // 동문 밖 길: 성벽 너머 원경을 비워 둔 자리(keepOut)에 사막 땅과 길을 깐다 — 문을 나서는 행렬 뒤가 빈 공간이 아니게
+  root.add(buildEastGateRoad());
 
   // ─────────────────────────────────────────────────────────────
   // 3. 데라의 우상 공방 (북쪽 중앙: x 0, z -7). 3·5장은 지붕을 걷어 안을 비스듬히 내려다본다
@@ -571,6 +635,7 @@ export function buildUrStage(): UrStage {
   for (let k = 0; k < 5; k++) { const g = idolDebris(k); g.scale.setScalar(1.3); g.visible = false; debris.push(g); root.add(g); }
 
   idols.largeIdol.position.set(BIX, 0, BIZ);
+  idols.largeIdol.name = 'ur_big_idol';
   root.add(idols.largeIdol);
   col.addBox(BIX, BIZ, 2.0, 1.7);
   idols.offeringBowl.position.set(OTX, 0.85, OTZ);
@@ -866,6 +931,7 @@ export function buildUrStage(): UrStage {
 
   root.add(b.build());
   const roofG = rb.build();
+  roofG.name = 'ur_workshop_roof'; // 샷 표식(3·5장 「지붕이 화면에 없다」)이 찾는 이름
   root.add(roofG);
 
   // ── 앵커 (기본 = 3장 구성. applyChapter 가 장마다 자리를 옮긴다 — 객체는 그대로 두고 값만 바꾼다) ──
@@ -907,7 +973,9 @@ export function buildUrStage(): UrStage {
   placeIdols('workbench');
   let roofCut = false;
   const setRoofCut = (cut: boolean): void => { roofCut = cut; roofG.visible = !cut; };
-  const setGateCut = (cut: boolean): void => { gateSouthG.visible = !cut; gateStubG.visible = cut; };
+  const gateFront = gateFrame.getObjectByName('ur_east_gate_front');
+  // 걷을 때는 남쪽 성벽과 함께 앞 문기둥도 걷는다 (행렬 한가운데를 세로로 가렸다) — 뒤 문기둥·문짝·횃불이 문을 읽히게 한다
+  const setGateCut = (cut: boolean): void => { gateSouthG.visible = !cut; if (gateFront) gateFront.visible = !cut; };
   setRoofCut(true);
   idols.axeMesh.visible = false;
   idols.largeIdol.scale.setScalar(1.3);
@@ -924,6 +992,13 @@ export function buildUrStage(): UrStage {
     nb.box(lx, 0.7, lz, 0.26, 0.08, 0.26, 0xa8723c, { tex: 'soil', ao: false });
     nb.box(lx, 0.78, lz, 0.12, 0.16, 0.12, 0xffc040, { tex: 'flame', jitter: 0, ao: false });
   }
+  // 4장 밤하늘 배경막: 지붕 동네 북쪽 먼 지붕 뒤(z -34)에 세운 큰 판 — 짙은 남색에서 지평선 쪽으로 옅어지는 하늘과 별 (안개 없음)
+  const skyCard = buildSkyCard();
+  skyCard.position.set(ROOF_C.x, -0.5, -27.5);
+  skyCard.visible = false;
+  root.add(skyCard);
+  const skyGoldMat = (skyCard.getObjectByName('ur_sky_gold') as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  const starMat = (skyCard.getObjectByName('ur_sky_stars') as THREE.Points).material as THREE.PointsMaterial;
   const nightSet = nb.build();
   const nightGlowFloor = glowPatches([[BIX, BIZ + 1.2, 2.6], [BIX - 1.6, BIZ + 0.4, 1.2], [BIX + 1.6, BIZ + 0.4, 1.2], [OTX, OTZ + 0.6, 1.4], [BNX, BNZ + 0.5, 1.6]], 0xffa050, 0.5, 0.03);
   nightSet.visible = nightGlowFloor.visible = false;
@@ -948,10 +1023,19 @@ export function buildUrStage(): UrStage {
     get roofCut() { return roofCut; },
     setRoofCut,
     setGateCut,
+    setSkyGold(k: number) {
+      const t = Math.max(0, Math.min(1, k));
+      // 별 하늘 위에 금빛이 번지고 별은 그 빛에 묻힌다
+      skyGoldMat.opacity = 0.78 * t;
+      starMat.opacity = 1 - 0.7 * t;
+    },
+    eastGateFrame: gateFrame,
     applyChapter(book: number, chapter: number) {
       if (book !== 1) return spawn;
       watchBreaks = false;
       nightSet.visible = nightGlowFloor.visible = chapter === 5;
+      skyCard.visible = chapter === 4;
+      skyGoldMat.opacity = 0; starMat.opacity = 1;
       idolKey.intensity = chapter === 5 ? 24 : 0;
       for (const g of debris) g.visible = false;
       shelfWholeG.visible = true; shelfBrokenG.visible = false;
@@ -1001,4 +1085,41 @@ export function buildUrStage(): UrStage {
   const explicit = stage.applyChapter;
   stage.applyChapter = (book, chapter) => { autoPending = false; return explicit(book, chapter); };
   return stage;
+}
+
+/**
+ * 4장 밤하늘 배경막: 70×44 판 (위로 갈수록 짙은 남색 — 꼭짓점 색) + 별 점 (직교 화면에서도 크기가 같은 점) + 금빛 덧판(결과 장면 빛기둥).
+ * 안개·조명 영향 없음. 자식 'ur_sky_gold' 의 불투명도로 별 하늘 → 금빛
+ */
+function buildSkyCard(): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(70, 44, 1, 8).translate(0, 22, 0);
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = pos.getY(i) / 44; // 0 = 아래(지평선)
+    col[i * 3] = 0.2 - 0.14 * v; col[i * 3 + 1] = 0.24 - 0.16 * v; col[i * 3 + 2] = 0.5 - 0.26 * v;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  m.name = 'ur_night_sky_card';
+  m.castShadow = m.receiveShadow = false;
+  // 별: 판 바로 앞 (z +0.2), 지평선 위 3 m 부터
+  const N = 260;
+  const sp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    sp[i * 3] = (hash2(i, 1, 4401) - 0.5) * 68;
+    sp[i * 3 + 1] = 3 + Math.pow(hash2(i, 2, 4401), 0.8) * 40;
+    sp[i * 3 + 2] = 0.2;
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xfff4d8, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 1, depthWrite: false }));
+  stars.name = 'ur_sky_stars';
+  stars.frustumCulled = false;
+  m.add(stars);
+  const goldGeo = new THREE.PlaneGeometry(70, 44).translate(0, 22, 0.35);
+  const gold = new THREE.Mesh(goldGeo, new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  gold.name = 'ur_sky_gold';
+  m.add(gold);
+  return m;
 }

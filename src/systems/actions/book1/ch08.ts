@@ -7,6 +7,7 @@ import type { Beat, ChapterSpec } from '../../../data/chapterSpec/schema';
 import type { SetPick } from '../pickTypes';
 import { availableOptions, choiceById, recordChoice } from '../../../game/choiceLedger';
 import { beatStep, beatSteps, registerPreludeHook } from '../../scenes/frame';
+import { kitShot } from '../kit/kitShot';
 import type { Rig, Pt } from './rig';
 import { withConeDecals } from './coneDecal';
 
@@ -145,6 +146,14 @@ export const PACK_FAMILY_PROMPT = '봇짐이 무겁다. 가족의 물건은 하�
 export const PACK_IDOL = '왕의 신상';
 /** 신상을 넣었을 때 순찰 시야가 차는 속도 (기본 0.9) */
 export const IDOL_FILL_RATE = 1.2;
+/**
+ * 들킨 결과가 장면을 바꾼다: 들킬 때마다 파수꾼의 경계가 한 단계 오른다 (최대 2) — 훑는 속도가 빨라지고(단계마다 +30%),
+ * 시야가 빨리 차며(단계마다 +0.2/s), 부채꼴이 붉어지고 횃불이 커진다. 다른 그늘에 무사히 닿을 때마다 한 단계 누그러진다.
+ * 그늘은 어떤 훑기 각도에서도 시야 밖이라(ch8Cones) 공정성은 그대로다.
+ */
+export const ALERT_MAX = 2, ALERT_SPEED = 0.3, ALERT_FILL = 0.2;
+/** 들켰을 때 위젯 안내 줄 — 새 문자열 */
+export const CH8_ALERT_NOTICE = '파수꾼의 경계가 높아졌다';
 
 /**
  * 봇짐에 넣은 가족의 물건 → 유품 선택(pack_keepsake): 하나면 그것이 유품 (묻지 않는다 — 1지선다 금지), 둘 이상이면 넣은 것 중에서 묻고,
@@ -190,13 +199,32 @@ export function setupCh8(r: Rig): void {
     onReset: (x: number, z: number): void => { tp.x = x; tp.z = z; r.teleport(tp); },
   };
   const stealth = new PatrolStealth(stealthCfg);
-  // 들키면 이 kit 가 마지막으로 지난 그늘로 (kit 의 checkpoint — 시작은 출발점)
+  const pl = r.player();
+  // 파수꾼 경계 (들킨 결과): 원뿔마다 처음 훑기 속도, 지금 단계, 경계가 오르기 전의 시야 차는 속도(신상이면 IDOL_FILL_RATE)
+  const baseSpeed = cones.map((c) => c.speed ?? 1);
+  let alert = 0, fillBase = stealthCfg.fillRate;
+  const applyAlert = (n: number): void => {
+    alert = Math.max(0, Math.min(ALERT_MAX, n));
+    for (let i = 0; i < cones.length; i++) cones[i].speed = baseSpeed[i] * (1 + ALERT_SPEED * alert);
+    stealthCfg.fillRate = fillBase + ALERT_FILL * alert;
+    sneakOpts.decals()?.setLevel(alert);
+  };
+  /** 마지막으로 머문 그늘 번호 (다른 그늘에 닿으면 경계가 한 단계 누그러진다) · 지금 웅크렸나 */
+  let lastShade = -1, crouched = false;
+  // 들키면 이 kit 가 마지막으로 지난 그늘로 (kit 의 checkpoint — 시작은 출발점). 그늘 안에서는 웅크린다
   const hidden = (px: number, pz: number): boolean => {
-    for (let i = 0; i < shade.length; i++) {
+    let inShade = -1;
+    for (let i = 0; i < shade.length && inShade < 0; i++) {
       const s = shade[i], dx = px - s.x, dz = pz - s.z;
-      if (dx * dx + dz * dz <= s.r * s.r) { stealth.setCheckpoint(s.x, s.z); return true; }
+      if (dx * dx + dz * dz <= s.r * s.r) { stealth.setCheckpoint(s.x, s.z); inShade = i; }
     }
-    return false;
+    if (inShade >= 0 && inShade !== lastShade) {
+      if (lastShade >= 0 && alert > 0) { applyAlert(alert - 1); r.sfx('bush_rustle'); }
+      lastShade = inShade;
+    }
+    const want = inShade >= 0;
+    if (want !== crouched) { crouched = want; pl?.setPose(want ? 'crouch' : null); }
+    return want;
   };
   const sneakOpts = withConeDecals(stealth, {
     mobile: true, speedMul: 0.8, hidden,
@@ -209,9 +237,14 @@ export function setupCh8(r: Rig): void {
   const sneaking = r.kit('patrol_stealth', stealth, {
     at: START,
     opts: sneakOpts,
-    feedback: (o) => {
-      if (o === 'miss') { r.ctx.interactions.get(spotted.id)?.act(); r.sfx('horn_chase'); r.shake(0.12, 0.2); }
-      else r.sfx('wood_door_open');
+    feedback: (o, _i, st) => {
+      if (o === 'miss') {
+        // 들켰다 — 횃불이 이쪽을 향하고 경계가 오른다 (훑기가 빨라지고 시야가 빨리 찬다). 직전 그늘로 물러선다
+        r.ctx.interactions.get(spotted.id)?.act(); r.sfx('horn_chase'); r.sfx('battle_shout'); r.shake(0.12, 0.2);
+        pl?.playAction('recoil');
+        applyAlert(alert + 1);
+        st.notice = CH8_ALERT_NOTICE; st.noticeT = 2.0;
+      } else { r.sfx('wood_door_open'); pl?.setPose(null); }
     },
     done: () => {
       if (stage !== 2) return;
@@ -240,7 +273,11 @@ export function setupCh8(r: Rig): void {
     r.say(lines);
     stage = 2;
     refresh();
+    // 꾸린 봇짐을 지고 나선다
+    pl?.setPose(null); pl?.setCarry('bundle');
     sneaking.start();
+    // 행동 샷: 주인공과 앞의 파수꾼 (시야 장식은 kit 가 걸릴 때 지어진다)
+    kitShot(8, r.player(), sneakOpts.decals()?.guards[0], 'patrol');
   };
   /** 유품을 정한다: 넣은 가족의 물건이 하나면 그것 (묻지 않음), 둘 이상이면 그중에서, 없으면 셋 중에서 */
   const chooseKeepsake = (): void => {
@@ -269,10 +306,10 @@ export function setupCh8(r: Rig): void {
   const bundle = r.kit('pack_slots', picker, {
     at: START,
     feedback: (o, _i, st) => {
-      if (o === 'success') { r.sfx('foley_cloth_rustle'); r.sfx('foley_rope_tie'); r.burst('impact_dust', START, 0.5, 8); }
+      if (o === 'success') { r.sfx('foley_cloth_rustle'); r.sfx('foley_rope_tie'); r.burst('impact_dust', START, 0.5, 8); pl?.playAction('pull'); }
       else {
-        // 물·먹을거리·장막천이 빠졌다 — 데라가 빠진 것을 짚는다 (판정 직후, 칸을 비우기 전의 선택을 본다)
-        r.sfx('ui_cancel'); r.shake(0.05, 0.12);
+        // 물·먹을거리·장막천이 빠졌다 — 데라가 봇짐을 다시 푼다 (판정 직후, 칸을 비우기 전의 선택을 본다)
+        r.sfx('wood_chest_open'); r.shake(0.05, 0.12); pl?.playAction('recoil');
         const miss = missingPackItem(st.selected);
         if (miss >= 0) r.say([PACK_MISSING_LINES[miss] as unknown as Beat]);
       }
@@ -282,7 +319,7 @@ export function setupCh8(r: Rig): void {
       stage = 1;
       // 왕의 신상을 넣었다 — 데라가 놀라고, 순찰 시야가 빨리 찬다 (금빛이 횃불에 번쩍인다)
       if (idolAt >= 0 && packed[idolAt]) {
-        stealthCfg.fillRate = IDOL_FILL_RATE;
+        stealthCfg.fillRate = fillBase = IDOL_FILL_RATE;
         r.say([PACK_IDOL_LINE as unknown as Beat]);
         r.sfx('foley_bracelet_gold');
       }
@@ -291,7 +328,7 @@ export function setupCh8(r: Rig): void {
   });
   r.add('pack_slots', START, {
     label: () => (stage === 0 ? pack.verb : null), goal: () => stage === 0, r: 1.8,
-    act: () => { if (stage === 0) bundle.start(); },
+    act: () => { if (stage === 0) { pl?.setPose('crouch'); bundle.start(); } },
   });
 
   // 아버지와 이야기한 뒤에는 동문까지 목표 핀 (순찰을 피하는 동안만)

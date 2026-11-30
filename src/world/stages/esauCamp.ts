@@ -22,6 +22,8 @@ export interface EsauCampStage {
   /** 팥죽 솥 붉은 김 */
   steam: Emitter;
   anchors: EsauCampAnchors;
+  /** 언덕 위 불 꺼진 아브라함의 장막 (12장 결과 샷의 대상) */
+  distantTentObj?: THREE.Object3D;
   updateAnimations(dt: number, time: number): void;
 }
 
@@ -218,6 +220,7 @@ export function buildEsauCampStage(): EsauCampStage {
   const hillTop = hillSilhouette(b, HILL.x, HILL.z, 8.5, 5.2, 4.0, 0x6a4a38, 1);
   col.addCircle(HILL.x, HILL.z, 3.2);
   const distantTent = buildNomadTent(0x1c1612);
+  distantTent.name = 'abraham_tent_far';
   distantTent.position.set(HILL.x, hillTop, HILL.z);
   distantTent.scale.setScalar(1.15);
   root.add(distantTent);
@@ -311,7 +314,9 @@ export function buildEsauCampStage(): EsauCampStage {
     root,
     col,
     spawn: { x: 0, z: 4.8 }, // 솥·삼각대·모닥불이 화면 중앙 위 초점이 되는 남쪽 마당 위치
-    bounds: { minX: -CAMP_HALF + 4, maxX: CAMP_HALF - 4, minZ: -CAMP_HALF + 4, maxZ: CAMP_HALF - 4 },
+    // 무대 경계: 북쪽은 언덕 위 아브라함의 장막(원경)까지 무대다 (걷는 범위 col.bounds 는 그대로)
+    bounds: { minX: -CAMP_HALF + 4, maxX: CAMP_HALF - 4, minZ: HILL.z - 7, maxZ: CAMP_HALF - 4 },
+    distantTentObj: distantTent,
     potPos: new THREE.Vector3(PX, 0.85, PZ),
     jacobSpot: new THREE.Vector3(-1.9, 0, 0.6),
     esauSpot: new THREE.Vector3(1.8, 0, 0.7),

@@ -2,6 +2,7 @@ import { PatrolStealth, type VisionCone } from '../kit/patrolStealth';
 import { HoldAction } from '../kit/holdAction';
 import { KeepBand } from '../kit/keepBand';
 import type * as THREE from 'three';
+import { kitShot } from '../kit/kitShot';
 import type { Rig, Pt } from './rig';
 import { withConeDecals } from './coneDecal';
 import { resultEndSteps } from './scenes';
@@ -57,6 +58,11 @@ export const CH11_PIN_EXIT = '야곱의 장막으로';
 export const CH11_TASK_TRACK = '몸을 낮추고 발자국을 따라 능선까지';
 export const CH11_TASK_RUN = '덤불에서 덤불로, 야곱의 장막 쪽으로';
 export const CH11_TASK_AIM = '숨을 죽이고 시위를 당긴 채 버티자';
+/** 시야 게이지가 반을 넘었을 때(들킬 뻔) · 매복 중 시위가 삐걱였을 때 위젯 안내 — 새 문자열 */
+export const CH11_NEAR = '들킬 뻔했다 — 몸을 낮추자';
+export const CH11_CREAK = '시위가 삐걱였다 — 호위병이 돌아본다';
+/** 매복 중 삐걱인 횟수만큼(최대 2) 추격의 시야가 빨리 찬다 (단계마다 +0.15/s) — 실패가 다음 장면을 바꾼다 */
+export const CREAK_FILL = 0.15;
 
 /**
  * 추격 길 (10장 esau_heart_2 회수 — 결정적): 복수 다짐이면 와디 쪽 먼 덤불(hideSpots[2])까지 횃불 하나가 더 훑는 긴 길,
@@ -99,6 +105,27 @@ export function setupCh11(r: Rig): void {
   const { watch } = cones;
   const route = chaseRoute(r.pick('esau_heart_2') !== undefined && r.pick('esau_heart_2') === r.optionTag('esau_heart_2', 0), bushes, cones);
   const BUSH = route.bush;
+  const pl = r.player();
+  /** 매복에서 시위가 삐걱인 횟수 (추격의 경계) · 추격 kit 의 시야 차는 속도 기준 */
+  let creaks = 0;
+  /** 발자국: 추적 길 앵커 (밟을 자리가 앞에서 희미하게 빛난다) */
+  const trail = ((): Pt[] => {
+    const st = (r.c as { stageManager?: { stage?: { esauFieldDetails?: { anchors?: { trail?: unknown } } } } } | undefined)?.stageManager?.stage;
+    const t = st?.esauFieldDetails?.anchors?.trail;
+    return Array.isArray(t) && t.length > 1 && typeof (t[0] as Pt)?.x === 'number' ? t as Pt[] : [START, RIDGE];
+  })();
+  /** [발자국 번호, 다음 빛날 때까지 초, 들킬 뻔 했나(0/1), 웅크렸나(0/1)] */
+  const tk = new Float64Array(4);
+  const step = { x: 0, z: 0 };
+  /** 시야 게이지가 반을 넘는 순간 (들킬 뻔): 호위병이 이쪽을 보고 숨을 삼킨다. 덤불 안에서는 웅크린다 */
+  const tension = (st: { progress: number; notice: string; noticeT: number }, hid: boolean, decals: { setLevel(n: number): void } | null): void => {
+    const near = st.progress > 0.5 ? 1 : 0;
+    if (near && !tk[2]) { r.sfx('knife_raise_tension'); pl?.playAction('recoil'); st.notice = CH11_NEAR; st.noticeT = 1.4; }
+    if (near !== tk[2]) decals?.setLevel(near);
+    tk[2] = near;
+    const c = hid ? 1 : 0;
+    if (c !== tk[3]) { tk[3] = c; pl?.setPose(hid ? 'crouch' : null); }
+  };
   // 들키면 그 kit 의 마지막 덤불로 — kit 마다 따로 (시작은 그 kit 의 resetX/Z). 옮길 자리는 onReset(x,z) 인자
   const tp = { x: 0, z: 0 };
   const back = (x: number, z: number): void => { tp.x = x; tp.z = z; r.teleport(tp); };
@@ -111,13 +138,42 @@ export function setupCh11(r: Rig): void {
   };
   const scene = (): THREE.Object3D | null | undefined => r.c?.scene;
 
-  // 발자국 추적: 사냥 무리의 경계 (덤불 소리 — 시야 안에서 경계 게이지)
+  // 발자국 추적: 사냥 무리의 경계 (덤불 소리 — 시야 안에서 경계 게이지). 밟을 발자국이 앞에서 희미하게 빛난다
   const trackKit = new PatrolStealth({
     label: track.verb, cones: watch, goalX: RIDGE.x, goalZ: RIDGE.z, goalRadius: 2.2, resetX: START.x, resetZ: START.z, onReset: back,
   });
+  const trackHidden = hiddenFor(trackKit);
+  let shotDone = false;
+  let hidNow = false;
+  const trackOpts = withConeDecals(trackKit, {
+    mobile: true, speedMul: 0.55,
+    hidden: (x: number, z: number): boolean => (hidNow = trackHidden(x, z)),
+    onTick: (dt: number, px: number, pz: number, st: Parameters<typeof tension>[0]): void => {
+      tension(st, hidNow, trackOpts.decals());
+      // 행동 샷: 추적이 1초 돈 뒤(카메라가 따라잡은 뒤) 한 번 — 주인공과 가장 가까운 시야 부채꼴
+      if (trackKit.time >= 1 && !shotDone) {
+        shotDone = true;
+        let gi = 0, bd = Infinity;
+        for (let i = 0; i < trackKit.cones.length; i++) { const d = Math.hypot(trackKit.cones[i].x - px, trackKit.cones[i].z - pz); if (d < bd) { bd = d; gi = i; } }
+        kitShot(11, pl, trackOpts.decals()?.fans[gi], 'vision_cone');
+      }
+      // 다음 발자국 (가까이 온 것은 지나간다)
+      let i = tk[0];
+      while (i < trail.length - 1 && Math.hypot(trail[i].x - px, trail[i].z - pz) < 2.2) i++;
+      tk[0] = i;
+      tk[1] -= dt;
+      if (tk[1] <= 0) {
+        tk[1] = 1.1;
+        const a = trail[i], b = trail[Math.max(0, i - 1)];
+        step.x = b.x + (a.x - b.x) * 0.6; step.z = b.z + (a.z - b.z) * 0.6;
+        r.burst('trail_dust', step, 0.05, 3);
+        r.burst('trail_dust', a, 0.05, 3);
+      }
+    },
+  }, scene);
   const tracking = r.kit('track_footprints', trackKit, {
     at: START,
-    opts: withConeDecals(trackKit, { mobile: true, speedMul: 0.55, hidden: hiddenFor(trackKit) }, scene),
+    opts: trackOpts,
     feedback: (o) => { if (o === 'miss') { r.sfx('bush_rustle'); r.shake(0.08, 0.15); } else r.sfx('bush_rustle'); },
     done: () => { if (stage === 0) { stage = 1; refresh(); } },
   });
@@ -135,12 +191,20 @@ export function setupCh11(r: Rig): void {
   });
 
   // 추격: 덤불까지 → 숨 참기 → 출구 (8장 순찰 kit 재사용)
-  const legAKit = new PatrolStealth({
-    label: chase.verb, cones: route.legA, goalX: BUSH.x, goalZ: BUSH.z, goalRadius: 1.4, resetX: THICKET.x, resetZ: THICKET.z, onReset: back,
-  });
+  const legACfg = {
+    label: chase.verb, cones: route.legA.slice(), goalX: BUSH.x, goalZ: BUSH.z, goalRadius: 1.4, resetX: THICKET.x, resetZ: THICKET.z, onReset: back, fillRate: 0.9,
+  };
+  const legAKit = new PatrolStealth(legACfg);
+  const legAHidden = hiddenFor(legAKit);
+  let hidA = false;
+  const legAOpts = withConeDecals(legAKit, {
+    mobile: true, speedMul: 1,
+    hidden: (x: number, z: number): boolean => (hidA = legAHidden(x, z)),
+    onTick: (_dt: number, _x: number, _z: number, st: Parameters<typeof tension>[0]): void => { tension(st, hidA, legAOpts.decals()); },
+  }, scene);
   const legA = r.kit('chase_escape', legAKit, {
     at: THICKET,
-    opts: withConeDecals(legAKit, { mobile: true, speedMul: 1, hidden: hiddenFor(legAKit) }, scene),
+    opts: legAOpts,
     feedback: (o) => { if (o === 'miss') { r.sfx('horn_chase'); r.shake(0.12, 0.2); } else r.sfx('bush_rustle'); },
     done: () => { if (stage === 4) { stage = 5; refresh(); } },
   });
@@ -155,12 +219,20 @@ export function setupCh11(r: Rig): void {
       legB.start();
     },
   });
-  const legBKit = new PatrolStealth({
-    label: chase.verb, cones: route.legB, goalX: EXIT.x, goalZ: EXIT.z, goalRadius: 2.6, resetX: BUSH.x, resetZ: BUSH.z, onReset: back,
-  });
+  const legBCfg = {
+    label: chase.verb, cones: route.legB, goalX: EXIT.x, goalZ: EXIT.z, goalRadius: 2.6, resetX: BUSH.x, resetZ: BUSH.z, onReset: back, fillRate: 0.9,
+  };
+  const legBKit = new PatrolStealth(legBCfg);
+  const legBHidden = hiddenFor(legBKit);
+  let hidB = false;
+  const legBOpts = withConeDecals(legBKit, {
+    mobile: true, speedMul: 0.9,
+    hidden: (x: number, z: number): boolean => (hidB = legBHidden(x, z)),
+    onTick: (_dt: number, _x: number, _z: number, st: Parameters<typeof tension>[0]): void => { tension(st, hidB, legBOpts.decals()); },
+  }, scene);
   const legB = r.kit('chase_escape_run', legBKit, {
     at: BUSH,
-    opts: withConeDecals(legBKit, { mobile: true, speedMul: 0.9, hidden: hiddenFor(legBKit) }, scene),
+    opts: legBOpts,
     feedback: (o) => { if (o === 'miss') { r.sfx('horn_chase'); r.shake(0.1, 0.2); } },
     done: () => {
       if (stage !== 6) return;
@@ -184,16 +256,35 @@ export function setupCh11(r: Rig): void {
   });
 
   // 매복: 숨을 죽이고 시위를 당겨 버틴다 (지키기 — 떨림, 너무 당기면 시위가 삐걱여 무리가 돌아볼 뻔 — 다시). 다 버티면 선택
+  // 매복: 덤불 속에서 활을 들고 숨을 죽인 채 시위를 당겨 버틴다 (주인공이 활을 당긴다). 너무 당기면 시위가 삐걱인다 —
+  // 호위병이 덤불 쪽을 돌아보고, 그 경계가 추격까지 이어진다 (추격의 시야가 빨리 찬다)
   const draw = r.kit('ambush_draw', new KeepBand({ label: aimK.verb, need: 3, rise: 0.55, fall: 0.38, zoneStart: 0.54, zoneEnd: 0.8, gust: 0.24, gustRate: 2.9 }), {
     at: THICKET,
-    feedback: (o) => {
-      if (o !== 'success') { r.sfx('bush_rustle'); r.shake(0.06, 0.15); return; }
+    opts: {
+      onStart: () => { pl?.setHeld('bow'); pl?.faceTo(ENC.x, ENC.z); pl?.setPose('draw'); },
+      onStop: () => { pl?.setPose(null); },
+    },
+    feedback: (o, _i, st) => {
+      if (o !== 'success') {
+        creaks = Math.min(2, creaks + 1);
+        st.notice = CH11_CREAK; st.noticeT = 1.6;
+        pl?.playAction('recoil');
+        r.sfx('foley_rope_tie'); r.sfx('bush_rustle'); r.shake(0.06, 0.15);
+        return;
+      }
       r.sfx('arrow_release');
     },
     done: () => {
       if (stage !== 3) return;
+      pl?.setPose(null);
       r.choose('nimrod_strike', (o) => r.playLines(o.lines, () => r.playResult(() => {
         stage = 4;
+        // 조우가 추격을 바꾼다: 이름을 밝혔으면 무리가 에서를 알아 횃불이 하나 더 길을 훑고, 물러서려다 먼저 쏜 화살에 스쳤으면 다리를 전다.
+        // 매복에서 시위가 삐걱였으면 그만큼 시야가 빨리 찬다
+        const fill = 0.9 + CREAK_FILL * creaks + (o.tag === r.optionTag('nimrod_strike', 1) ? 0.15 : 0);
+        legACfg.fillRate = fill; legBCfg.fillRate = fill;
+        if (o.tag === r.optionTag('nimrod_strike', 1) && !legACfg.cones.includes(cones.exposed)) legACfg.cones.push(cones.exposed);
+        if (o.tag === r.optionTag('nimrod_strike', 2)) { legAOpts.speedMul = 0.8; legBOpts.speedMul = 0.75; pl?.playAction('stumble'); r.sfx('battle_pain_grunt_03'); }
         refresh();
         r.ctx.interactions.get(horn.id)?.act();
         legA.start();

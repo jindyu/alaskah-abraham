@@ -10,3 +10,4 @@ export { PatrolStealth, type PatrolStealthConfig, type VisionCone } from './patr
 export { RhythmInput, type RhythmConfig } from './rhythmInput';
 export { KeepBand, type KeepBandConfig } from './keepBand';
 export { OrderedPick, VERB_AIM_NOTICE } from './orderedPick';
+export { TrackBand, type TrackBandConfig, type TrackPath } from './trackBand';

@@ -19,8 +19,16 @@ export interface FurnaceStage {
     backLight: THREE.PointLight;
     innerFireMesh: THREE.Group;
     chimneyPos: THREE.Vector3;
+    /** 불 속 숯 바닥 위 (아궁이 아치 안으로 보이는 자리) */
     pitPos: THREE.Vector3;
+    /** 아궁이 문턱 앞 (던지는 자리, y=0) */
     rampPos: THREE.Vector3;
+    /** 아궁이 아치 중심 (y=0) */
+    mouthPos: THREE.Vector3;
+    /** 아궁이에서 군중 쪽으로 비추는 주황 점광원 */
+    mouthLight: THREE.PointLight;
+    /** 불기운 (0 = 잦아든 불씨 · 1 = 평소 · 2 = 확 치솟음). 불혀 높이·불티·빛이 따라간다 */
+    setHeat: (k: number, fadeSec?: number) => void;
   };
   garden: {
     group: THREE.Group;
@@ -54,6 +62,260 @@ export interface FurnaceFamilyAnchors {
 }
 
 const FURNACE_HALF = 24; // 48x48m
+
+/** 돔 가마 치수: 중심(x,z), 바깥 반지름 r, 높이 h, 벽 두께, 아궁이 반폭·높이, 숯 바닥 높이, 아궁이 바깥면 z */
+const KILN = { x: 0, z: -3.5, r: 3.3, h: 5.4, wall: 0.72, mouthHalf: 1.3, mouthH: 2.6, bed: 0.3, mouthZ: -0.2 };
+
+/** 가마 갱신용 버퍼 (프레임마다 새로 만들지 않는다) */
+const _m4 = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+
+interface Kiln {
+  group: THREE.Group;
+  fire: THREE.Group;
+  flameLight: THREE.PointLight;
+  backLight: THREE.PointLight;
+  mouthLight: THREE.PointLight;
+  setHeat: (k: number, fadeSec?: number) => void;
+  update: (dt: number, time: number) => void;
+}
+
+/**
+ * 벌집 모양 벽돌 돔 가마. 남쪽으로 열린 아궁이 아치 안에 숯 바닥과 불혀가 보이고,
+ * 아궁이·꼭대기 구멍으로 불티가 날리며 그 위로 열기가 일렁인다. 아궁이 앞 주황 점광원이 군중을 비춘다.
+ */
+function buildKiln(): Kiln {
+  const group = new THREE.Group();
+  group.name = 'furnace_kiln';
+  const K = KILN;
+  const vb = new VoxelBuilder(9, false);
+  const S = 0.36;
+  const drumH = 1.5;
+  const outerR = (y: number): number => (y < drumH ? K.r : K.r * Math.sqrt(Math.max(0, 1 - ((y - drumH) / (K.h - drumH)) ** 2)));
+  const archTop = (x: number): number => K.mouthH - 0.7 + 0.7 * Math.sqrt(Math.max(0, 1 - (x / K.mouthHalf) ** 2));
+  const soot = [0x2a1810, 0x3a2216, 0x1c120c];
+  for (let y = 0; y < K.h; y += S) {
+    const ro = outerR(y + S * 0.5);
+    if (ro < 1.05) break;
+    const ri = Math.max(0.9, ro - K.wall - (y > drumH ? 0.25 : 0));
+    const n = Math.ceil(ro / S);
+    for (let i = -n; i <= n; i++) {
+      for (let j = -n; j <= n; j++) {
+        const x = i * S, z = j * S;
+        const d = Math.hypot(x, z);
+        if (d > ro || d < ri) continue;
+        // 아궁이: 남쪽 벽에 아치 구멍
+        if (z > 0.8 && Math.abs(x) < K.mouthHalf && y + S * 0.5 < archTop(x)) continue;
+        const k = y / K.h;
+        const h = hash2(i * 7 + 31, j * 5 + Math.round(y * 10), 941);
+        // 아래는 구운 벽돌, 위로 갈수록·아궁이 위로 그을음
+        const overMouth = z > 1.2 && Math.abs(x) < K.mouthHalf + 0.8 && y > K.mouthH - 0.6;
+        let c = h < 0.5 ? 0x8a4a2a : h < 0.8 ? 0x7a3e22 : 0x9a5a34;
+        if (k > 0.55 || overMouth || h > 0.93) c = soot[Math.floor(h * 3) % 3];
+        else if (k > 0.35) c = tintColor(c, 0.78);
+        vb.box(K.x + x, y, K.z + z, S, S, S, c, { tex: 'brick' });
+      }
+    }
+  }
+  // 꼭대기 연기 구멍 테 (짧은 굴뚝)
+  for (let a = 0; a < 12; a++) {
+    const t = (a / 12) * Math.PI * 2;
+    vb.box(K.x + Math.cos(t) * 0.95, K.h - 0.75, K.z + Math.sin(t) * 0.95, 0.42, 0.85, 0.42, 0x24160e, { tex: 'brick' });
+  }
+  // 아궁이 문틀: 돌출한 벽돌 기둥 둘 + 아치 테 (안쪽 면은 달아올라 붉다)
+  const fz = K.z + K.r - 0.25;
+  for (const sx of [-1, 1]) {
+    vb.box(sx * (K.mouthHalf + 0.28), 0, fz + 0.2, 0.56, K.mouthH - 0.4, 0.8, 0x6e3a20, { tex: 'brick' });
+    vb.box(sx * (K.mouthHalf + 0.05), 0, fz + 0.45, 0.12, K.mouthH - 0.6, 0.3, 0xc85a28, { tex: 'brick' });
+  }
+  for (let a = 0; a <= 8; a++) {
+    const t = Math.PI * (a / 8);
+    const ax = Math.cos(t) * (K.mouthHalf + 0.25);
+    const ay = K.mouthH - 0.7 + Math.sin(t) * 0.95;
+    vb.box(ax, ay - 0.1, fz + 0.2, 0.5, 0.5, 0.8, a % 2 ? 0x5a2e18 : 0x6e3a20, { tex: 'brick' });
+  }
+  // 문턱 돌 + 아궁이 앞 재 깔린 땅
+  vb.box(0, 0, fz + 0.5, K.mouthHalf * 2 + 0.2, 0.14, 0.7, 0x3a2a20, { tex: 'stone' });
+  group.add(vb.build());
+
+  // ── 안의 불: 숯 바닥(발광) + 불혀(가산 혼합, 너울댐) ──
+  const fire = new THREE.Group();
+  fire.name = 'furnace_fire';
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  box.translate(0, 0.5, 0);
+  const coalMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const COALS = 70;
+  const coals = new THREE.InstancedMesh(box, coalMat, COALS);
+  const cc = new THREE.Color();
+  for (let i = 0; i < COALS; i++) {
+    const a = hash2(i, 3, 951) * Math.PI * 2, rr = Math.sqrt(hash2(i, 5, 953)) * (K.r - K.wall - 0.25);
+    const w = 0.3 + hash2(i, 7, 955) * 0.3;
+    _p.set(K.x + Math.cos(a) * rr, 0, K.z + Math.sin(a) * rr);
+    _s.set(w, K.bed * (0.6 + hash2(i, 9, 957) * 0.8), w);
+    _q.setFromEuler(_e.set(0, hash2(i, 11, 959) * 3, 0));
+    coals.setMatrixAt(i, _m4.compose(_p, _q, _s));
+    const h = hash2(i, 13, 961);
+    coals.setColorAt(i, cc.setHex(h < 0.45 ? 0xff5a10 : h < 0.8 ? 0xffa024 : 0x8a1c06));
+  }
+  coals.instanceMatrix.needsUpdate = true;
+  if (coals.instanceColor) coals.instanceColor.needsUpdate = true;
+  fire.add(coals);
+
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const TONGUES = 34;
+  // 불혀: 네모 뿔(밑이 넓고 끝이 뾰족) — 상자보다 불꽃처럼 읽힌다
+  const cone = new THREE.ConeGeometry(0.7, 1, 4, 1);
+  cone.translate(0, 0.5, 0);
+  const tongues = new THREE.InstancedMesh(cone, flameMat, TONGUES);
+  tongues.frustumCulled = false;
+  /** 불혀마다 [x, y, z, 폭, 높이, 위상, 기울기 x, 기울기 z] */
+  const tg = new Float32Array(TONGUES * 8);
+  for (let i = 0; i < TONGUES; i++) {
+    const o = i * 8;
+    if (i < 24) {
+      // 숯 바닥 위 (앞쪽은 낮게 — 불 속 인물이 아궁이로 보이게)
+      const a = hash2(i, 21, 971) * Math.PI * 2, rr = Math.sqrt(hash2(i, 23, 973)) * (K.r - K.wall - 0.35);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      tg[o] = K.x + x; tg[o + 1] = K.bed * 0.8; tg[o + 2] = K.z + z;
+      tg[o + 3] = 0.35 + hash2(i, 25, 975) * 0.35; tg[o + 4] = (z > 0.6 ? 0.9 : 1.8) + hash2(i, 27, 977) * 1.2;
+      tg[o + 6] = 0; tg[o + 7] = 0;
+    } else if (i < 30) {
+      // 아궁이 아치 위로 혀를 내밀며 나오는 불
+      const k = i - 24;
+      tg[o] = (k / 5 - 0.5) * K.mouthHalf * 1.5; tg[o + 1] = K.mouthH - 1.0; tg[o + 2] = fz - 0.1;
+      tg[o + 3] = 0.3 + hash2(i, 29, 979) * 0.2; tg[o + 4] = 0.9 + hash2(i, 31, 981) * 0.6;
+      tg[o + 6] = 0.55; tg[o + 7] = 0;
+    } else {
+      // 꼭대기 구멍 위로 솟는 불
+      const k = i - 30;
+      tg[o] = K.x + (k % 2 ? 0.35 : -0.35); tg[o + 1] = K.h - 0.4; tg[o + 2] = K.z + (k < 2 ? 0.3 : -0.3);
+      tg[o + 3] = 0.4; tg[o + 4] = 1.4 + hash2(i, 33, 983) * 0.9;
+      tg[o + 6] = 0; tg[o + 7] = 0;
+    }
+    tg[o + 5] = hash2(i, 35, 985) * Math.PI * 2;
+    const h = hash2(i, 37, 987);
+    tongues.setColorAt(i, cc.setHex(h < 0.35 ? 0xff4a0a : h < 0.75 ? 0xff8a1a : 0xffd040));
+  }
+  if (tongues.instanceColor) tongues.instanceColor.needsUpdate = true;
+  fire.add(tongues);
+  group.add(fire);
+
+  // ── 불티: 아궁이와 꼭대기에서 날아오르는 점 ──
+  const SPARKS = 110;
+  const sp = new Float32Array(SPARKS * 3);
+  const sv = new Float32Array(SPARKS * 4); // vx, vy, vz, 남은 수명
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const sparkMat = new THREE.PointsMaterial({ color: 0xffb040, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const sparks = new THREE.Points(sparkGeo, sparkMat);
+  sparks.frustumCulled = false;
+  sparks.name = 'furnace_sparks';
+  // 꺼진 불티는 가마 안 땅 밑에 둔다 (경계 상자가 가마 밖으로 튀지 않게 — 샷 검사가 가마 크기를 잰다)
+  const parkY = -0.4;
+  for (let i = 0; i < SPARKS; i++) { sp[i * 3] = K.x; sp[i * 3 + 1] = parkY; sp[i * 3 + 2] = K.z; sv[i * 4 + 3] = -hash2(i, 41, 991) * 2; }
+  sparkGeo.boundingBox = new THREE.Box3(new THREE.Vector3(K.x - K.r - 1, 0, K.z - K.r - 1), new THREE.Vector3(K.x + K.r + 1, K.h + 2, K.z + K.r + 1.5));
+  sparkGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(K.x, K.h * 0.5, K.z), K.r + K.h);
+  group.add(sparks);
+
+  // ── 열기 아지랑이: 아궁이 위·꼭대기 위로 일렁이는 엷은 막 (꼭짓점을 제자리에서 흔든다) ──
+  const hazeMat = new THREE.MeshBasicMaterial({ color: 0xffc890, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, toneMapped: false });
+  const hazes: Array<{ geo: THREE.PlaneGeometry; base: Float32Array }> = [];
+  const addHaze = (x: number, y: number, z: number, w: number, h: number): void => {
+    const geo = new THREE.PlaneGeometry(w, h, 6, 14);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const col = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) / (w / 2), v = pos.getY(i) / h + 0.5;
+      const a = Math.max(0, 1 - u * u) * Math.sin(Math.PI * v);
+      col[i * 4] = 1; col[i * 4 + 1] = 0.8; col[i * 4 + 2] = 0.6; col[i * 4 + 3] = a;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const m = new THREE.Mesh(geo, hazeMat);
+    m.position.set(x, y + h / 2, z);
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    group.add(m);
+    hazes.push({ geo, base: Float32Array.from(pos.array as Float32Array) });
+  };
+  addHaze(0, K.mouthH - 0.3, fz + 0.5, K.mouthHalf * 2.6, 3.4);
+  addHaze(K.x, K.h, K.z, 2.2, 2.4);
+
+  // ── 빛: 안의 불빛·뒤쪽 빛·아궁이에서 군중을 비추는 주황빛 ──
+  const flameLight = new THREE.PointLight(0xff4800, 6.0, 24);
+  flameLight.position.set(K.x, 1.4, K.z + 0.6);
+  group.add(flameLight);
+  const backLight = new THREE.PointLight(0xffaa10, 4.0, 18);
+  backLight.position.set(K.x, K.h + 0.6, K.z);
+  group.add(backLight);
+  const mouthLight = new THREE.PointLight(0xff6a1c, 14, 30, 1.4);
+  mouthLight.position.set(0, 1.5, fz + 1.4);
+  mouthLight.name = 'furnace_mouth_light';
+  group.add(mouthLight);
+
+  // 불기운: [지금, 목표, 바뀌는 속도(초)]
+  const heat = new Float32Array([1, 1, 0.5]);
+  const setHeat = (k: number, fadeSec = 0.5): void => { heat[1] = Math.max(0, k); heat[2] = Math.max(0.01, fadeSec); if (fadeSec <= 0) heat[0] = heat[1]; };
+  let spawnAcc = 0;
+  let nextSpark = 0;
+  const update = (dt: number, time: number): void => {
+    const d = Math.min(0.1, Math.max(0, dt));
+    heat[0] += (heat[1] - heat[0]) * Math.min(1, d / heat[2] * 2.5);
+    const H = heat[0];
+    const vis = fire.visible;
+    // 불혀
+    for (let i = 0; i < TONGUES; i++) {
+      const o = i * 8;
+      const ph = tg[o + 5];
+      const f = 0.62 + 0.38 * Math.sin(time * (5.5 + (i % 5)) + ph) * Math.sin(time * 2.3 + ph * 1.7);
+      const hh = tg[o + 4] * Math.max(0.05, H) * f;
+      const w = tg[o + 3] * (0.75 + 0.25 * Math.sin(time * 7 + ph)) * (H < 0.4 ? 0.6 + H : 1);
+      _p.set(tg[o] + Math.sin(time * 3 + ph) * 0.06, tg[o + 1], tg[o + 2]);
+      _q.setFromEuler(_e.set(tg[o + 6] + Math.sin(time * 2.6 + ph) * 0.1, ph, tg[o + 7] + Math.sin(time * 3.1 + ph) * 0.12));
+      _s.set(w, hh, w);
+      tongues.setMatrixAt(i, _m4.compose(_p, _q, _s));
+    }
+    tongues.instanceMatrix.needsUpdate = true;
+    // 빛 깜박임
+    const fl = 0.85 + 0.15 * Math.sin(time * 13.1) * Math.sin(time * 7.7 + 1.3);
+    flameLight.intensity = (vis ? 6.0 : 3.5) * Math.max(0.15, H) * fl;
+    mouthLight.intensity = vis ? 14 * Math.max(0.12, H) * fl : 0;
+    // 불티
+    spawnAcc += d * (vis ? 26 * H * H + 3 : 0);
+    while (spawnAcc >= 1) {
+      spawnAcc -= 1;
+      const i = nextSpark; nextSpark = (nextSpark + 1) % SPARKS;
+      const top = (i & 3) === 0;
+      const r1 = Math.sin(time * 91.7 + i * 12.9898) * 0.5 + 0.5, r2 = Math.sin(time * 47.3 + i * 78.233) * 0.5 + 0.5;
+      if (top) { sp[i * 3] = K.x + (r1 - 0.5) * 1.2; sp[i * 3 + 1] = K.h; sp[i * 3 + 2] = K.z + (r2 - 0.5) * 1.2; sv[i * 4] = (r1 - 0.5) * 1.2; sv[i * 4 + 1] = 2.6 + r2 * 2.4; sv[i * 4 + 2] = (r2 - 0.5) * 1.2; }
+      else { sp[i * 3] = (r1 - 0.5) * K.mouthHalf * 1.8; sp[i * 3 + 1] = 0.4 + r2 * (K.mouthH - 0.6); sp[i * 3 + 2] = fz + 0.1; sv[i * 4] = (r1 - 0.5) * 1.6; sv[i * 4 + 1] = 1.2 + r2 * 2.2; sv[i * 4 + 2] = 1.0 + r1 * 1.6; }
+      sv[i * 4 + 3] = 1.0 + r2 * 1.4;
+    }
+    for (let i = 0; i < SPARKS; i++) {
+      const o = i * 4;
+      if (sv[o + 3] <= 0) { sp[i * 3] = K.x; sp[i * 3 + 1] = parkY; sp[i * 3 + 2] = K.z; continue; }
+      sv[o + 3] -= d;
+      sv[o + 1] -= 0.6 * d;
+      sp[i * 3] += (sv[o] + Math.sin(time * 4 + i) * 0.4) * d;
+      sp[i * 3 + 1] += sv[o + 1] * d;
+      sp[i * 3 + 2] += sv[o + 2] * d;
+    }
+    (sparkGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    // 열기 아지랑이 (가로로 일렁임)
+    for (let k = 0; k < hazes.length; k++) {
+      const hz = hazes[k];
+      const pos = hz.geo.attributes.position as THREE.BufferAttribute;
+      const arr = pos.array as Float32Array, b = hz.base;
+      for (let i = 0; i < arr.length; i += 3) arr[i] = b[i] + Math.sin(b[i + 1] * 3.2 - time * 5.5 + k) * 0.09 * (0.4 + H * 0.6);
+      pos.needsUpdate = true;
+    }
+    hazeMat.opacity = 0.11 * Math.min(1.5, H);
+  };
+  update(0, 0);
+  return { group, fire, flameLight, backLight, mouthLight, setHeat, update };
+}
 
 /** 우르 풀무불 광장의 그을린 석판, 바벨 황실 보도, 화염 균열 지면 생성 (TD=16 고해상도) */
 function buildFurnaceGround(): THREE.Mesh {
@@ -175,75 +437,19 @@ export function buildUrFurnaceStage(): FurnaceStage {
   buildFarField(root, FURNACE_HALF, { seed: 31, pal: [0x9c724e, 0x8e6442, 0xa87c54, 0x7e5436], tex: 'brick', accents: [0x6a4a30, 0x4a3a2a], depth: 30, nearH: 1.0, maxH: 3.0, haze: 0xb89870 });
 
   // ─────────────────────────────────────────────────────────────
-  // 2. 바벨의 거대 계단식 소성 풀무불 가마 (전면 개방형 중공 가마 구조)
-  //    중심: (0, 0, -3.5), 카메라는 남쪽에서 북쪽을 바라봄
+  // 2. 풀무불 가마: 벽돌 돔 가마(벌집 모양) + 남쪽(카메라 쪽)으로 열린 아궁이 아치 + 꼭대기 연기 구멍.
+  //    안은 숯 바닥과 너울대는 불혀(발광, 가산 혼합), 아궁이·꼭대기로 불티가 날리고 열기가 일렁인다.
+  //    아궁이 앞(0, 0)이 결박된 걸음의 끝(furnace_mouth), 가마 중심 (0, -3.5).
   // ─────────────────────────────────────────────────────────────
-  const furnaceGroup = new THREE.Group();
-  const fb = new VoxelBuilder(9, false);
-
-  // 북쪽 후벽: 중앙은 테라스 바닥(y=3.6) 아래로 낮춰 니므롯(0, 4.4, -11.4) 시야를 완전 개방하고, 좌우 쌍굴뚝(x=±4.2)으로 배치
-  fb.box(0, 0, -6.4, 9.6, 3.2, 1.6, reg.brick, { tex: 'brick' });
-  fb.box(0, 3.2, -6.4, 6.4, 0.26, 1.7, 0x5c361e, { tex: 'brick' });
-  fb.box(0, 3.46, -6.4, 6.2, 0.08, 1.3, 0xb88628, { tex: 'metal' });
-  // 좌우 쌍 배기 굴뚝 타워 (x = ±4.2, z = -6.4 — 중앙 [-3.2, +3.2] 시야 확보)
-  for (const sx of [-1, 1]) {
-    const cx = sx * 4.2;
-    fb.box(cx, 3.2, -6.4, 2.0, 1.6, 1.6, 0x784a28, { tex: 'brick' });
-    fb.box(cx, 4.8, -6.4, 2.15, 0.16, 1.75, 0xb88628, { tex: 'metal' });
-    fb.box(cx, 4.96, -6.4, 1.5, 1.84, 1.4, 0x4a2612, { tex: 'brick' });
-    fb.box(cx, 6.8, -6.4, 1.7, 0.3, 1.5, 0x2a1a12, { tex: 'brick' });
-    fb.box(cx, 7.1, -6.4, 1.1, 0.18, 1.0, 0x111111);
-  }
-
-  // 서쪽 측벽
-  fb.box(-4.4, 0, -3.5, 1.6, 3.0, 4.8, reg.brick, { tex: 'brick' });
-  fb.box(-4.4, 3.0, -3.5, 1.2, 1.0, 4.0, 0x784a28, { tex: 'brick' });
-
-  // 동쪽 측벽 및 투척 램프 (Execution Ramp)
-  fb.box(4.4, 0, -3.5, 1.6, 3.0, 4.8, reg.brick, { tex: 'brick' });
-  for (let step = 0; step < 6; step++) {
-    const rx = 5.6 + step * 0.35;
-    const rz = -0.5 - step * 0.6;
-    const rh = 0.38 * (step + 1);
-    fb.box(rx, 0, rz, 1.2, rh, 0.8, PAL.stone[1], { tex: 'stone' });
-  }
-  // 투척 발코니 플랫폼 (높이 2.4m, x = 3.4, z = -3.5)
-  fb.box(3.4, 2.4, -3.5, 1.8, 0.4, 2.0, PAL.stone[2], { tex: 'stone' });
-  fb.box(3.4, 2.8, -2.4, 1.8, 0.6, 0.1, 0xb88628, { tex: 'metal' }); // 난간
-
-  // 남쪽 전면 낮은 문턱 및 개방형 아치 (높이 3.8m로 올려 내부 시야 완전 개방!)
-  fb.box(-3.2, 0, -1.0, 1.6, 1.4, 0.8, reg.brick, { tex: 'brick' });
-  fb.box(3.2, 0, -1.0, 1.6, 1.4, 0.8, reg.brick, { tex: 'brick' });
-  fb.box(0, 0, -1.0, 5.0, 0.3, 0.8, 0x3d2817); // 바닥 턱
-  // 전면 황동 장식 석주 (외곽에 배치하여 중앙 5m 시야 완전 개방!)
-  fb.box(-3.4, 0, -0.9, 0.5, 3.2, 0.5, 0xb88628, { tex: 'metal' });
-  fb.box(3.4, 0, -0.9, 0.5, 3.2, 0.5, 0xb88628, { tex: 'metal' });
-
-  furnaceGroup.add(fb.build());
-
-  // 가마 내부 타오르는 숯과 화염 메쉬
-  const fireBuilder = new VoxelBuilder(9, false);
-  fireBuilder.box(0, 0, -3.5, 6.8, 0.6, 4.2, reg.furnaceFire, { tex: 'flame' });
-  fireBuilder.box(0, 0.5, -3.5, 5.0, 0.6, 3.0, 0xff9910, { tex: 'flame' });
-  fireBuilder.box(0, 1.0, -3.5, 3.2, 0.5, 1.8, 0xffea30, { tex: 'flame' });
-  const innerFireMesh = fireBuilder.build();
-  furnaceGroup.add(innerFireMesh);
-
-  // 화염 광원
-  const flameLight = new THREE.PointLight(0xff4800, 6.0, 24);
-  flameLight.position.set(0, 1.8, -3.5);
-  furnaceGroup.add(flameLight);
-
-  const backLight = new THREE.PointLight(0xffaa10, 4.0, 18);
-  backLight.position.set(0, 2.8, -5.0);
-  furnaceGroup.add(backLight);
-
+  const kiln = buildKiln();
+  const furnaceGroup = kiln.group;
+  const innerFireMesh = kiln.fire;
+  const flameLight = kiln.flameLight;
+  const backLight = kiln.backLight;
   root.add(furnaceGroup);
 
-  // 충돌체
-  col.addBox(-5.4, -3.4, -6.0, -1.0); // 서벽
-  col.addBox(3.4, 5.4, -6.0, -1.0);  // 동벽
-  col.addBox(-5.0, 5.0, -7.4, -5.4); // 후벽
+  // 충돌체: 돔 둘레 (아궁이 앞은 열어 둔다 — 걸음의 끝이 아궁이 문턱)
+  col.addCircle(KILN.x, KILN.z, KILN.r - 0.2);
 
   // ─────────────────────────────────────────────────────────────
   // 3. 기적의 장미꽃 동산 & 맑은 샘물 세트피스 (Rose Garden Miracle)
@@ -496,9 +702,14 @@ export function buildUrFurnaceStage(): FurnaceStage {
       flameLight,
       backLight,
       innerFireMesh,
-      chimneyPos: new THREE.Vector3(-4.2, 7.2, -6.4),
-      pitPos: new THREE.Vector3(0, 0.6, -3.5),
-      rampPos: new THREE.Vector3(3.4, 2.4, -3.5),
+      chimneyPos: new THREE.Vector3(KILN.x, KILN.h + 0.4, KILN.z),
+      // 불 속 (숯 바닥 위, 아궁이에서 1.6 m 안 — 아궁이 아치 안으로 보이는 자리)
+      pitPos: new THREE.Vector3(0, KILN.bed, KILN.mouthZ - 1.5),
+      // 아궁이 문턱 앞 (던지는 자리)
+      rampPos: new THREE.Vector3(0, 0, KILN.mouthZ + 0.7),
+      mouthPos: new THREE.Vector3(0, 0, KILN.mouthZ),
+      mouthLight: kiln.mouthLight,
+      setHeat: kiln.setHeat,
     },
     garden: gardenApi,
     throne: {
@@ -515,7 +726,7 @@ export function buildUrFurnaceStage(): FurnaceStage {
       guard: new THREE.Vector3(-9.4, 1.2, -3.0),
     },
     crowd,
-    updateAnimations(dt: number) { crowd.update(dt); },
+    updateAnimations(dt: number, time: number) { crowd.update(dt); kiln.update(dt, time); },
     braziers,
   };
 }

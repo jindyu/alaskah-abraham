@@ -8,7 +8,7 @@ import type * as THREE from 'three';
  * 게임 동작에는 아무 영향이 없다 (값 두 개를 바꿀 뿐 — 할당 없음, 컷신 단계 { do: () => shotMark(...) } 로 쓴다).
  */
 export interface ShotMarkState {
-  /** 샷 리스트의 컷 id (예: 'ch12_result_tent') — 없으면 '' */
+  /** 샷 리스트의 컷 id (예: ch12_result_tent). 표식이 없으면 빈 문자열 */
   id: string;
   /** 표식이 바뀐 횟수 (QA 가 같은 id 의 재표식을 알아채게) */
   seq: number;

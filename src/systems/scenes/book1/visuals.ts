@@ -483,3 +483,55 @@ export function wearHideCloak(actor: Actor | undefined): void {
   g.name = 'b1_hide_cloak';
   body.add(g);
 }
+
+/**
+ * 역광 하늘 카드 (11장 조우): 낮은 기울기에서 인물 뒤에 세우는 세로 판 — 위는 짙은 주황·아래는 붉은 노을, 가운데 낮게 해 원반.
+ * 직교 카메라는 땅이 끝나지 않으면 하늘을 못 보므로, 인물 뒤 몇 m 에 이 판을 세워 상반신이 노을·해를 등지게 한다.
+ * (x,z) = 판 가운데 바닥, w·h = 크기, sunY = 해 중심 높이, sunR = 해 반지름. 판은 +z(카메라 쪽)를 본다.
+ */
+export function buildSkyCard(opts: { w?: number; h?: number; sunY?: number; sunR?: number; sunX?: number; colors?: [number, number, number]; sunColor?: number } = {}): THREE.Group {
+  const w = opts.w ?? 40, h = opts.h ?? 16, sunY = opts.sunY ?? 1.6, sunR = opts.sunR ?? 1.5, sunX = opts.sunX ?? 0;
+  const g = new THREE.Group();
+  g.name = 'b1_sky_card';
+  const geo = new THREE.PlaneGeometry(w, h, 1, 8);
+  geo.translate(0, h / 2 - 1.0, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  const cs = opts.colors ?? [0xff7a2a, 0xe0481c, 0x5a1c30];
+  const lo = new THREE.Color(cs[0]), mid = new THREE.Color(cs[1]), hi = new THREE.Color(cs[2]), cc = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, (pos.getY(i) + 1.0) / h));
+    if (t < 0.25) cc.copy(lo).lerp(mid, t / 0.25); else cc.copy(mid).lerp(hi, (t - 0.25) / 0.75);
+    col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const card = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }));
+  card.name = 'b1_sky_card_plane';
+  g.add(card);
+  // 해 원반 (바깥 테 + 밝은 속) — 판보다 조금 앞 (sunR 0 이면 해 없이 노을만)
+  if (sunR <= 0) return g;
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(sunR * 1.45, 28), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.55, fog: false, depthWrite: false, toneMapped: false }));
+  halo.position.set(sunX, sunY, 0.02);
+  g.add(halo);
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(sunR, 28), new THREE.MeshBasicMaterial({ color: opts.sunColor ?? 0xffe08a, fog: false, toneMapped: false }));
+  sun.position.set(sunX, sunY, 0.04);
+  sun.name = 'b1_sun_disc';
+  g.add(sun);
+  // 지평선 띠: 판 아래쪽 먼 능선의 검은 실루엣
+  const ridge = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshBasicMaterial({ color: 0x1a0c0c, fog: false }));
+  ridge.position.set(0, -0.55, 0.06);
+  g.add(ridge);
+  return g;
+}
+
+/**
+ * 쓰러진 사람의 실루엣 (11장: 엉킴 뒤 땅에 누운 니므롯). buildSilhouette 을 눕힌 것 — 서 있지 않다.
+ */
+export function buildFallenSilhouette(opts: { crown?: boolean; color?: number } = {}): THREE.Group {
+  const g = new THREE.Group();
+  const s = buildSilhouette({ crown: opts.crown, color: opts.color });
+  s.rotation.x = -Math.PI / 2;
+  s.position.y = 0.08;
+  g.add(s);
+  return g;
+}

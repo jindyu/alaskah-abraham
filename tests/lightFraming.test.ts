@@ -29,9 +29,11 @@ describe('시간층 프리셋 (정지 화면 한 장으로 구분)', () => {
     // 전설은 비네트가 가장 무겁고, 기억은 어두운 비네트 대신 바램
     expect(legend.vignette).toBeGreaterThan(present.vignette);
     expect(memory.vignette).toBeLessThan(present.vignette);
-    // 현재는 따뜻하고(빨강>파랑), 기억은 차갑게(파랑>빨강)
+    // 현재는 화로빛으로 따뜻하고(빨강>파랑), 기억도 바랜 종이처럼 따뜻하다 (docs/BOOK1_SHOTS.md §0: 채도 0.85·따뜻함) — 기억은 들뜬 검정(lift)으로 가른다
     expect(present.tint[0]).toBeGreaterThan(present.tint[2]);
-    expect(memory.tint[2]).toBeGreaterThan(memory.tint[0]);
+    expect(memory.tint[0]).toBeGreaterThan(memory.tint[2]);
+    expect(memory.sat).toBeCloseTo(0.85, 2);
+    expect(memory.lift[0]).toBeGreaterThan(present.lift[0]);
     // 채도: 현재 > 기억 > 전설
     expect(present.sat).toBeGreaterThan(memory.sat);
     expect(memory.sat).toBeGreaterThan(legend.sat);

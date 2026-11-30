@@ -60,7 +60,9 @@ export function goalPanel(hud: Hud, text: string, y0: number) {
   const catText = hud.goalCategory ? hud.goalCategory : '주요 임무';
   const lab = hud.txt(catText, 10, '#8a5a36');
   const GOAL_PX = goalPx(hud.cssScale);
-  const top = 22 + hud.grow(10), LH = GOAL_PX + 4 + hud.grow(GOAL_PX), HL = 13 + hud.grow(10);
+  // 세로 터치 화면: 머리글(카테고리)·구분선을 빼고 목표 줄부터 — 위쪽 HUD 가 화면을 덜 덮게 (권·장은 미니맵·장 선택에서 보인다)
+  const compactHead = hud.touch && hud.cssH > hud.cssW * 1.15;
+  const top = compactHead ? 6 : 22 + hud.grow(10), LH = GOAL_PX + 4 + hud.grow(GOAL_PX), HL = 13 + hud.grow(10);
 
   // 자동 진행도 감지 또는 명시적 goalProgress
   const prog = hud.goalProgress || (autoProgress(text) ? autoProg : null);
@@ -100,7 +102,7 @@ export function goalPanel(hud: Hud, text: string, y0: number) {
 
   const gs = hud.gsBuf;
   gs.length = 0;
-  let wide = hud.tw(lab) + 20;
+  let wide = compactHead ? 0 : hud.tw(lab) + 20;
 
   classifyGoalLines(hud.goalLines);
   for (let i = 0; i < hud.goalLines.length; i++) {
@@ -157,16 +159,18 @@ export function goalPanel(hud: Hud, text: string, y0: number) {
 
   // 헤더 카테고리 텍스트
   // 글자가 커진 화면(터치·큰 글자)에서는 머리글이 위로 잘리지 않게 아래로 맞추고, 구분선도 그만큼 내린다
-  const hg = hud.grow(10);
-  hud.put(lab, x0 + 9, y0 + 5 + Math.round(hg / 2));
+  if (!compactHead) {
+    const hg = hud.grow(10);
+    hud.put(lab, x0 + 9, y0 + 5 + Math.round(hg / 2));
 
-  // 헤더 장식 구분선
-  g.fillStyle = RULE;
-  g.fillRect(x0 + 8, y0 + 17 + hg, W - 16, 1);
-  g.fillStyle = PAPER_LIGHT;
-  g.fillRect(x0 + 8, y0 + 18 + hg, W - 16, 1);
-  g.fillStyle = '#e8a020';
-  g.fillRect(x0 + 8, y0 + 16 + hg, 3, 3);
+    // 헤더 장식 구분선
+    g.fillStyle = RULE;
+    g.fillRect(x0 + 8, y0 + 17 + hg, W - 16, 1);
+    g.fillStyle = PAPER_LIGHT;
+    g.fillRect(x0 + 8, y0 + 18 + hg, W - 16, 1);
+    g.fillStyle = '#e8a020';
+    g.fillRect(x0 + 8, y0 + 16 + hg, 3, 3);
+  }
 
   // 목표 텍스트 및 서브태스크 체크박스
   for (let i = 0; i < hud.goalLines.length; i++) {
@@ -465,6 +469,8 @@ export function drawMinimap(hud: Hud, x: number, y: number): void {
 export function drawOnboarding(hud: Hud): void {
   const a = onboardAlpha(hud.onboard);
   if (a <= 0) return;
+  // 이어하기 카드가 떠 있는 동안은 같은 자리(위 가운데)를 쓰므로 그리지 않는다 — 위쪽에 안내 상자가 겹겹이 쌓이지 않게
+  if (hud.resumeCard) return;
   const st = ONBOARD_STEPS[hud.onboard.step];
   const g = hud.ctx, e = hud.edge;
   const maxW = Math.max(160, hud.w - 2 * (96 + Math.max(e.left, e.right)));

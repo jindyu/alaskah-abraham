@@ -4,7 +4,7 @@ import type { Interactable } from '../systems/interaction';
 import type { PanelStack } from './panels';
 import { toUiCoords, type PointerEv } from './pointer';
 import { toggleBacklog } from './panelToggles';
-import { focusBusy, kitActive, kitWidgetAt, swallowKitPress } from '../systems/actions/book1/kitDriver';
+import { focusBusy, kitActive, kitWidgetAt } from '../systems/actions/book1/kitDriver';
 
 export interface InputContext {
   hud: Hud;
@@ -80,12 +80,11 @@ export function bindInput(target: Window, c: InputContext) {
     if (e.code === 'KeyC') { c.openCodex?.(); return; }
     if (e.code === 'KeyL') { if (c.openBacklog) c.openBacklog(); else toggleBacklog(hud); return; }
     // E·Space: 화자 있는 대사가 떠 있으면 먼저 그것을 넘긴다 (행동은 그 다음 누름부터).
-    // 대사가 떠 있는 동안의 누름(넘겼든, 막 떠서 아직 넘길 수 없든)은 kit 판정으로 가지 않는다 — 대사를 넘기려던 E 가 타이밍 빗맞음·카드 오답이 되지 않게
+    // 손맛 kit 가 도는 동안에는 넘기지 않는다 — 그때의 대사는 위젯 위 자막(읽기 시간이 지나면 저절로 사라짐)이고, E 는 늘 kit 판정으로 간다
+    // (kitDriver 가 창 키 이벤트를 직접 듣는다). 멈춰 서서 하는 kit 중에는 월드 상호작용도 하지 않는다
     if ((e.code === 'KeyE' || e.code === 'Space') && !e.repeat) {
-      const talking = !!hud.activeDialogue?.speaker;
-      if (talking && kitActive()) swallowKitPress();
-      if (hud.advanceDialogue?.()) { e.preventDefault(); return; }
-      if (talking && focusBusy()) { e.preventDefault(); return; }
+      if (kitActive()) { if (focusBusy()) { e.preventDefault(); return; } }
+      else if (hud.advanceDialogue?.()) { e.preventDefault(); return; }
     }
     keys.add(e.code);
     // 상호작용 (누른 순간만)
@@ -138,8 +137,8 @@ export function bindInput(target: Window, c: InputContext) {
       drag.id = e.pointerId; drag.y = e.clientY; drag.acc = 0; drag.travel = 0; drag.touch = e.pointerType === 'touch'; drag.moved = false;
       return;
     }
-    // 화자 대사 패널을 누르면 넘김 (패널 밖 클릭은 그대로 월드로)
-    if (ev.button === 0 && hud.activeDialogue?.speaker && hud.dialogueRect.h > 0) {
+    // 화자 대사 패널을 누르면 넘김 (패널 밖 클릭은 그대로 월드로). kit 중의 자막은 탭으로 넘기지 않는다 (탭은 kit 몫)
+    if (ev.button === 0 && !kitActive() && hud.activeDialogue?.speaker && hud.dialogueRect.h > 0) {
       const r = hud.dialogueRect;
       if (ev.x >= r.x && ev.x <= r.x + r.w && ev.y >= r.y && ev.y <= r.y + r.h && hud.advanceDialogue()) return;
     }

@@ -10,11 +10,18 @@ export interface DebateRound {
   prompt?: string;
   /** 물음을 하는 사람 (예: 니므롯) */
   asker?: string;
+  /**
+   * 위젯·목표 패널에 보이는 단계 번호 (0부터). 여러 라운드를 한 단계로 묶을 때 (6장: 원소 카드와 「어째서냐」 까닭 카드가 한 물음).
+   * 없으면 라운드 번호
+   */
+  group?: number;
 }
 
 export interface DebateCardsConfig {
   label: string;
   rounds: DebateRound[];
+  /** 보이는 단계 수 (라운드를 group 으로 묶었을 때). 없으면 라운드 수 */
+  steps?: number;
 }
 
 /** E 를 커서를 옮기기 전에 눌렀을 때의 알림 */
@@ -38,7 +45,7 @@ export class DebateCards extends KitBase {
     super('cards', cfg.label, new Array<string>(max).fill(''));
     this.rounds = cfg.rounds;
     this.baseLabel = cfg.label;
-    this.state.steps = cfg.rounds.length;
+    this.state.steps = cfg.steps ?? cfg.rounds.length;
   }
 
   protected reset(): void { this.round = 0; this.load(); }
@@ -48,7 +55,7 @@ export class DebateCards extends KitBase {
     const s = this.state, r = this.rounds[this.round];
     s.items.length = r.cards.length; s.selected.length = r.cards.length;
     for (let i = 0; i < r.cards.length; i++) { s.items[i] = r.cards[i]; s.selected[i] = false; }
-    s.cursor = 0; s.step = this.round; s.progress = this.round / s.steps; this.aimed = false;
+    s.cursor = 0; s.step = r.group ?? this.round; s.progress = Math.min(1, s.step / s.steps); this.aimed = false;
     s.label = r.prompt ?? this.baseLabel; s.asker = r.asker ?? '';
   }
 
@@ -56,6 +63,8 @@ export class DebateCards extends KitBase {
   get correctIndex(): number { return this.rounds[Math.min(this.round, this.rounds.length - 1)].correct; }
   /** 지금 라운드 번호 (0부터) */
   get roundIndex(): number { return this.round; }
+  /** 라운드 수 (단계로 묶기 전) */
+  get roundCount(): number { return this.rounds.length; }
 
   protected step(_dt: number, input: KitInput): void {
     const s = this.state, n = s.items.length;
@@ -78,7 +87,7 @@ export class DebateCards extends KitBase {
     this.record(o, pick);
     if (o !== 'success') return; // 틀리면 같은 라운드에서 바로 다시
     this.round++;
-    if (this.round >= this.rounds.length) { s.step = this.round; s.progress = 1; this.finish(false); } else this.load();
+    if (this.round >= this.rounds.length) { s.step = s.steps; s.progress = 1; this.finish(false); } else this.load();
   }
 
   protected applyOutcome(o: KitOutcome): void { this.apply(o, o === 'success' ? this.rounds[this.round].correct : -1); }

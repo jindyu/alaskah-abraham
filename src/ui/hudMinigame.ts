@@ -2,6 +2,8 @@ import type { Hud } from './hud';
 import { INK, INK_SOFT, OUTLINE, PAPER_SHADOW, WOOD } from './theme';
 import { dockBottom } from './hudDialogue';
 import type { MinigameState } from '../systems/actions/kit/types';
+import { kitWidgetCount } from '../systems/actions/book1/kitDriver';
+import { tr } from '../i18n/tr';
 
 /** 손맛 kit 위젯 (hud.minigame 이 null 이 아닐 때). 화면 아래쪽 가운데에 작은 패널 하나만 그린다 — 폰 세로 화면에서도 폭 360 안. */
 
@@ -60,6 +62,17 @@ export function minigameHint(m: MinigameState, touch: boolean): string {
     case 'keep': return m.tap ? HINT.keepTap[t] : HINT.keep[t];
   }
   return '';
+}
+
+const NO_LINES: readonly string[] = [];
+const countBuf = { n: 0, of: 0 };
+/** 「지금/전체」 글 (같은 수면 같은 문자열 — 프레임마다 만들지 않게) */
+const countLabels = new Map<number, string>();
+function countLabel(n: number, of: number): string {
+  const k = n * 1000 + of;
+  let s = countLabels.get(k);
+  if (!s) { s = `${n}/${of}`; countLabels.set(k, s); }
+  return s;
 }
 
 /** 봇짐 칸이 다 찼나 (「확정」 칸을 그린다) */
@@ -141,7 +154,11 @@ export function drawMinigame(h: Hud, m: MinigameState): void {
   if (m.kind === 'rhythm') ph = 84;
   if (m.kind === 'keep') ph = 80;
   if (m.walk === 'pace') ph = 78;
-  const HINT_H = 16;
+  // 조작 안내는 자르지 않고 두 줄까지 접는다 (세로 화면에서 「…행동 단추를…」처럼 잘리지 않게). 두 줄이면 위젯이 그만큼 높아진다
+  const hint = minigameHint(m, !!h.touch);
+  const hintLines = hint ? h.wrapMemo(tr(hint), inner, 10, 2, INK_SOFT) : NO_LINES;
+  const hintLH = 13 + h.grow(10);
+  const HINT_H = 16 + Math.max(0, hintLines.length - 1) * hintLH;
   ph += HINT_H;
   // 카드: 위쪽에 물음 칸 (화자 한 줄 + 물음 두 줄까지)
   const ASK_H = m.kind === 'cards' && m.asker ? 34 : 0;
@@ -161,19 +178,23 @@ export function drawMinigame(h: Hud, m: MinigameState): void {
     const label = h.fitTxt(m.label, 12, INK, inner - 40);
     h.put(label, px + 16, py + 12);
   }
-  if (m.steps > 1 && m.kind !== 'stealth') {
-    const st = h.txt(`${Math.min(m.step, m.steps)}/${m.steps}`, 11, INK_SOFT);
+  // 계수: 장이 덮어쓴 수(KitRunOpts.count/countOf — 목표 패널과 같은 수)가 있으면 그것, 없으면 kit 의 단계
+  const over = kitWidgetCount(countBuf);
+  const cn = over ? countBuf.n : m.step, cof = over ? countBuf.of : m.steps;
+  if (cof > 1 && m.kind !== 'stealth') {
+    const st = h.txt(countLabel(Math.max(0, Math.min(cn, cof)), cof), 11, INK_SOFT);
     h.put(st, px + pw - 16 - h.tw(st), py + 13);
   }
   const bx = px + 16, by = py + 36 + ASK_H;
   // 조작 안내 한 줄 (아래). 숨이 차면 숨 고르기 안내가 깜박인다
-  {
-    const hint = minigameHint(m, !!h.touch);
-    if (hint) {
-      const urgent = (m.walk === 'breath' && m.marker === 1) || (m.noticeT > 0 && !!m.notice);
-      const blink = urgent && Math.floor(((h as { time?: number }).time ?? 0) * 3) % 2 === 0;
-      const el = h.fitTxt(hint, 10, urgent ? (blink ? BAD : INK) : INK_SOFT, inner);
-      h.put(el, px + Math.round((pw - h.tw(el)) / 2), py + ph - HINT_H - 4);
+  if (hintLines.length) {
+    const urgent = (m.walk === 'breath' && m.marker === 1) || (m.noticeT > 0 && !!m.notice);
+    const blink = urgent && Math.floor(((h as { time?: number }).time ?? 0) * 3) % 2 === 0;
+    const col = urgent ? (blink ? BAD : INK) : INK_SOFT;
+    const hy = py + ph - HINT_H - 4;
+    for (let i = 0; i < hintLines.length; i++) {
+      const el = h.txt(hintLines[i], 10, col);
+      h.put(el, px + Math.round((pw - h.tw(el)) / 2), hy + i * hintLH);
     }
   }
   if (m.walk) { drawWalk(h, m, bx, by, inner); flashEdge(h, m, px, py, pw, ph); return; }

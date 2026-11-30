@@ -21,8 +21,13 @@ export class ChargeSwing extends KitBase {
   private readonly fillTime: number;
   private readonly assistAfter: number;
   private readonly z0: number; private readonly z1: number;
-  private readonly settle: number;
+  private settle: number;
   private wait = 0;
+  /** 마지막으로 놓았을 때의 게이지 (0~1) — 판정 피드백 안에서 너무 약했는지·셌는지 가른다 */
+  released = 0;
+
+  /** 판정 뒤 다시 들어 올리는 초를 바꾼다 (판정 피드백 안에서 부르면 이번 쉼에 바로 적용 — 너무 세게 쳐 도끼가 박혔을 때 등) */
+  setSettle(sec: number): void { this.settle = Math.max(0, sec); }
 
   /** 판정 뒤 다시 들어 올리는 중 */
   get settling(): boolean { return this.wait > 0; }
@@ -55,6 +60,7 @@ export class ChargeSwing extends KitBase {
 
   private judge(o: KitOutcome): void {
     const s = this.state;
+    this.released = s.progress;
     this.record(o, this.outN);
     if (o === 'success') {
       this.successes++; s.step = this.successes;
@@ -66,5 +72,9 @@ export class ChargeSwing extends KitBase {
     this.wait = this.settle;
   }
 
-  protected applyOutcome(o: KitOutcome): void { this.judge(o); }
+  protected applyOutcome(o: KitOutcome): void {
+    // 재생: 놓은 세기는 기록하지 않는다 — 성공은 구간 가운데, 빗맞음은 약하게 친 것으로
+    this.state.progress = o === 'success' ? (this.state.zoneStart + this.state.zoneEnd) / 2 : 0.1;
+    this.judge(o);
+  }
 }

@@ -14,7 +14,9 @@ import { availableOptions, choiceById, payoffLines, recordChoice } from '../../.
 import { beatStep, beatSteps } from '../../scenes/frame';
 import { Player } from '../../../entities/player';
 import type { Step } from '../../cutscene/cutscene';
-import { focusBusy, runKit, stopAllKits, stopKit, type KitRunOpts } from './kitDriver';
+import { activeKits, focusBusy, runKit, stopAllKits, stopKit, type KitRunOpts } from './kitDriver';
+import { shotMark } from '../../scenes/shotMark';
+import * as THREE from 'three';
 import { resultSteps } from './scenes';
 import { zoomTo } from '../../scenes/book1/sceneKit';
 import { noteError } from '../../../core/diagnostics';
@@ -42,6 +44,33 @@ export interface Book1ActionContext {
 }
 
 export interface Pt { x: number; z: number }
+
+const SHOT_NAMES: readonly string[] = ['player', 'target'], SHOT_HERO: readonly string[] = ['player'];
+
+// ── 손맛 소품 조각 (장 논리가 세계 안에 짓는 작은 물체 — 공용 지오메트리·재질이라 치울 때 따로 해제하지 않는다) ──
+let unitBox: THREE.BoxGeometry | null = null;
+const propMats = new Map<string, THREE.Material>();
+/** 공용 재질: lit=false 면 빛을 받지 않는 단색(밤에도 보이는 빛·하늘), overlay 면 늘 맨 위에 그린다(하늘의 해·달) */
+export function propMat(color: number, opts: { lit?: boolean; opacity?: number; overlay?: boolean } = {}): THREE.Material {
+  const lit = opts.lit ?? true, op = opts.opacity ?? 1, ov = opts.overlay ?? false;
+  const k = `${color}:${lit ? 1 : 0}:${op}:${ov ? 1 : 0}`;
+  let m = propMats.get(k);
+  if (!m) {
+    const o = { color, transparent: op < 1 || ov, opacity: op, depthWrite: op >= 1 && !ov, depthTest: !ov, fog: !ov };
+    m = lit ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
+    propMats.set(k, m);
+  }
+  return m;
+}
+/** 상자 하나 (중심 x, 바닥 y, 중심 z, 크기) 를 parent 에 붙인다 */
+export function propBox(parent: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number): THREE.Mesh {
+  if (!unitBox) unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const m = new THREE.Mesh(unitBox, mat);
+  m.position.set(x, y + h / 2, z);
+  m.scale.set(w, h, d);
+  parent.add(m);
+  return m;
+}
 
 /** 무대 세부가 없을 때(테스트 대역 등)의 앵커 — 각 무대 파일의 앵커 값과 같다 */
 const FALLBACK: Record<string, Record<string, Pt>> = {
@@ -192,7 +221,10 @@ function bare(goalText: string): string {
 
 export interface KitHandle {
   readonly id: string;
+  /** kit 를 건다. 멈춰 둔(pause) kit 는 그 진행 그대로 다시 건다 */
   start(): void;
+  /** 진행은 그대로 두고 자리에서 내린다 (5장: 신상 하나를 부순 뒤 다음 신상까지 걸어간다) */
+  pause(): void;
   readonly kit: Kit;
   done(): boolean;
   running(): boolean;
@@ -219,6 +251,8 @@ export class Rig {
   private readonly chosen = new Set<string>();
   /** 숨은 상호작용(kit 완료 기록용)이 서는 자리 — 무대 시작점 (늘 닿을 수 있는 곳) */
   readonly home: Pt;
+  /** 이 장이 세운 손맛 소품 (장을 마칠 때 치운다) */
+  private readonly props: THREE.Object3D[] = [];
 
   constructor(readonly ctx: Book1ActionContext, readonly n: number) {
     const spec = getChapterSpec(n);
@@ -226,6 +260,40 @@ export class Rig {
     this.spec = spec;
     this.stageId = ctx.stageId ?? spec.stage;
     this.home = this.at('spawn');
+    // 앞 장이 끝나지 않고 끊겼으면(장 선택·이어하기) 그 장의 소품·자세가 남아 있을 수 있다 — 같은 무대를 다시 쓰는 장(3·4·5장)에 새지 않게
+    const host = this.propHost();
+    if (host) for (let i = host.children.length - 1; i >= 0; i--) if (host.children[i].userData?.b1Prop) host.remove(host.children[i]);
+    this.player()?.resetAct();
+  }
+
+  /** 손맛 소품을 걸 곳 — 지금 무대의 root (없으면 장면) */
+  private propHost(): THREE.Object3D | null {
+    try {
+      const c = this.c as { stageManager?: { stage?: { root?: unknown } }; scene?: unknown } | undefined;
+      const root = c?.stageManager?.stage?.root;
+      if (root instanceof THREE.Object3D) return root;
+      return c?.scene instanceof THREE.Object3D ? c.scene : null;
+    } catch (e) { noteError('book1:propHost', e); return null; }
+  }
+
+  /**
+   * 세계 안의 손맛 소품 (불 위의 고기·떠오르는 해·부서진 신상 조각 등)을 무대에 세운다. 장을 마칠 때 치운다 (keep 이면 무대와 함께 남는다).
+   * 판정이 난 순간·장 시작 때만 부를 것 (프레임마다 부르지 말 것)
+   */
+  prop<T extends THREE.Object3D>(obj: T, keep = false): T {
+    const host = this.propHost();
+    if (!keep) { obj.userData.b1Prop = true; this.props.push(obj); }
+    host?.add(obj);
+    return obj;
+  }
+
+  /** 샷 표식: 이 장의 대표 조작이 시작되는 순간 (대상 이름은 tools/qa/book1Shots.json 의 player·target) (`chNN_kit`, 주인공 + 대상) — QA 봇이 찍어 구도를 잰다 */
+  shot(target: THREE.Object3D | null | undefined, name: string, cut = 'kit'): void {
+    const pl = this.player();
+    if (!pl) return;
+    const id = `ch${String(this.n).padStart(2, '0')}_${cut}`;
+    void name;
+    shotMark(id, target ? [pl.root, target] : [pl.root], target ? SHOT_NAMES : SHOT_HERO);
   }
 
   get hud(): Hud { return this.ctx.hud; }
@@ -414,12 +482,14 @@ export class Rig {
       kit,
       start: () => {
         if (this.kitsDone.has(id) || this.finishedFlag) return;
-        if (started && kit.running) return;
+        const a = activeKits();
+        if (started && kit.running && (a.focus === kit || a.mobile === kit)) return;
         started = true;
         kit.onComplete = onComplete;
         kit.onFeedback = feedback;
         runKit(kit, h.opts ?? {}, { hud: this.hud, player, owner: this.ctx.interactions, sentinel });
       },
+      pause: () => { stopKit(kit); },
       done: () => this.kitsDone.has(id),
       running: () => started && !this.kitsDone.has(id) && kit.running,
     };
@@ -496,7 +566,9 @@ export class Rig {
     this.finishedFlag = true;
     stopAllKits();
     const pl = this.player();
-    if (pl) pl.speedMul = 1;
+    if (pl) { pl.speedMul = 1; pl.resetAct(); }
+    for (const o of this.props) o.parent?.remove(o);
+    this.props.length = 0;
     const ls = this.spec.layerShift;
     if (ls && ls.at === 'result') this.ctx.frame?.shift(ls.to);
     this.ctx.onBook1Complete();

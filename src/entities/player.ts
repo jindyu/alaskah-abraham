@@ -128,11 +128,36 @@ export interface MoveInput { x: number; z: number; run: boolean }
  * 관절(피벗 그룹)은 그대로 두고 안의 메시만 교체하므로 애니메이션 코드는 외형과 무관하다.
  * 정면(+z)을 보고 만들고, 이동 방향으로 부드럽게 회전한다.
  */
-/** 서서 하는 일 동작 (방주 터의 식구들): 망치질·톱질·설계도 보기·가리키기·널 나르기·길이 재기·땀 닦기 */
-export type WorkPose = 'hammer' | 'saw' | 'study' | 'point' | 'carry' | 'measure' | 'wipe' | 'caulk';
-export const WORK_POSES: readonly WorkPose[] = ['hammer', 'saw', 'study', 'point', 'carry', 'measure', 'wipe', 'caulk'];
+/**
+ * 서서 하는 일 동작. 앞의 여덟은 방주 터의 식구들(망치질·톱질·설계도 보기·가리키기·널 나르기·길이 재기·땀 닦기·틈 메우기),
+ * 뒤는 1권 손맛 장치(장 논리가 판정마다 자세를 바꾼다 — docs/BOOK1_PLAN.md §10.2):
+ *  crouch 쪼그려 앉아 손으로(화로·모래판) · kneel 무릎 꿇기 · pray 무릎 꿇고 두 손을 듦 · gaze 하늘을 올려다봄(setLook 과 함께) ·
+ *  lift 두 팔로 머리 위에 받쳐 듦 · brace 다리를 벌리고 버팀 · carve 작업대에 몸을 숙여 잔손질 · draw 활시위를 당김 ·
+ *  bound 두 손이 앞으로 묶임 · stir 솥을 저음 · offer 두 손으로 내밂
+ */
+export type WorkPose = 'hammer' | 'saw' | 'study' | 'point' | 'carry' | 'measure' | 'wipe' | 'caulk'
+  | 'crouch' | 'kneel' | 'pray' | 'gaze' | 'lift' | 'brace' | 'carve' | 'draw' | 'bound' | 'stir' | 'offer';
+export const WORK_POSES: readonly WorkPose[] = ['hammer', 'saw', 'study', 'point', 'carry', 'measure', 'wipe', 'caulk',
+  'crouch', 'kneel', 'pray', 'gaze', 'lift', 'brace', 'carve', 'draw', 'bound', 'stir', 'offer'];
+/**
+ * 판정 하나에 맞춘 짧은 동작 (playAction). 자세 위에 겹쳐 한 번 움직이고 돌아온다 — 판정·이동 속도는 바꾸지 않는다.
+ *  swing 무거운 연장을 들어 내려침(도끼·괭이) · cut 칼·끌로 짧게 그음 · tap 가볍게 톡 침(끌·부싯돌·망치) · place 몸을 숙여 내려놓음 ·
+ *  push 두 팔로 밀어 넣음(장작) · pull 두 팔로 뒤로 잡아당김(박힌 도끼·줄) · lift 두 팔로 들어 올림 · recoil 움찔 물러섬(불길·꾸중) ·
+ *  stumble 휘청임(헛디딤·기운 짐) · nod 고개를 끄덕임/숙임
+ */
+export type ActKind = 'swing' | 'cut' | 'tap' | 'place' | 'push' | 'pull' | 'lift' | 'recoil' | 'stumble' | 'nod';
+export const ACT_KINDS: readonly ActKind[] = ['swing', 'cut', 'tap', 'place', 'push', 'pull', 'lift', 'recoil', 'stumble', 'nod'];
+/** 동작마다 걸리는 초 */
+const ACT_SECONDS: Record<ActKind, number> = { swing: 0.5, cut: 0.3, tap: 0.22, place: 0.6, push: 0.4, pull: 0.7, lift: 0.6, recoil: 0.55, stumble: 0.7, nod: 0.5 };
+/** 몸에 지는(두 팔로 드는) 짐: 신상 상자·사냥감·밀가루 그릇·봇짐·돌 무더기·작은 신상 */
+export type CarryId = 'chest' | 'game' | 'bowl' | 'bundle' | 'stones' | 'idol';
+export const CARRY_IDS: readonly CarryId[] = ['chest', 'game', 'bowl', 'bundle', 'stones', 'idol'];
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const HELD_TOOLS: ReadonlySet<string> = new Set(['hoe', 'jar', 'sickle', 'axe', 'rake']);
+/** 짐이 기우는 축 높이 (어깨) */
+const CARRY_PIVOT = 1.2;
+/** 오른손에 드는 연장 (setHeld) */
+export const HELD_IDS: readonly string[] = ['hoe', 'jar', 'sickle', 'axe', 'rake', 'knife', 'chisel', 'flint', 'brush', 'brick', 'bow', 'torch', 'stone', 'ladle', 'figurine', 'mallet', 'spit'];
+const HELD_TOOLS: ReadonlySet<string> = new Set(HELD_IDS);
 
 /** 손에 든 도구 모양. 원점 = 오른쪽 어깨, 손은 (0, -0.4, 0.02) — 팔을 앞으로 들면 도구가 앞으로 뻗음 */
 function heldToolModel(b: VoxelBuilder, id: string) {
@@ -163,6 +188,87 @@ function heldToolModel(b: VoxelBuilder, id: string) {
       b.box(0, -0.62, 0.03, 0.05, 0.55, 0.05, PAL.wood[3]);
       b.box(0, -0.9, 0.06, 0.26, 0.03, 0.05, PAL.wood[2]);
       for (const sx of [-0.1, -0.03, 0.04, 0.11]) b.box(sx, -0.95, 0.06, 0.025, 0.07, 0.025, PAL.wood[1]);
+      break;
+    case 'knife': // 사냥칼: 짧은 뼈 손잡이 + 넓은 날
+      b.box(0, -0.44, 0.04, 0.05, 0.1, 0.05, PAL.wool[1]);
+      b.box(0, -0.44, 0.17, 0.025, 0.06, 0.2, PAL.stone[4]);
+      break;
+    case 'chisel': // 끌: 나무 자루 + 쇠 날
+      b.box(0, -0.44, 0.06, 0.05, 0.05, 0.12, PAL.wood[3]);
+      b.box(0, -0.44, 0.17, 0.03, 0.03, 0.12, PAL.stone[3]);
+      break;
+    case 'flint':
+      b.box(0, -0.45, 0.06, 0.08, 0.06, 0.08, PAL.stone[0]);
+      break;
+    case 'brush': // 붓: 가는 자루 + 물감 묻은 털
+      b.box(0, -0.44, 0.08, 0.025, 0.025, 0.18, PAL.wood[4]);
+      b.box(0, -0.44, 0.19, 0.04, 0.04, 0.05, PAL.fabric.red);
+      break;
+    case 'brick':
+      b.box(0, -0.46, 0.06, 0.14, 0.07, 0.2, PAL.clay[2], { tex: 'brick' });
+      break;
+    case 'bow': // 활: 세로로 든 긴 활대 + 시위
+      b.box(0, -0.42, 0.05, 0.04, 1.2, 0.04, PAL.wood[2]);
+      b.box(0, -0.42, -0.04, 0.012, 1.1, 0.012, PAL.wool[2], { jitter: 0 });
+      break;
+    case 'torch':
+      b.box(0, -0.5, 0.04, 0.05, 0.42, 0.05, PAL.wood[2]);
+      b.box(0, -0.25, 0.04, 0.1, 0.1, 0.1, PAL.fabric.saffron);
+      b.box(0, -0.17, 0.04, 0.07, 0.08, 0.07, 0xfff0a0);
+      break;
+    case 'stone':
+      b.box(0, -0.5, 0.06, 0.18, 0.14, 0.16, PAL.stone[2]);
+      break;
+    case 'ladle':
+      b.box(0, -0.6, 0.03, 0.04, 0.42, 0.04, PAL.wood[3]);
+      b.box(0, -0.84, 0.06, 0.12, 0.05, 0.12, PAL.wood[2]);
+      break;
+    case 'figurine': // 모래판 인형 (작은 흙 인형)
+      b.box(0, -0.4, 0.08, 0.08, 0.16, 0.06, PAL.clay[3]);
+      b.box(0, -0.28, 0.08, 0.06, 0.06, 0.06, PAL.clay[2]);
+      break;
+    case 'mallet': // 나무 망치 (말뚝)
+      b.box(0, -0.55, 0.03, 0.05, 0.32, 0.05, PAL.wood[3]);
+      b.box(0, -0.74, 0.03, 0.2, 0.12, 0.12, PAL.wood[1]);
+      break;
+    case 'spit': // 꼬챙이 (고기 굽기)
+      b.box(0, -0.44, 0.25, 0.03, 0.03, 0.55, PAL.wood[3]);
+      break;
+  }
+}
+
+/** 몸에 지는 짐 모양. 원점 = 몸 기준 (y 0 = 발). 정면 +z */
+function carryModel(b: VoxelBuilder, id: CarryId) {
+  switch (id) {
+    case 'chest': // 금 테를 두른 신상 상자 — 머리 위에 받쳐 든다
+      b.box(0, 1.36, 0.02, 0.66, 0.34, 0.44, PAL.wood[2]);
+      b.box(0, 1.36, 0.02, 0.69, 0.05, 0.47, PAL.fabric.saffron);
+      b.box(0, 1.62, 0.02, 0.69, 0.05, 0.47, PAL.fabric.saffron);
+      b.box(0, 1.7, 0.02, 0.5, 0.1, 0.3, PAL.wood[1]);
+      b.box(0, 1.79, 0.02, 0.12, 0.06, 0.12, PAL.fabric.saffron);
+      break;
+    case 'game': // 어깨에 걸친 영양: 몸통 + 늘어진 다리·머리
+      b.box(0, 1.1, -0.06, 0.95, 0.24, 0.26, PAL.fur.deer);
+      b.box(0.5, 0.94, -0.02, 0.14, 0.2, 0.16, PAL.fur.deerLight);
+      b.box(0.56, 1.02, 0.04, 0.05, 0.16, 0.04, 0x3a2a20);
+      for (const sx of [-0.4, -0.3, 0.3, 0.38]) b.box(sx, 0.86, -0.06, 0.05, 0.3, 0.05, 0x6a4128);
+      break;
+    case 'bowl': // 두 손에 든 밀가루 그릇
+      b.box(0, 0.66, 0.36, 0.34, 0.12, 0.3, PAL.clay[1]);
+      b.box(0, 0.73, 0.36, 0.28, 0.03, 0.24, PAL.wool[3]);
+      break;
+    case 'bundle': // 등에 진 봇짐
+      b.box(0, 0.78, -0.3, 0.5, 0.5, 0.3, PAL.fabric.ochre);
+      b.box(0, 1.05, -0.3, 0.3, 0.08, 0.2, PAL.fabric.redDark);
+      break;
+    case 'stones': // 두 팔에 안은 돌
+      b.box(-0.08, 0.6, 0.34, 0.22, 0.16, 0.2, PAL.stone[2]);
+      b.box(0.1, 0.7, 0.32, 0.2, 0.14, 0.18, PAL.stone[1]);
+      break;
+    case 'idol': // 두 손에 든 작은 신상 (살피기)
+      b.box(0, 0.68, 0.36, 0.16, 0.06, 0.12, PAL.clay[1]);
+      b.box(0, 0.8, 0.36, 0.12, 0.2, 0.1, PAL.clay[2]);
+      b.box(0, 0.95, 0.36, 0.1, 0.1, 0.1, PAL.clay[3]);
       break;
   }
 }
@@ -201,11 +307,62 @@ export class Player {
   private heldId: string | null = null;
   private actionAge = 1;
   private actionTool: string | null = null;
-  /** 행동 판정과 분리된 짧은 시각 동작. 재입력은 마지막 한 동작으로 합친다. */
-  playAction() { this.actionAge = 0; this.actionTool = this.heldId; }
+  private actionKind: ActKind = 'swing';
+  /**
+   * 행동 판정과 분리된 짧은 시각 동작 (판정이 난 그 프레임에 부른다). 재입력은 마지막 한 동작으로 합친다.
+   * kind 를 주지 않으면 손에 든 연장으로 내려치기(swing). 자세(setPose) 위에 겹쳐 움직인다.
+   */
+  playAction(kind: ActKind = 'swing') { this.actionAge = 0; this.actionTool = this.heldId; this.actionKind = kind; }
+  /** 지금 도는 동작 (없으면 null) — 테스트·점검용 */
+  get action(): ActKind | null { return this.actionAge < ACT_SECONDS[this.actionKind] ? this.actionKind : null; }
+  /** 지금 자세 (null = 평소) */
+  get currentPose(): WorkPose | null { return this.pose; }
+  /** 지금 손에 든 것 · 몸에 진 짐 (없으면 null) */
+  get held(): string | null { return this.heldId; }
+  get carrying(): CarryId | null { return this.carryId; }
+  /** 진 짐의 물체 (샷 표식의 대상 등 — 짐이 없으면 null) */
+  get carryObject(): THREE.Object3D | null { return this.carryId ? this.carryProp : null; }
+  /** 손에 든 연장의 물체 (없으면 null) */
+  get heldObject(): THREE.Object3D | null { return this.heldId ? this.heldTool : null; }
+  /**
+   * 짐의 기울기 (rad, +면 오른쪽으로). 장 논리가 판정마다 바꾼다 (기운 상자 — 몸도 반대로 버틴다). 매 프레임 부드럽게 따라간다
+   */
+  carryTilt = 0;
+  private carryTiltNow = 0;
+  private carryId: CarryId | null = null;
+  private readonly carryProp = new THREE.Group();
+  /** 몸에 질 짐을 바꾼다 (null = 내려놓음). 짐을 지면 걸을 때도 두 팔이 짐을 받친다 */
+  setCarry(id: CarryId | null) {
+    const next = id && CARRY_IDS.includes(id) ? id : null;
+    if (next === this.carryId) return;
+    this.carryId = next;
+    this.rebuildCarry();
+  }
+  private rebuildCarry() {
+    for (let ci = this.carryProp.children.length - 1; ci >= 0; ci--) { const c = this.carryProp.children[ci]; this.carryProp.remove(c); c.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+    this.carryProp.parent?.remove(this.carryProp);
+    if (!this.carryId) return;
+    const id = this.carryId;
+    // 짐이 어깨(높이 CARRY_PIVOT)를 축으로 기울게: 모형은 축만큼 내려 짓고 묶음을 축 높이에 둔다
+    const inner = part((b) => carryModel(b, id), 80);
+    inner.position.y = -CARRY_PIVOT;
+    this.carryProp.add(inner);
+    this.carryProp.position.set(0, CARRY_PIVOT, 0);
+    this.body.add(this.carryProp);
+  }
+  /** 고개 방향 (rad): pitch + 면 올려다봄, yaw + 면 왼쪽. 매 프레임 부드럽게 따라간다. setLook(0,0) 으로 되돌림 */
+  lookPitch = 0;
+  lookYaw = 0;
+  private lookP = 0;
+  private lookY = 0;
+  /** 자세가 정한 고개 돌림 (setLook 의 돌림은 그 위에 매 프레임 더한다 — 쌓이지 않게 따로 둔다) */
+  private headYaw = 0;
+  setLook(pitch: number, yaw = 0) { this.lookPitch = pitch; this.lookYaw = yaw; }
+  /** 판정·짐·자세를 모두 평소로 (장이 끝날 때) */
+  resetAct() { this.setPose(null); this.setCarry(null); this.setHeld(null); this.setLook(0, 0); this.carryTilt = 0; this.actionAge = 1; }
   private heldTool = new THREE.Group();
   private heldBlend = 0;
-  /** 손에 들 도구를 바꿈 (hoe·jar·sickle·axe·rake). 다른 것은 맨손 */
+  /** 손에 들 도구를 바꿈 (HELD_IDS: hoe·jar·sickle·axe·rake·knife·chisel·flint·brush·brick·bow·torch·stone·ladle·figurine·mallet·spit). 다른 것은 맨손 */
   setHeld(id: string | null) {
     const next = id && HELD_TOOLS.has(id) ? id : null;
     if (next === this.heldId) return;
@@ -267,6 +424,7 @@ export class Player {
     this.hammer.visible = this.pose === 'hammer'; this.saw.visible = this.pose === 'saw'; this.plank.visible = this.pose === 'carry';
     this.brush.visible = this.pose === 'caulk';
     this.rebuildHeld();
+    this.rebuildCarry();
   }
 
   constructor(app: Appearance = DEFAULT_APPEARANCE) {
@@ -397,8 +555,9 @@ export class Player {
 
   private applyPose(p: WorkPose, k: number) {
     const t = this.time;
-    // 목표 각도 (기본은 평소 서 있는 자세)
+    // 목표 각도 (기본은 평소 서 있는 자세). 다리(lL/rL)·몸 높이(dy)는 앉고 꿇는 자세만 바꾼다
     let aLx = 0, aRx = 0, aLz = -0.06, aRz = 0.06, lean = 0, hx = 0, hy = 0;
+    let lLx = 0, rLx = 0, lLz = 0, rLz = 0, dy = 0;
     switch (p) {
       case 'caulk': {
         const sweep = Math.sin(t * 2.7);
@@ -432,14 +591,120 @@ export class Player {
       case 'wipe':
         aRx = -2.55 + Math.sin(t * 5) * 0.08; aRz = 0.55; hx = -0.1; lean = -0.03;
         break;
+      case 'crouch': // 쪼그려 앉아 손을 앞으로 (화로·모래판)
+        lLx = rLx = -0.9; dy = -0.17; lean = 0.22; aLx = -1.0; aRx = -1.15; aLz = 0.14; aRz = -0.14; hx = 0.35;
+        break;
+      case 'kneel': // 무릎 꿇기 (정강이를 뒤로 눕힘)
+        lLx = rLx = 1.4; dy = -0.36; lean = 0.12; aLx = aRx = -0.35; aLz = 0.12; aRz = -0.12; hx = 0.3;
+        break;
+      case 'pray': // 무릎 꿇고 두 손을 들어 올림
+        lLx = rLx = 1.4; dy = -0.36; lean = -0.06; aLx = aRx = -2.6 + Math.sin(t * 1.3) * 0.05; aLz = 0.3; aRz = -0.3; hx = -0.3;
+        break;
+      case 'gaze': // 하늘을 올려다봄 (고개는 setLook 이 더 든다)
+        lean = -0.1; aLx = aRx = -0.12; aLz = -0.16; aRz = 0.16; hx = -0.25;
+        break;
+      case 'lift': // 두 팔로 머리 위에 받쳐 듦
+        aLx = aRx = -2.85; aLz = 0.22; aRz = -0.22; lean = -0.05; hx = -0.08;
+        break;
+      case 'brace': // 다리를 벌리고 팔짱 — 누르는 손길에 버팀
+        lLz = -0.22; rLz = 0.22; dy = -0.03; lean = -0.1; aLx = aRx = -1.3; aLz = 0.75; aRz = -0.75; hx = -0.08;
+        break;
+      case 'carve': // 작업대에 몸을 숙여 잔손질
+        lean = 0.3; hx = 0.45; aRx = -1.25 + Math.sin(t * 14) * 0.05; aLx = -1.0; aLz = 0.25; aRz = -0.15;
+        break;
+      case 'draw': // 활시위를 당김
+        aLx = -1.55; aLz = 0.05; aRx = -1.5; aRz = -0.65; hy = 0.25; lean = -0.04;
+        break;
+      case 'bound': // 두 손이 앞으로 묶임
+        aLx = aRx = -0.55; aLz = 0.42; aRz = -0.42; hx = 0.25; lean = 0.06;
+        break;
+      case 'stir': // 솥을 저음
+        aRx = -1.0 + Math.sin(t * 3) * 0.25; aRz = 0.15 + Math.cos(t * 3) * 0.15; aLx = -0.5; lean = 0.18; hx = 0.35;
+        break;
+      case 'offer': // 두 손으로 내밂
+        aLx = aRx = -1.45; aLz = 0.1; aRz = -0.1; lean = 0.12; hx = 0.2;
+        break;
     }
     this.armL.rotation.x = lerp(this.armL.rotation.x, aLx, k);
     this.armR.rotation.x = lerp(this.armR.rotation.x, aRx, k);
     this.armL.rotation.z = lerp(this.armL.rotation.z, aLz, k);
     this.armR.rotation.z = lerp(this.armR.rotation.z, aRz, k);
+    this.legL.rotation.x = lerp(this.legL.rotation.x, lLx, k);
+    this.legR.rotation.x = lerp(this.legR.rotation.x, rLx, k);
+    this.legL.rotation.z = lerp(this.legL.rotation.z, lLz, k);
+    this.legR.rotation.z = lerp(this.legR.rotation.z, rLz, k);
+    this.body.position.y += dy * k;
     this.body.rotation.x = lerp(this.body.rotation.x, lean, k);
     this.head.rotation.x = lerp(this.head.rotation.x, hx, k);
     this.head.rotation.y = lerp(this.head.rotation.y, hy, k);
+  }
+
+  /** 짐을 진 팔 (걷는 동안에도 짐을 받친다) */
+  private applyCarry(id: CarryId, k: number) {
+    let ax = -1.2, az = 0.18;
+    if (id === 'chest') { ax = -2.8; az = 0.24; }
+    else if (id === 'game') { ax = -2.3; az = 0.38; }
+    else if (id === 'bundle') { ax = -0.35; az = 0.1; }
+    this.armL.rotation.x = lerp(this.armL.rotation.x, ax, k);
+    this.armR.rotation.x = lerp(this.armR.rotation.x, ax, k);
+    this.armL.rotation.z = lerp(this.armL.rotation.z, az, k);
+    this.armR.rotation.z = lerp(this.armR.rotation.z, -az, k);
+  }
+
+  /** 판정 동작 하나 (t = 0~1 진행) — 자세·짐 위에 겹친다 */
+  private applyAction(kind: ActKind, t: number) {
+    const env = Math.sin(t * Math.PI);
+    switch (kind) {
+      case 'swing': {
+        const heavy = this.actionTool === 'axe' || this.actionTool === 'hoe' || this.actionTool === 'mallet';
+        // 들어 올림 → 빠른 타격 → 반동과 복귀
+        const lift = Math.sin(Math.min(1, t / 0.3) * Math.PI / 2);
+        const strike = t < 0.3 ? -lift * (heavy ? 1.7 : 0.9)
+          : (heavy ? 0.65 : -0.35) * Math.sin((t - 0.3) / 0.7 * Math.PI);
+        this.armR.rotation.x += strike;
+        this.armL.rotation.x -= env * (heavy ? 0.45 : 0.2);
+        this.body.rotation.x += env * (heavy ? 0.12 : 0.05);
+        this.head.rotation.x += env * 0.1;
+        break;
+      }
+      case 'cut': // 짧게 그음: 들었다가 앞아래로
+        this.armR.rotation.x += t < 0.35 ? -0.7 * (t / 0.35) : -0.7 + 1.1 * ((t - 0.35) / 0.65) * (1 - (t - 0.35) / 0.65) * 2;
+        this.body.rotation.x += env * 0.08;
+        break;
+      case 'tap':
+        this.armR.rotation.x += -0.45 * env;
+        this.head.rotation.x += env * 0.06;
+        break;
+      case 'place':
+        this.armL.rotation.x += -0.5 * env; this.armR.rotation.x += -0.5 * env;
+        this.body.rotation.x += env * 0.28; this.head.rotation.x += env * 0.2;
+        break;
+      case 'push':
+        this.armL.rotation.x += -0.8 * env; this.armR.rotation.x += -0.8 * env;
+        this.body.rotation.x += env * 0.16;
+        break;
+      case 'pull':
+        this.armL.rotation.x += -0.6 * env; this.armR.rotation.x += -0.6 * env;
+        this.body.rotation.x -= env * 0.22; this.body.rotation.z += Math.sin(t * Math.PI * 4) * 0.05 * env;
+        break;
+      case 'lift':
+        this.armL.rotation.x += -1.2 * env; this.armR.rotation.x += -1.2 * env;
+        this.body.rotation.x -= env * 0.06;
+        break;
+      case 'recoil':
+        this.body.rotation.x -= env * 0.3; this.head.rotation.x -= env * 0.25;
+        this.armL.rotation.x += -1.1 * env; this.armR.rotation.x += -1.1 * env;
+        this.armL.rotation.z -= 0.3 * env; this.armR.rotation.z += 0.3 * env;
+        break;
+      case 'stumble':
+        this.body.rotation.z += Math.sin(t * Math.PI * 3) * 0.22 * env;
+        this.body.rotation.x += env * 0.1;
+        this.armL.rotation.z -= 0.5 * env; this.armR.rotation.z += 0.5 * env;
+        break;
+      case 'nod':
+        this.head.rotation.x += env * 0.4; this.body.rotation.x += env * 0.08;
+        break;
+    }
   }
 
   get position() {
@@ -506,6 +771,8 @@ export class Player {
     this.head.rotation.x = (input.run ? 0.12 : 0.04) * mb;
     this.body.rotation.x = (input.run ? 0.1 : 0.03) * mb;
     this.body.rotation.z = Math.sin(this.phase) * 0.025 * mb;
+    this.legL.rotation.z = 0; this.legR.rotation.z = 0;
+    this.head.rotation.y = this.headYaw;
 
     // 손에 든 도구: 맨손이 아니면 오른팔을 살짝 앞으로 들어 올림 (일 동작 중에는 그 동작이 우선)
     this.heldBlend += ((this.heldId && !this.pose ? 1 : 0) - this.heldBlend) * Math.min(1, dt * 10);
@@ -513,24 +780,33 @@ export class Player {
       this.armR.rotation.x = lerp(this.armR.rotation.x, -0.4 + Math.sin(this.phase) * 0.35 * mb, this.heldBlend);
       this.armR.rotation.z = lerp(this.armR.rotation.z, 0.02, this.heldBlend);
     }
+    // 짐: 걷는 동안에도 두 팔이 짐을 받치고, 짐이 기울면 몸이 반대로 버틴다
+    if (this.carryId) {
+      this.applyCarry(this.carryId, 1);
+      this.carryTiltNow += (this.carryTilt - this.carryTiltNow) * Math.min(1, dt * 9);
+      this.carryProp.rotation.z = this.carryTiltNow;
+      this.body.rotation.z -= this.carryTiltNow * 0.25;
+    }
     // 서서 하는 일 동작: 움직이지 않는 동안 팔·몸·머리를 일에 맞게 (걷기 동작 위에 덮어씀)
     this.poseBlend += ((this.pose && !moving ? 1 : 0) - this.poseBlend) * Math.min(1, dt * 8);
     if (this.poseBlend > 0.01 && this.pose) this.applyPose(this.pose, this.poseBlend);
     else if (Math.abs(this.head.rotation.y) > 0.001) this.head.rotation.y *= 0.8; // 일 동작이 끝나면 고개를 바로
+    if (this.carryId && this.pose) this.applyCarry(this.carryId, 1); // 짐을 진 채 자세를 바꿔도 팔은 짐에
+    this.headYaw = this.head.rotation.y;
 
+    // 판정 동작 (자세·짐 위에 겹침). 판정·이동 속도는 바꾸지 않는다
     this.actionAge = Math.min(1, this.actionAge + dt);
-    if (this.actionAge < 0.5 && !this.pose && !this.turntable) {
-      const t = this.actionAge / 0.5;
-      const heavy = this.actionTool === 'axe' || this.actionTool === 'hoe';
-      // 들어 올림 → 빠른 타격 → 반동과 복귀. 판정·이동 속도는 바꾸지 않는다.
-      const lift = Math.sin(Math.min(1, t / 0.3) * Math.PI / 2);
-      const strike = t < 0.3 ? -lift * (heavy ? 1.7 : 0.9)
-        : (heavy ? 0.65 : -0.35) * Math.sin((t - 0.3) / 0.7 * Math.PI);
-      const envelope = Math.sin(t * Math.PI);
-      this.armR.rotation.x += strike;
-      this.armL.rotation.x -= envelope * (heavy ? 0.45 : 0.2);
-      this.body.rotation.x += envelope * (heavy ? 0.12 : 0.05);
-      this.head.rotation.x += envelope * 0.1;
+    const dur = ACT_SECONDS[this.actionKind];
+    if (this.actionAge < dur && !this.turntable) this.applyAction(this.actionKind, this.actionAge / dur);
+
+    // 고개 방향 (하늘 바라보기 등)
+    const lk = Math.min(1, dt * 6);
+    this.lookP += (this.lookPitch - this.lookP) * lk;
+    this.lookY += (this.lookYaw - this.lookY) * lk;
+    if (this.lookP !== 0 || this.lookY !== 0) {
+      this.head.rotation.x -= this.lookP;
+      this.head.rotation.y += this.lookY;
+      this.body.rotation.x -= this.lookP * 0.15;
     }
 
     // 깜빡임

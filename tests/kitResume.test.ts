@@ -129,25 +129,27 @@ describe('장 중간 이어하기: kit 진행 복원', () => {
     expect(b.log.entries.length).toBe(entries.length + 1 + (missesOf(k2) - m2));
   });
 
-  it('5장 도끼 3/5 → 이어하면 3/5 (부순 우상 수도 같다), 끝까지 치면 장이 이어진다', () => {
-    const picks = picksFor(5);
+  it('5장 도끼: 신상 하나를 부수면 다음 신상 앞으로 (kit 가 내려간다), 3번 맞힌 뒤 이어하면 3, 끝까지 치면 장이 이어진다', () => {
+    const picks = picksFor(5); // craft_eyes = 깊이 → 깎은 신상(1번)은 두 번
     const log = new ChapterLog();
     const a = wired(5, log, picks);
     const kit = advanceTo(a.interactions, (k) => k.state.kind === 'charge');
-    judgeOnce(kit, true);
-    judgeOnce(kit, false);
-    judgeOnce(kit, true);
-    judgeOnce(kit, true);
+    const again = (ints: Interactions): Kit => { if (!activeKits().focus) ints.get('smash_first')!.act(); return activeKits().focus!; };
+    judgeOnce(kit, true); // 0번 신상 부서짐 → 다음 신상으로 걸어간다
+    expect(activeKits().focus).toBeNull();
+    judgeOnce(again(a.interactions), false);
+    judgeOnce(again(a.interactions), true); // 1번(깊이 판 신상): 금이 간다
+    expect(activeKits().focus).toBe(kit);
+    judgeOnce(kit, true); // 1번 부서짐
     expect(kit.state.step).toBe(3);
     const entries = log.entries.slice();
 
-    resume(5, entries, picks);
-    const k2 = activeKits().focus!;
+    const b = resume(5, entries, picks);
+    const k2 = again(b.interactions);
     expect(k2.state.kind).toBe('charge');
     expect(k2.state.step).toBe(3);
     expect(k2.done).toBe(false);
-    judgeOnce(k2, true);
-    judgeOnce(k2, true);
+    for (let n = 0; n < 5; n++) judgeOnce(again(b.interactions), true); // 2번(두 번)·3번·4번(두 번)
     expect(k2.done).toBe(true);
     expect(activeKits().focus).toBeNull();
   });

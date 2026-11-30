@@ -10,7 +10,7 @@ import type { KitRunOpts } from './kitDriver';
 
 const FAN_SEGMENTS = 18;
 const FAN_Y = 0.04;
-const CALM = 0xffb347, ALERT = 0xff4a2a;
+const CALM = 0xffb347, WARY = 0xff7a2a, ALERT = 0xff4a2a;
 
 let shared: {
   fanMat: THREE.MeshBasicMaterial; edgeMat: THREE.MeshBasicMaterial;
@@ -60,6 +60,8 @@ export interface ConeDecals {
   /** 원점의 파수꾼 */
   readonly guards: THREE.Object3D[];
   update(t: number, alert: boolean): void;
+  /** 파수꾼 경계 단계 (0 평소 · 1~2 들킨 뒤 — 부채꼴이 붉어지고 횃불이 커진다) */
+  setLevel(level: number): void;
   dispose(): void;
 }
 
@@ -70,6 +72,7 @@ export function buildConeDecals(scene: THREE.Object3D, cones: readonly VisionCon
   group.name = 'book1_vision_cones';
   const fans: THREE.Object3D[] = [];
   const guards: THREE.Object3D[] = [];
+  const flames: THREE.Object3D[] = [];
   const owned: THREE.BufferGeometry[] = [];
   for (const c of cones) {
     const pivot = new THREE.Group();
@@ -91,6 +94,7 @@ export function buildConeDecals(scene: THREE.Object3D, cones: readonly VisionCon
     const stick = new THREE.Mesh(m.stick, m.woodMat); stick.position.set(0.32, 1.0, 0.0);
     const flame = new THREE.Mesh(m.flame, m.flameMat); flame.position.set(0.32, 1.5, 0.0);
     guard.add(body, head, stick, flame);
+    flames.push(flame);
     guard.rotation.y = -c.dir;
     group.add(guard);
     guards.push(guard);
@@ -98,8 +102,14 @@ export function buildConeDecals(scene: THREE.Object3D, cones: readonly VisionCon
   scene.add(group);
   let alive = true;
   let lastAlert = -1;
+  let level = 0;
   return {
     group, fans, guards,
+    setLevel(n: number): void {
+      level = Math.max(0, Math.min(2, n));
+      for (let i = 0; i < flames.length; i++) flames[i].scale.setScalar(1 + level * 0.45);
+      lastAlert = -1; // 다음 update 에서 색을 다시
+    },
     update(t: number, alert: boolean): void {
       if (!alive) return;
       for (let i = 0; i < cones.length; i++) {
@@ -107,11 +117,12 @@ export function buildConeDecals(scene: THREE.Object3D, cones: readonly VisionCon
         fans[i].rotation.y = -d;
         guards[i].rotation.y = -d;
       }
-      const a = alert ? 1 : 0;
+      const a = alert ? 9 : level;
       if (a !== lastAlert) {
         lastAlert = a;
-        m.fanMat.color.setHex(alert ? ALERT : CALM); m.edgeMat.color.setHex(alert ? ALERT : CALM);
-        m.fanMat.opacity = alert ? 0.32 : 0.22;
+        const col = alert ? ALERT : level > 0 ? WARY : CALM;
+        m.fanMat.color.setHex(col); m.edgeMat.color.setHex(col);
+        m.fanMat.opacity = alert ? 0.32 : 0.22 + level * 0.04;
       }
     },
     dispose(): void {
@@ -120,6 +131,7 @@ export function buildConeDecals(scene: THREE.Object3D, cones: readonly VisionCon
       group.removeFromParent();
       for (const g of owned) g.dispose();
       m.fanMat.color.setHex(CALM); m.edgeMat.color.setHex(CALM); m.fanMat.opacity = 0.22;
+      for (let i = 0; i < flames.length; i++) flames[i].scale.setScalar(1);
     },
   };
 }

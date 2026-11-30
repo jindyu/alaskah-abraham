@@ -72,7 +72,8 @@ const CSS = `
 .abraham-sm{width:var(--sm);height:var(--sm);font-size:13px}
 .abraham-help{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 92px);width:auto;max-width:116px;min-width:64px;height:36px;border-radius:18px;padding:0 14px;font-size:13px}
 .abraham-log{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 136px);width:auto;max-width:116px;min-width:64px;height:36px;border-radius:18px;padding:0 14px;font-size:13px}
-.abraham-touch.abraham-cut .abraham-stick,.abraham-touch.abraham-cut .abraham-g0{display:none}
+/* 컷신(결과 장면 포함): 스틱·달리기와 행동 단추를 숨긴다 — 아래 자막·초상 대사를 덮지 않게. 대사는 화면 어디를 탭해도 넘어간다 (menus.ts 컷신 창이 탭을 받는다) */
+.abraham-touch.abraham-cut .abraham-stick,.abraham-touch.abraham-cut .abraham-g0,.abraham-touch.abraham-cut .abraham-act{display:none}
 
 .abraham-g0{right:calc(var(--sr) + var(--sm) + var(--gap));bottom:calc(var(--sb) + var(--act) + var(--gap) + var(--sm) + var(--gap))}
 .abraham-g1{right:var(--sr);bottom:calc(var(--sb) + var(--act) + var(--gap) + var(--sm) + var(--gap))}
@@ -121,7 +122,7 @@ export interface TouchControls {
   hide(): void;
   /** 메뉴·타이틀 같은 화면에서 잠시 가림 (visible 은 그대로: 터치 안내 문구는 유지) */
   suppress(on: boolean): void;
-  /** 컷신 중에는 스틱·작은 단추를 숨기고 행동 단추만 남김 */
+  /** 컷신 중에는 스틱·달리기·행동 단추를 숨김 (대사는 화면 탭으로 넘긴다 — 아래 자막을 덮지 않게) */
   setCutscene(on: boolean): void;
   destroy(): void;
 }

@@ -4,6 +4,7 @@ import { centerY, densityOf, drawDigits } from './pixelText';
 import { ACCENT, ACCENT_INK, ACCENT_LIGHT, CREAM, INK, INK_SOFT, INK_WARM, OUTLINE, PAPER, PAPER_LIGHT, PAPER_SHADOW, RULE, WOOD, WOOD_LIGHT } from './theme';
 import { tr } from '../i18n/tr';
 import { lang, LANG_LABEL } from '../i18n/lang';
+import { KIT_ASSIST_LABEL, kitAssist } from '../systems/actions/book1/kitDriver';
 import { CATALOG } from '../systems/story';
 import { PICK_AT } from './pickAt';
 import { recommendedNext, visibleRows, scrollStart, scrollThumb } from './chapterHints';
@@ -292,7 +293,7 @@ export function drawPauseMenu(h: Hud): void {
   g.fillRect(0, 0, h.w, h.h);
 
   const pw = 300;
-  const ph = 382;
+  const ph = 412;
   const px = Math.round((h.w - pw) / 2);
   const py = Math.round((h.h - ph) / 2);
 
@@ -314,6 +315,7 @@ export function drawPauseMenu(h: Hud): void {
     tr('효과음'),
     tr('음성 안내'),
     `${tr('언어')}: ${LANG_LABEL[lang()]}`,
+    `${tr('조작 돕기')}: ${tr(KIT_ASSIST_LABEL[kitAssist()])}`,
     tr('이 장 건너뛰기'),
     tr('새로 시작'),
     tr(h.touch ? '닫기' : '닫기 [Esc]'),

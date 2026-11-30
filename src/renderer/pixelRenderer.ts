@@ -204,7 +204,7 @@ export interface PresetDef {
 /**
  * 시간층 프리셋 — 정지 화면 한 장으로 층이 구분되게 (docs/BOOK1_PLAN.md §1.2·§9.1-3):
  * 현재 = 자연색·화로 주황·살짝 낮은 채도·어두운 비네트 / 전설 = 진한 황토 세피아·무거운 비네트·필름 결 /
- * 기억 = 바랜 필름(검정이 들뜬 차가운 리프트·낮은 대비·낮은 채도)·가장자리가 회청색으로 바램. HUD 는 따로 그려 영향 없음
+ * 기억 = 채도 0.85·따뜻한 리프트·낮은 대비·가장자리가 종이빛으로 바램. HUD 는 따로 그려 영향 없음
  */
 export const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
   present: {
@@ -215,9 +215,11 @@ export const PRESETS: Record<Exclude<GradePreset, 'none'>, PresetDef> = {
     tint: [1.0, 0.86, 0.62], lift: [0.06, 0.04, 0.012], sat: 0.6, contrast: 0.95, vignette: 0.55, tintMix: 0.6,
     sepia: 0.82, sepiaCol: [1.14, 0.88, 0.56], edgeFade: 0, edgeCol: [1, 1, 1], grain: 0.075,
   },
+  // 기억 = 채도 0.85·따뜻함 (docs/BOOK1_SHOTS.md §0) — 들뜬 따뜻한 검정, 살짝 낮은 대비, 가장자리가 오래된 종이빛으로 바램.
+  // 도입·행동·결과 어디서나 같은 값 (낮밤 보정 위에 덧입혀진다)
   memory: {
-    tint: [0.95, 0.99, 1.04], lift: [0.03, 0.04, 0.056], sat: 0.7, contrast: 0.9, vignette: 0.1, tintMix: 0.7,
-    sepia: 0, sepiaCol: [1, 1, 1], edgeFade: 0.62, edgeCol: [0.78, 0.84, 0.92], grain: 0.03,
+    tint: [1.05, 0.97, 0.86], lift: [0.04, 0.028, 0.012], sat: 0.85, contrast: 0.93, vignette: 0.3, tintMix: 0.62,
+    sepia: 0, sepiaCol: [1, 1, 1], edgeFade: 0.5, edgeCol: [0.96, 0.88, 0.74], grain: 0.03,
   },
 };
 const NO_PRESET: PresetDef = PRESETS.present;
@@ -422,6 +424,8 @@ export class PixelRenderer {
   }
 
   private portraitFloor = 0;
+  /** 세로 화면 (화각 하한이 걸림) — 연출이 세로에서 근접(확대 2)을 고를 때 */
+  get isPortrait(): boolean { return this.portraitFloor > 0; }
   private wantFraming = 1;
   /** 주인공(따라가는 초점)을 둘 화면 위에서의 비율 — 지금 값과 위젯이 덮는 아래 비율 */
   private focusTop = LANDSCAPE_FOCUS_FROM_TOP;
