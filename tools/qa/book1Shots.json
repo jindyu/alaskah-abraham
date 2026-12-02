@@ -28,7 +28,7 @@
     }
   },
   "portrait": {
-    "note": "Portrait 390x844 (?touch=1): view is ~15 units wide x ~32 tall vs landscape 17.6 x 11, so height fractions shrink (heightScale) and width fractions grow (widthScale). Region overrides replace the named regions. maxVoidFloor: portrait void limit is never stricter than this.",
+    "note": "Portrait 390x844 (?touch=1): cutscenes (intro/result) see ~15 units wide x ~32 tall vs landscape 17.6 x 11 (gameplay/kit narrows to ~8 x 17, pixelRenderer PORTRAIT_PLAY_FIT_UNITS), so height fractions shrink (heightScale) and width fractions grow (widthScale). Region overrides replace the named regions. maxVoidFloor: portrait void limit is never stricter than this.",
     "heightScale": 0.34,
     "widthScale": 1.17,
     "maxVoidFloor": 0.35,
@@ -36,7 +36,16 @@
       "central": [0.1,0.12,0.9,0.82],
       "upper70": [0,0,1,0.66]
     },
-    "shots": {}
+    "shots": {
+      "ch08_kit": {
+        "note": "Portrait gameplay view is ~8 units wide: a patrol 6 m to the side is legitimately off-screen when the kit starts; it is not required to be inside the frame in portrait.",
+        "subjects": [
+          {"name":"player","kind":"char","region":"central"},
+          {"name":"target","kind":"prop","region":"upper70","above":"player","required":false},
+          {"name":"patrol","kind":"char","region":"frame","required":false,"minInside":0}
+        ]
+      }
+    }
   },
   "shots": [
     {
@@ -133,17 +142,17 @@
     {
       "id": "ch02_result_terah",
       "phase": "result",
-      "md": "2장 결과 ②: 데라가 가운데",
+      "md": "2장 결과 ②: 데라가 가운데, 미디엄 샷 (화면 높이 1/4 이상)",
       "subjects": [
-        {"name":"terah","kind":"char","region":"central"}
+        {"name":"terah","kind":"char","region":"central","height":[0.25,0.9]}
       ]
     },
     {
       "id": "ch02_result_abram",
       "phase": "result",
-      "md": "2장 결과 ③: 아브람이 가운데",
+      "md": "2장 결과 ③: 아브람이 가운데, 미디엄 샷 (화면 높이 1/4 이상)",
       "subjects": [
-        {"name":"abram","kind":"char","region":"central"}
+        {"name":"abram","kind":"char","region":"central","height":[0.25,0.9]}
       ]
     },
     {
@@ -340,15 +349,15 @@
     {
       "id": "ch08_intro_alley",
       "phase": "intro",
-      "md": "8장 도입② 골목: 데라·사래·롯이 봇짐 곁에, 좁은 길(양쪽 벽), 등잔 빛과 그늘",
+      "md": "8장 도입② 골목: 데라·사래·롯이 봇짐 곁에, 좁은 길(양쪽 벽), 등잔 빛 웅덩이와 그늘 — 식구가 읽히는 크기(화면 높이 0.12 이상)·밝기(평균 0.1 이상)",
       "subjects": [
-        {"name":"terah","kind":"char","region":"central"},
-        {"name":"sarai","kind":"char","region":"central"},
-        {"name":"lot","kind":"char","region":"central"},
+        {"name":"terah","kind":"char","region":"central","height":[0.12,0.8]},
+        {"name":"sarai","kind":"char","region":"central","height":[0.12,0.8]},
+        {"name":"lot","kind":"char","region":"central","height":[0.12,0.8]},
         {"name":"bundle","kind":"prop","region":"central","required":false},
         {"name":"wall_lamp","kind":"prop","region":"frame","required":false}
       ],
-      "minLum": 0.035,
+      "minLum": 0.1,
       "maxVoid": 0.3,
       "manual": ["광장·장터가 아닌 좁은 길"]
     },

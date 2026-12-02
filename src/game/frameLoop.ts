@@ -308,6 +308,8 @@ export function createFrameLoop(d: FrameLoopDeps): { start(): void; frameBody(no
     } else camFocus.copy(focus);
     // 위젯 예약 구역: kit 위젯이 화면 아래를 덮는 동안 주인공이 남은 위쪽에 오게 초점 높이를 옮긴다 (pixelRenderer.setScreenReserve)
     pr.setScreenReserve(widgetReserve(hud, anyModalOpen(hud)), dt);
+    // 세로 화면: 놀이 중에는 화각을 좁혀 주인공을 키우고(폭 8 유닛), 컷신은 넓은 화각(폭 15 유닛) 그대로
+    pr.setPortraitPlay(!cutscene.running && !cutsceneEngine.running, dt);
     pr.follow(camFocus);
     pr.render();
     hud.draw(dt, pp);

@@ -121,7 +121,7 @@ try {
           await sleep(350); st = await read(); continue;
         }
         if (st.tx === null) { await sleep(200); st = await read(); continue; }
-        const dx = st.tx - st.x, dz = st.tz - st.z, d = Math.hypot(dx, dz);
+        const dx = st.tx - st.x, dz = st.tz - st.z, d = Math.max(1e-3, Math.hypot(dx, dz)); // 목표 위에 서 있으면 0 — 나눗셈 NaN 방지
         if (mode === 'touch') {
           const kx = stick.x + (dx / d) * stick.r * 0.8, ky = stick.y + (dz / d) * stick.r * 0.8;
           if (!touch) { touch = await pg.touchscreen.touchStart(stick.x, stick.y); }

@@ -458,7 +458,9 @@ export function buildAbrahamTentStage(): AbrahamTentStage {
   applyChapter(1, chapterTimeFor('abraham_tent') === 'dawn' ? 10 : 0);
 
   return {
-    root, col, bounds,
+    // 무대 경계(보이는 장막 터): 걸을 수 있는 곳(col.bounds, 남쪽 8)보다 남쪽으로 넓다 — 장막 앞 양 우리 돌담(z 10.2)·양 떼·낙타·항아리까지가
+    // 이 터의 풍경이다 (세로 화면에서 화면 아래에 들어오는 그곳은 지도 밖이 아니다). 그 너머(장막촌 원경·둘레 능선)는 경계 밖
+    root, col, bounds: { ...bounds, maxZ: 11.6 },
     spawn,
     anchors, hearthLight, embers, smoke,
     get variant() { return variant; },

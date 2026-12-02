@@ -2,64 +2,64 @@
 
 ## 샷 검사 (R4-C, tools/qa/book1Shots.json)
 
-- 가로 960×600: PASS 42 · FAIL 2 · NOT MARKED 1 / 45
-- 세로 390×844: PASS 36 · FAIL 8 · NOT MARKED 1 / 45
+- 가로 960×600: PASS 45 · FAIL 0 · NOT MARKED 0 / 45
+- 세로 390×844: PASS 45 · FAIL 0 · NOT MARKED 0 / 45
 - 판정 상세: shots_check.json · 표식 뒤 400ms 에 찍음
 
 | 컷 | 가로 | 세로 | 가로 근거 | 세로 근거 |
 |---|---|---|---|---|
-| ch00_intro | PASS | PASS | lum 0.1243 void 0.1506 brazier:c(0.431,0.435) h0.157 in1 esau:c(0.569,0.657) h0.18 in1 abraham:c(0.421,0.305) h0.237 in1 [shots/ch00_intro.png] | lum 0.1614 void 0.2916 brazier:c(0.339,0.393) h0.106 in1 esau:c(0.659,0.543) h0.121 in1 abraham:c(0.316,0.306) h0.159 in1 [shots/ch00_intro_portrait.png] |
-| ch00_kit | PASS | FAIL | lum 0.1461 void 0.1186 player:c(0.499,0.402) h0.166 in1 target:c(0.482,0.286) h0.092 in1 [shots/ch00_kit.png] | **void** void 0.5998 > 0.35 · lum 0.1353 void 0.5998 player:c(0.499,0.4) h0.056 in1 target:c(0.479,0.361) h0.031 in1 [shots/ch00_kit_portrait.png] |
-| ch00_result_shadow | PASS | PASS | lum 0.1696 void 0.094 doll:c(0.538,0.62) h0.195 in1 wall_shadow:c(0.486,0.368) h0.431 in1 [shots/ch00_result_shadow.png] | lum 0.1793 void 0.3167 doll:c(0.581,0.48) h0.118 in1 wall_shadow:c(0.472,0.327) h0.261 in1 [shots/ch00_result_shadow_portrait.png] |
-| ch01_intro | PASS | PASS | lum 0.2278 void 0 sand_table:c(0.5,0.516) h0.377 in1 city_model:c(0.5,0.432) h0.445 in1 (2 captures) [shots/ch01_intro.png] | lum 0.2315 void 0.1913 sand_table:c(0.498,0.445) h0.139 in1 city_model:c(0.498,0.414) h0.165 in1 (2 captures) [shots/ch01_intro_portrait.png] |
-| ch01_kit | PASS | FAIL | lum 0.2183 void 0.1892 player:c(0.499,0.402) h0.165 in1 tower:c(0.532,0.268) h0.044 in1 [shots/ch01_kit.png] | **void** void 0.5956 > 0.35 · lum 0.2096 void 0.5956 player:c(0.498,0.393) h0.055 in1 tower:c(0.536,0.348) h0.015 in1 [shots/ch01_kit_portrait.png] |
-| ch01_result_tower | PASS | PASS | lum 0.2191 void 0 tower:c(0.428,0.539) h0.513 in0.975 [shots/ch01_result_tower.png] | lum 0.2568 void 0.0356 tower:c(0.392,0.425) h0.224 in0.901 [shots/ch01_result_tower_portrait.png] |
-| ch02_intro | PASS | PASS | lum 0.4206 void 0.1351 throne:c(0.5,0.282) h0.189 in0.934 terah:c(0.449,0.689) h0.126 in1 [shots/ch02_intro.png] | lum 0.4207 void 0.2422 throne:c(0.5,0.322) h0.127 in1 terah:c(0.381,0.596) h0.085 in1 [shots/ch02_intro_portrait.png] |
-| ch02_kit | FAIL | FAIL | **void** void 0.2802 > 0.25 · lum 0.573 void 0.2802 player:c(0.5,0.371) h0.217 in1 [shots/ch02_kit.png] | **void** void 0.4929 > 0.35 · lum 0.5704 void 0.4929 player:c(0.5,0.39) h0.073 in1 [shots/ch02_kit_portrait.png] |
-| ch02_result_abram | PASS | PASS | lum 0.3521 void 0 abram:c(0.5,0.442) h0.233 in1 [shots/ch02_result_abram.png] | lum 0.3993 void 0.1149 abram:c(0.5,0.45) h0.079 in1 [shots/ch02_result_abram_portrait.png] |
-| ch02_result_nimrod | PASS | PASS | lum 0.3234 void 0 nimrod:c(0.501,0.46) h0.272 in1 throne:c(0.5,0.523) h0.343 in1 [shots/ch02_result_nimrod.png] | lum 0.417 void 0.1553 nimrod:c(0.502,0.455) h0.101 in1 throne:c(0.5,0.478) h0.127 in1 [shots/ch02_result_nimrod_portrait.png] |
-| ch02_result_terah | PASS | PASS | lum 0.3544 void 0 terah:c(0.496,0.494) h0.245 in1 [shots/ch02_result_terah.png] | lum 0.3824 void 0.1118 terah:c(0.497,0.466) h0.082 in1 [shots/ch02_result_terah_portrait.png] |
-| ch03_intro | PASS | PASS | lum 0.3444 void 0 terah:c(0.498,0.522) h0.24 in1 idol_shelf:c(0.408,0.377) h0.27 in1 roof:absent 0 (2 captures) [shots/ch03_intro.png] | lum 0.3683 void 0 terah:c(0.497,0.454) h0.161 in1 idol_shelf:c(0.289,0.357) h0.182 in0.863 roof:absent 0 (2 captures) [shots/ch03_intro_portrait.png] |
-| ch03_kit | PASS | PASS | lum 0.4166 void 0 player:c(0.5,0.399) h0.166 in1 target:c(0.466,0.29) h0.124 in1 [shots/ch03_kit.png] | lum 0.4824 void 0 player:c(0.499,0.404) h0.056 in1 target:c(0.459,0.368) h0.042 in1 [shots/ch03_kit_portrait.png] |
-| ch03_kit_paint | PASS | PASS | lum 0.4292 void 0 player:c(0.5,0.357) h0.168 in1 target:c(0.466,0.249) h0.125 in1 [shots/ch03_kit_paint.png] | lum 0.4924 void 0 player:c(0.499,0.358) h0.053 in1 target:c(0.459,0.321) h0.042 in1 [shots/ch03_kit_paint_portrait.png] |
-| ch03_result_twoshot | PASS | PASS | lum 0.3442 void 0 abram:c(0.466,0.443) h0.27 in1 terah:c(0.561,0.476) h0.295 in1 carved_idol:c(0.433,0.369) h0.171 in1 roof:absent 0 [shots/ch03_result_twoshot.png] | lum 0.3716 void 0 abram:c(0.431,0.406) h0.154 in1 terah:c(0.62,0.425) h0.168 in1 carved_idol:c(0.367,0.363) h0.097 in1 roof:absent 0 [shots/ch03_result_twoshot_portrait.png] |
-| ch04_intro | PASS | PASS | lum 0.1924 void 0 abram:c(0.5,0.548) h0.174 in1 rooftop_rail:c(0.5,0.536) h0.255 in1 plaza:absent 0 palm:absent 0 [shots/ch04_intro.png] | lum 0.2852 void 0.0374 abram:c(0.5,0.485) h0.058 in1 rooftop_rail:c(0.5,0.481) h0.086 in1 plaza:absent 0 palm:absent 0 [shots/ch04_intro_portrait.png] |
-| ch04_kit | PASS | FAIL | lum 0.2268 void 0.0165 player:c(0.5,0.397) h0.131 in1 target:c(0.443,0.155) h0.111 in1 (3 captures) [shots/ch04_kit.png] | **void** void 0.3698 > 0.35 · lum 0.2412 void 0.3698 player:c(0.5,0.37) h0.056 in1 target:c(0.636,0.292) h0.039 in1 (3 captures) [shots/ch04_kit_portrait__2.png] |
-| ch04_result_sky | PASS | PASS | lum 0.3737 void 0 abram:c(0.5,0.734) h0.192 in0.85 light_pillar:c(0.5,0.573) h0.578 in1 [shots/ch04_result_sky.png] | lum 0.4227 void 0 abram:c(0.5,0.708) h0.148 in0.777 light_pillar:c(0.5,0.583) h0.447 in1 [shots/ch04_result_sky_portrait.png] |
-| ch05_intro | PASS | PASS | lum 0.1268 void 0 big_idol:c(0.505,0.402) h0.376 in1 idol_ring:c(0.505,0.548) h0.109 in1 [shots/ch05_intro.png] | lum 0.1611 void 0 big_idol:c(0.512,0.366) h0.278 in1 idol_ring:c(0.512,0.474) h0.08 in1 [shots/ch05_intro_portrait.png] |
-| ch05_kit | PASS | PASS | lum 0.1805 void 0 player:c(0.5,0.402) h0.177 in1 target:c(0.5,0.34) h0.129 in1 [shots/ch05_kit.png] | lum 0.1496 void 0 player:c(0.499,0.395) h0.059 in1 target:c(0.499,0.374) h0.043 in1 [shots/ch05_kit_portrait.png] |
-| ch05_result_idol | PASS | PASS | lum 0.2968 void 0 big_idol:c(0.498,0.449) h0.41 in1 shards:c(0.498,0.742) h0.074 in1 roof:absent 0 [shots/ch05_result_idol.png] | lum 0.3481 void 0 big_idol:c(0.493,0.474) h0.454 in1 shards:c(0.493,0.8) h0.082 in0.893 roof:absent 0 [shots/ch05_result_idol_portrait.png] |
-| ch06_intro | PASS | PASS | lum 0.374 void 0.1264 throne:c(0.5,0.263) h0.235 in0.799 nimrod:c(0.501,0.259) h0.182 in1 terah:c(0.428,0.521) h0.153 in1 [shots/ch06_intro.png] | lum 0.3181 void 0.0643 throne:c(0.5,0.252) h0.252 in0.822 nimrod:c(0.503,0.248) h0.196 in1 terah:c(0.232,0.529) h0.164 in1 [shots/ch06_intro_portrait.png] |
-| ch06_kit | FAIL | FAIL | **subject** nimrod not passed to shotMark · lum 0.3472 void 0 player:c(0.5,0.293) h0.177 in1 [shots/ch06_kit.png] | **subject** nimrod not passed to shotMark · lum 0.4239 void 0.173 player:c(0.5,0.325) h0.059 in1 [shots/ch06_kit_portrait.png] |
-| ch06_result_nimrod | PASS | PASS | lum 0.2786 void 0 nimrod:c(0.499,0.447) h0.33 in1 throne:c(0.5,0.556) h0.378 in1 [shots/ch06_result_nimrod.png] | lum 0.3981 void 0.1957 nimrod:c(0.498,0.452) h0.111 in1 throne:c(0.5,0.488) h0.127 in1 [shots/ch06_result_nimrod_portrait.png] |
-| ch07_intro | PASS | PASS | lum 0.3308 void 0.1823 furnace:c(0.5,0.488) h0.65 in0.923 [shots/ch07_intro.png] | lum 0.3398 void 0.3269 furnace:c(0.5,0.462) h0.328 in1 [shots/ch07_intro_portrait.png] |
-| ch07_kit | PASS | PASS | lum 0.3676 void 0 player:c(0.5,0.375) h0.162 in1 furnace:c(0.5,0.155) h0.237 in1 [shots/ch07_kit.png] | lum 0.3747 void 0.2346 player:c(0.5,0.356) h0.054 in1 furnace:c(0.5,0.282) h0.08 in1 [shots/ch07_kit_portrait.png] |
-| ch07_result_haran | PASS | PASS | lum 0.2054 void 0 haran:c(0.503,0.478) h0.531 in1 [shots/ch07_result_haran.png] | lum 0.1955 void 0.0994 haran:c(0.504,0.43) h0.178 in1 [shots/ch07_result_haran_portrait.png] |
-| ch07_result_terah | PASS | PASS | lum 0.1843 void 0 terah:c(0.349,0.489) h0.551 in1 [shots/ch07_result_terah.png] | lum 0.1712 void 0.0904 terah:c(0.322,0.435) h0.185 in1 [shots/ch07_result_terah_portrait.png] |
-| ch07_result_thrown | PASS | PASS | lum 0.2858 void 0 abram:c(0.505,0.513) h0.444 in1 [shots/ch07_result_thrown.png] | lum 0.2465 void 0 abram:c(0.501,0.412) h0.149 in1 [shots/ch07_result_thrown_portrait.png] |
-| ch08_intro_alley | PASS | PASS | lum 0.0991 void 0 terah:c(0.455,0.467) h0.238 in1 sarai:c(0.545,0.474) h0.24 in1 lot:c(0.505,0.533) h0.176 in1 [shots/ch08_intro_alley.png] | lum 0.1095 void 0 terah:c(0.395,0.417) h0.16 in1 sarai:c(0.605,0.422) h0.161 in1 lot:c(0.511,0.462) h0.118 in1 [shots/ch08_intro_alley_portrait.png] |
-| ch08_intro_interlude | PASS | FAIL | lum 0.1244 void 0.1438 brazier:c(0.414,0.43) h0.157 in1 esau:c(0.585,0.606) h0.182 in1 [shots/ch08_intro_interlude.png] | **void** void 0.652 > 0.35 · lum 0.1211 void 0.652 brazier:c(0.402,0.445) h0.053 in1 esau:c(0.602,0.505) h0.061 in1 [shots/ch08_intro_interlude_portrait.png] |
-| ch08_kit | PASS | PASS | lum 0.1171 void 0 player:c(0.5,0.388) h0.19 in1 patrol:c(0.844,0.922) h0.123 in1 [shots/ch08_kit.png] | lum 0.1225 void 0 player:c(0.502,0.371) h0.064 in1 patrol:c(0.903,0.551) h0.041 in1 [shots/ch08_kit_portrait.png] |
-| ch08_result_gate | PASS | PASS | lum 0.1644 void 0.0677 procession:c(0.371,0.584) h0.318 in1 gate:c(0.484,0.436) h0.412 in1 [shots/ch08_result_gate.png] | lum 0.1465 void 0.0633 procession:c(0.347,0.496) h0.107 in1 gate:c(0.479,0.447) h0.138 in1 [shots/ch08_result_gate_portrait.png] |
-| ch09_intro | PASS | PASS | lum 0.449 void 0 terah:c(0.431,0.507) h0.251 in1 terah_tent:c(0.42,0.587) h0.324 in1 (2 captures) [shots/ch09_intro.png] | lum 0.5045 void 0.1436 terah:c(0.341,0.443) h0.169 in1 terah_tent:c(0.314,0.497) h0.218 in0.902 (2 captures) [shots/ch09_intro_portrait.png] |
-| ch09_kit | PASS | FAIL | lum 0.472 void 0.2281 player:c(0.526,0.359) h0.178 in1 grave_stone:c(0.629,0.242) h0.137 in1 [shots/ch09_kit.png] | **void** void 0.3952 > 0.35 · lum 0.4953 void 0.3952 player:c(0.53,0.36) h0.06 in1 grave_stone:c(0.65,0.32) h0.046 in1 [shots/ch09_kit_portrait.png] |
-| ch09_result_grave | PASS | PASS | lum 0.2114 void 0.1271 grave_stone:c(0.586,0.501) h0.331 in1 cairn:c(0.443,0.488) h0.526 in1 [shots/ch09_result_grave.png] | lum 0.1934 void 0.0667 grave_stone:c(0.6,0.437) h0.111 in1 cairn:c(0.433,0.433) h0.177 in1 [shots/ch09_result_grave_portrait.png] |
-| ch10_intro | PASS | PASS | lum 0.1969 void 0.0393 abraham:c(0.476,0.361) h0.371 in0.933 brazier:c(0.492,0.57) h0.159 in1 [shots/ch10_intro.png] | lum 0.2224 void 0.2326 abraham:c(0.447,0.316) h0.243 in1 brazier:c(0.482,0.453) h0.104 in1 [shots/ch10_intro_portrait.png] |
-| ch10_kit | PASS | FAIL | lum 0.2279 void 0.0383 player:c(0.495,0.396) h0.178 in1 hearth:c(0.397,0.315) h0.148 in1 [shots/ch10_kit.png] | **void** void 0.5863 > 0.35 · lum 0.2338 void 0.5863 player:c(0.496,0.398) h0.06 in1 hearth:c(0.381,0.371) h0.05 in1 [shots/ch10_kit_portrait.png] |
-| ch10_result_wide | NOT MARKED | NOT MARKED |  |  |
-| ch11_intro | PASS | PASS | lum 0.1797 void 0 esau:c(0.309,0.7) h0.12 in1 nimrod_band:c(0.807,0.191) h0.201 in1 [shots/ch11_intro.png] | lum 0.1813 void 0.2798 esau:c(0.165,0.534) h0.054 in1 nimrod_band:c(0.935,0.307) h0.09 in1 [shots/ch11_intro_portrait.png] |
-| ch11_kit | PASS | PASS | lum 0.2309 void 0 player:c(0.5,0.384) h0.189 in1 vision_cone:c(0.289,0.717) h0.526 in1 [shots/ch11_kit.png] | lum 0.2148 void 0.049 player:c(0.5,0.37) h0.064 in1 vision_cone:c(0.255,0.482) h0.177 in1 [shots/ch11_kit_portrait.png] |
-| ch11_result_silhouette | PASS | PASS | lum 0.3264 void 0 nimrod:c(0.627,0.517) h0.337 in1 [shots/ch11_result_silhouette.png] | lum 0.2856 void 0.2875 nimrod:c(0.647,0.444) h0.113 in1 [shots/ch11_result_silhouette_portrait.png] |
-| ch12_intro | PASS | PASS | lum 0.1497 void 0 cauldron:c(0.454,0.421) h0.21 in1 jacob:c(0.626,0.531) h0.223 in1 [shots/ch12_intro.png] | lum 0.1781 void 0.0553 cauldron:c(0.392,0.386) h0.141 in1 jacob:c(0.792,0.46) h0.15 in1 [shots/ch12_intro_portrait.png] |
-| ch12_kit | PASS | PASS | lum 0.1836 void 0 player:c(0.5,0.439) h0.16 in1 cauldron:c(0.5,0.305) h0.168 in1 [shots/ch12_kit.png] | lum 0.1645 void 0.1478 player:c(0.5,0.392) h0.054 in1 cauldron:c(0.5,0.347) h0.056 in1 [shots/ch12_kit_portrait.png] |
+| ch00_intro | PASS | PASS | lum 0.1238 void 0.0887 brazier:c(0.431,0.435) h0.157 in1 esau:c(0.569,0.657) h0.18 in1 abraham:c(0.421,0.305) h0.237 in1 [shots/ch00_intro.png] | lum 0.1613 void 0.1738 brazier:c(0.339,0.393) h0.106 in1 esau:c(0.659,0.543) h0.121 in1 abraham:c(0.316,0.306) h0.159 in1 [shots/ch00_intro_portrait.png] |
+| ch00_kit | PASS | PASS | lum 0.1456 void 0.1073 player:c(0.499,0.402) h0.166 in1 target:c(0.482,0.286) h0.092 in1 [shots/ch00_kit.png] | lum 0.1596 void 0.1262 player:c(0.502,0.396) h0.097 in1 target:c(0.467,0.328) h0.054 in1 [shots/ch00_kit_portrait.png] |
+| ch00_result_shadow | PASS | PASS | lum 0.171 void 0.0507 doll:c(0.538,0.619) h0.195 in1 wall_shadow:c(0.486,0.366) h0.431 in1 [shots/ch00_result_shadow.png] | lum 0.1793 void 0.2982 doll:c(0.581,0.48) h0.118 in1 wall_shadow:c(0.472,0.327) h0.261 in1 [shots/ch00_result_shadow_portrait.png] |
+| ch01_intro | PASS | PASS | lum 0.2273 void 0 sand_table:c(0.5,0.516) h0.377 in1 city_model:c(0.5,0.432) h0.445 in1 (2 captures) [shots/ch01_intro.png] | lum 0.2314 void 0.0377 sand_table:c(0.498,0.445) h0.139 in1 city_model:c(0.498,0.414) h0.165 in1 (2 captures) [shots/ch01_intro_portrait.png] |
+| ch01_kit | PASS | PASS | lum 0.2187 void 0.0792 player:c(0.499,0.414) h0.164 in1 tower:c(0.532,0.28) h0.044 in1 [shots/ch01_kit.png] | lum 0.2321 void 0.1475 player:c(0.5,0.38) h0.103 in1 tower:c(0.572,0.296) h0.028 in1 [shots/ch01_kit_portrait.png] |
+| ch01_result_tower | PASS | PASS | lum 0.2181 void 0 tower:c(0.427,0.539) h0.513 in0.973 [shots/ch01_result_tower.png] | lum 0.2562 void 0 tower:c(0.392,0.425) h0.224 in0.901 [shots/ch01_result_tower_portrait.png] |
+| ch02_intro | PASS | PASS | lum 0.4207 void 0.0668 throne:c(0.5,0.282) h0.189 in0.934 terah:c(0.449,0.689) h0.126 in1 [shots/ch02_intro.png] | lum 0.4209 void 0.2238 throne:c(0.5,0.322) h0.127 in1 terah:c(0.381,0.596) h0.085 in1 [shots/ch02_intro_portrait.png] |
+| ch02_kit | PASS | PASS | lum 0.5549 void 0.1191 player:c(0.5,0.359) h0.217 in1 [shots/ch02_kit.png] | lum 0.5488 void 0.3167 player:c(0.501,0.375) h0.129 in1 [shots/ch02_kit_portrait.png] |
+| ch02_result_abram | PASS | PASS | lum 0.1508 void 0 abram:c(0.497,0.46) h0.349 in1 [shots/ch02_result_abram.png] | lum 0.15 void 0 abram:c(0.492,0.378) h0.246 in1 [shots/ch02_result_abram_portrait.png] |
+| ch02_result_nimrod | PASS | PASS | lum 0.3241 void 0 nimrod:c(0.501,0.46) h0.272 in1 throne:c(0.5,0.523) h0.343 in1 [shots/ch02_result_nimrod.png] | lum 0.4188 void 0.1553 nimrod:c(0.502,0.454) h0.101 in1 throne:c(0.5,0.478) h0.127 in1 [shots/ch02_result_nimrod_portrait.png] |
+| ch02_result_terah | PASS | PASS | lum 0.1456 void 0 terah:c(0.495,0.489) h0.366 in1 [shots/ch02_result_terah.png] | lum 0.1364 void 0 terah:c(0.488,0.402) h0.259 in1 [shots/ch02_result_terah_portrait.png] |
+| ch03_intro | PASS | PASS | lum 0.3444 void 0 terah:c(0.498,0.522) h0.24 in1 idol_shelf:c(0.408,0.377) h0.27 in1 roof:absent 0 (2 captures) [shots/ch03_intro.png] | lum 0.3684 void 0 terah:c(0.497,0.454) h0.161 in1 idol_shelf:c(0.289,0.357) h0.182 in0.863 roof:absent 0 (2 captures) [shots/ch03_intro_portrait.png] |
+| ch03_kit | PASS | PASS | lum 0.4159 void 0 player:c(0.5,0.401) h0.167 in1 target:c(0.466,0.292) h0.124 in1 [shots/ch03_kit.png] | lum 0.4375 void 0 player:c(0.502,0.4) h0.086 in1 target:c(0.44,0.345) h0.064 in1 [shots/ch03_kit_portrait.png] |
+| ch03_kit_paint | PASS | PASS | lum 0.429 void 0 player:c(0.5,0.364) h0.156 in1 target:c(0.466,0.251) h0.125 in1 [shots/ch03_kit_paint.png] | lum 0.4197 void 0 player:c(0.497,0.353) h0.099 in1 target:c(0.422,0.282) h0.079 in1 [shots/ch03_kit_paint_portrait.png] |
+| ch03_result_twoshot | PASS | PASS | lum 0.3441 void 0 abram:c(0.466,0.443) h0.27 in1 terah:c(0.561,0.476) h0.295 in1 carved_idol:c(0.433,0.369) h0.171 in1 roof:absent 0 [shots/ch03_result_twoshot.png] | lum 0.3716 void 0 abram:c(0.431,0.406) h0.154 in1 terah:c(0.62,0.425) h0.168 in1 carved_idol:c(0.367,0.363) h0.097 in1 roof:absent 0 [shots/ch03_result_twoshot_portrait.png] |
+| ch04_intro | PASS | PASS | lum 0.1925 void 0 abram:c(0.5,0.548) h0.174 in1 rooftop_rail:c(0.5,0.536) h0.255 in1 plaza:absent 0 palm:absent 0 [shots/ch04_intro.png] | lum 0.2852 void 0.0374 abram:c(0.5,0.485) h0.058 in1 rooftop_rail:c(0.5,0.481) h0.086 in1 plaza:absent 0 palm:absent 0 [shots/ch04_intro_portrait.png] |
+| ch04_kit | PASS | PASS | lum 0.2268 void 0.0165 player:c(0.5,0.397) h0.131 in1 target:c(0.443,0.155) h0.111 in1 (3 captures) [shots/ch04_kit.png] | lum 0.2648 void 0.183 player:c(0.506,0.406) h0.087 in1 target:c(0.374,0.244) h0.074 in1 (3 captures) [shots/ch04_kit_portrait.png] |
+| ch04_result_sky | PASS | PASS | lum 0.375 void 0 abram:c(0.5,0.734) h0.192 in0.85 light_pillar:c(0.5,0.573) h0.578 in1 [shots/ch04_result_sky.png] | lum 0.4249 void 0 abram:c(0.5,0.708) h0.148 in0.777 light_pillar:c(0.5,0.583) h0.445 in1 [shots/ch04_result_sky_portrait.png] |
+| ch05_intro | PASS | PASS | lum 0.1266 void 0 big_idol:c(0.505,0.402) h0.376 in1 idol_ring:c(0.505,0.548) h0.109 in1 [shots/ch05_intro.png] | lum 0.161 void 0 big_idol:c(0.512,0.366) h0.278 in1 idol_ring:c(0.512,0.474) h0.08 in1 [shots/ch05_intro_portrait.png] |
+| ch05_kit | PASS | PASS | lum 0.1807 void 0 player:c(0.5,0.402) h0.177 in1 target:c(0.5,0.34) h0.129 in1 [shots/ch05_kit.png] | lum 0.1972 void 0 player:c(0.502,0.375) h0.11 in1 target:c(0.501,0.336) h0.08 in1 [shots/ch05_kit_portrait.png] |
+| ch05_result_idol | PASS | PASS | lum 0.297 void 0 big_idol:c(0.499,0.449) h0.41 in1 shards:c(0.499,0.742) h0.074 in1 roof:absent 0 [shots/ch05_result_idol.png] | lum 0.348 void 0 big_idol:c(0.493,0.474) h0.454 in1 shards:c(0.493,0.8) h0.082 in0.893 roof:absent 0 [shots/ch05_result_idol_portrait.png] |
+| ch06_intro | PASS | PASS | lum 0.2979 void 0 throne:c(0.5,0.28) h0.301 in0.676 nimrod:c(0.501,0.282) h0.232 in1 terah:c(0.408,0.646) h0.195 in1 [shots/ch06_intro.png] | lum 0.3105 void 0.0004 throne:c(0.5,0.233) h0.253 in0.896 nimrod:c(0.503,0.234) h0.195 in1 terah:c(0.232,0.541) h0.164 in1 [shots/ch06_intro_portrait.png] |
+| ch06_kit | PASS | PASS | lum 0.3485 void 0 player:c(0.5,0.293) h0.177 in1 nimrod:c(0.501,0.103) h0.232 in0.942 [shots/ch06_kit.png] | lum 0.3048 void 0 player:c(0.5,0.318) h0.111 in1 nimrod:c(0.503,0.198) h0.146 in1 [shots/ch06_kit_portrait.png] |
+| ch06_result_nimrod | PASS | PASS | lum 0.279 void 0 nimrod:c(0.499,0.447) h0.33 in1 throne:c(0.5,0.556) h0.378 in1 [shots/ch06_result_nimrod.png] | lum 0.3984 void 0.1773 nimrod:c(0.498,0.452) h0.111 in1 throne:c(0.5,0.488) h0.127 in1 [shots/ch06_result_nimrod_portrait.png] |
+| ch07_intro | PASS | PASS | lum 0.3302 void 0.1823 furnace:c(0.5,0.488) h0.65 in0.923 (2 captures) [shots/ch07_intro.png] | lum 0.3391 void 0.3269 furnace:c(0.5,0.462) h0.328 in1 (2 captures) [shots/ch07_intro_portrait.png] |
+| ch07_kit | PASS | PASS | lum 0.3658 void 0 player:c(0.5,0.375) h0.162 in1 furnace:c(0.5,0.155) h0.237 in1 [shots/ch07_kit.png] | lum 0.3375 void 0 player:c(0.5,0.358) h0.102 in1 furnace:c(0.5,0.219) h0.15 in1 [shots/ch07_kit_portrait.png] |
+| ch07_result_haran | PASS | PASS | lum 0.2189 void 0 haran:c(0.536,0.488) h0.462 in1 [shots/ch07_result_haran.png] | lum 0.1976 void 0.1335 haran:c(0.54,0.434) h0.155 in1 [shots/ch07_result_haran_portrait.png] |
+| ch07_result_terah | PASS | PASS | lum 0.1834 void 0 terah:c(0.339,0.472) h0.551 in0.993 [shots/ch07_result_terah.png] | lum 0.1709 void 0.0831 terah:c(0.312,0.43) h0.185 in1 [shots/ch07_result_terah_portrait.png] |
+| ch07_result_thrown | PASS | PASS | lum 0.2786 void 0 abram:c(0.502,0.517) h0.444 in1 [shots/ch07_result_thrown.png] | lum 0.2412 void 0 abram:c(0.497,0.412) h0.149 in1 [shots/ch07_result_thrown_portrait.png] |
+| ch08_intro_alley | PASS | PASS | lum 0.1361 void 0 terah:c(0.438,0.453) h0.347 in1 sarai:c(0.566,0.463) h0.352 in1 lot:c(0.509,0.547) h0.252 in1 [shots/ch08_intro_alley.png] | lum 0.1307 void 0 terah:c(0.396,0.417) h0.163 in1 sarai:c(0.605,0.422) h0.165 in1 lot:c(0.511,0.462) h0.119 in1 [shots/ch08_intro_alley_portrait.png] |
+| ch08_intro_interlude | PASS | PASS | lum 0.1245 void 0.0724 brazier:c(0.414,0.43) h0.157 in1 esau:c(0.585,0.606) h0.182 in1 [shots/ch08_intro_interlude.png] | lum 0.164 void 0.1776 brazier:c(0.298,0.391) h0.106 in1 esau:c(0.698,0.51) h0.122 in1 [shots/ch08_intro_interlude_portrait.png] |
+| ch08_kit | PASS | PASS | lum 0.1405 void 0 player:c(0.5,0.388) h0.19 in1 patrol:c(0.844,0.922) h0.123 in1 [shots/ch08_kit.png] | lum 0.1605 void 0 player:c(0.503,0.363) h0.119 in1 patrol:c(1.255,0.7) h0.078 in0 [shots/ch08_kit_portrait.png] |
+| ch08_result_gate | PASS | PASS | lum 0.1627 void 0.0677 procession:c(0.371,0.584) h0.318 in1 gate:c(0.484,0.436) h0.412 in1 [shots/ch08_result_gate.png] | lum 0.1464 void 0.0633 procession:c(0.347,0.496) h0.107 in1 gate:c(0.479,0.447) h0.138 in1 [shots/ch08_result_gate_portrait.png] |
+| ch09_intro | PASS | PASS | lum 0.4489 void 0 terah:c(0.431,0.507) h0.251 in1 terah_tent:c(0.42,0.587) h0.324 in1 [shots/ch09_intro.png] | lum 0.5038 void 0.1436 terah:c(0.341,0.443) h0.169 in1 terah_tent:c(0.314,0.497) h0.218 in0.902 [shots/ch09_intro_portrait.png] |
+| ch09_kit | PASS | PASS | lum 0.4714 void 0.2281 player:c(0.526,0.359) h0.178 in1 grave_stone:c(0.577,0.199) h0.109 in1 [shots/ch09_kit.png] | lum 0.4566 void 0 player:c(0.554,0.35) h0.112 in1 grave_stone:c(0.666,0.25) h0.069 in1 [shots/ch09_kit_portrait.png] |
+| ch09_result_grave | PASS | PASS | lum 0.2265 void 0.0698 grave_stone:c(0.54,0.432) h0.294 in1 cairn:c(0.5,0.466) h0.556 in1 [shots/ch09_result_grave.png] | lum 0.1887 void 0 grave_stone:c(0.547,0.416) h0.099 in1 cairn:c(0.5,0.427) h0.187 in1 [shots/ch09_result_grave_portrait.png] |
+| ch10_intro | PASS | PASS | lum 0.1954 void 0.0349 abraham:c(0.476,0.361) h0.371 in0.933 brazier:c(0.492,0.57) h0.159 in1 [shots/ch10_intro.png] | lum 0.22 void 0.0719 abraham:c(0.447,0.316) h0.243 in1 brazier:c(0.482,0.453) h0.104 in1 [shots/ch10_intro_portrait.png] |
+| ch10_kit | PASS | PASS | lum 0.2256 void 0.025 player:c(0.499,0.412) h0.179 in1 hearth:c(0.4,0.332) h0.148 in1 [shots/ch10_kit.png] | lum 0.2618 void 0.1096 player:c(0.492,0.399) h0.106 in1 hearth:c(0.289,0.351) h0.088 in1 [shots/ch10_kit_portrait.png] |
+| ch10_result_wide | PASS | PASS | lum 0.1891 void 0.0409 abraham:c(0.493,0.403) h0.381 in1 brazier:c(0.508,0.61) h0.218 in1 [shots/ch10_result_wide.png] | lum 0.2276 void 0.2631 abraham:c(0.49,0.391) h0.179 in1 brazier:c(0.513,0.489) h0.103 in1 [shots/ch10_result_wide_portrait.png] |
+| ch11_intro | PASS | PASS | lum 0.1796 void 0 esau:c(0.31,0.699) h0.128 in1 nimrod_band:c(0.807,0.191) h0.201 in1 (2 captures) [shots/ch11_intro.png] | lum 0.1813 void 0.2798 esau:c(0.167,0.534) h0.057 in1 nimrod_band:c(0.935,0.307) h0.09 in1 (2 captures) [shots/ch11_intro_portrait.png] |
+| ch11_kit | PASS | PASS | lum 0.2309 void 0 player:c(0.5,0.384) h0.189 in1 vision_cone:c(0.289,0.717) h0.525 in1 [shots/ch11_kit.png] | lum 0.2139 void 0 player:c(0.501,0.364) h0.118 in1 vision_cone:c(0.046,0.572) h0.327 in0.556 [shots/ch11_kit_portrait.png] |
+| ch11_result_silhouette | PASS | PASS | lum 0.3263 void 0 nimrod:c(0.627,0.517) h0.337 in1 [shots/ch11_result_silhouette.png] | lum 0.2856 void 0.2875 nimrod:c(0.647,0.444) h0.113 in1 [shots/ch11_result_silhouette_portrait.png] |
+| ch12_intro | PASS | PASS | lum 0.1494 void 0 cauldron:c(0.454,0.421) h0.21 in1 jacob:c(0.626,0.531) h0.223 in1 [shots/ch12_intro.png] | lum 0.178 void 0.0553 cauldron:c(0.392,0.386) h0.141 in1 jacob:c(0.792,0.46) h0.15 in1 [shots/ch12_intro_portrait.png] |
+| ch12_kit | PASS | PASS | lum 0.1837 void 0 player:c(0.5,0.442) h0.16 in1 cauldron:c(0.5,0.308) h0.168 in1 [shots/ch12_kit.png] | lum 0.1867 void 0 player:c(0.5,0.394) h0.082 in1 cauldron:c(0.5,0.325) h0.086 in1 [shots/ch12_kit_portrait.png] |
 | ch12_result_tent | PASS | PASS | lum 0.1135 void 0.1135 dark_tent:c(0.501,0.246) h0.293 in0.798 [shots/ch12_result_tent.png] | lum 0.1378 void 0.1349 dark_tent:c(0.5,0.278) h0.14 in0.899 [shots/ch12_result_tent_portrait.png] |
 
 ---
 
 ## 장별 캡처 색인
 
-- 8장 막간 선택(esau_heart_1): HEART 인덱스 29, 고른 갈래 (기록 없음)
-- 생성: 2026-11-30T13:03:18.578Z · 소요 780초
+- 8장 막간 선택(esau_heart_1): HEART 인덱스 38, 고른 갈래 (기록 없음)
+- 생성: 2026-11-30T15:23:31.515Z · 소요 134초
 
 | 파일 | 장 | 종류 | 캡처 시점 자막 |
 |---|---|---|---|
@@ -195,8 +195,8 @@
 | ch07_result_07.png | 7 | result | …아브람의, 신을, 믿습니다. |
 | ch07_result_08.png | 7 | result | 하란은 불 속에 던져졌고, 아버지 데라보다 먼저 우르에서 죽었다. |
 | ch07_result_09.png | 7 | result | 하…. 하란…. 하란아…. |
-| shots/ch07_intro_portrait.png | 7 | portrait shot ch07_intro | (없음) |
-| shots/ch07_intro.png | 7 | shot ch07_intro | (없음) |
+| shots/ch07_intro__2.png | 7 | shot ch07_intro | (없음) |
+| shots/ch07_intro_portrait__2.png | 7 | portrait shot ch07_intro | (없음) |
 | shots/ch07_kit_portrait.png | 7 | portrait shot ch07_kit | (없음) |
 | shots/ch07_kit.png | 7 | shot ch07_kit | (없음) |
 | shots/ch07_result_haran_portrait.png | 7 | portrait shot ch07_result_haran | (없음) |
@@ -229,8 +229,8 @@
 | ch09_portrait_kit.png | 9 | portrait kit | [kit:hold] 돌을 돌무지 위로 들어 올리자 |
 | ch09_portrait_result_01.png | 9 | portrait result | 아브람이 하란을 떠날 때에 칠십오 세였더라. |
 | ch09_result_01.png | 9 | result | 아브람이 하란을 떠날 때에 칠십오 세였더라. |
-| shots/ch09_intro__2.png | 9 | shot ch09_intro | (없음) |
-| shots/ch09_intro_portrait__2.png | 9 | portrait shot ch09_intro | (없음) |
+| shots/ch09_intro_portrait.png | 9 | portrait shot ch09_intro | (없음) |
+| shots/ch09_intro.png | 9 | shot ch09_intro | (없음) |
 | shots/ch09_kit_portrait.png | 9 | portrait shot ch09_kit | (없음) |
 | shots/ch09_kit.png | 9 | shot ch09_kit | (없음) |
 | shots/ch09_result_grave_portrait.png | 9 | portrait shot ch09_result_grave | (없음) |
@@ -239,10 +239,16 @@
 | ch10_kit.png | 10 | kit | [kit:rhythm] 살리다 |
 | ch10_portrait_intro.png | 10 | portrait intro | (없음) |
 | ch10_portrait_kit.png | 10 | portrait kit | [kit:rhythm] 살리다 |
+| ch10_portrait_result_01.png | 10 | portrait result | 조심해 다녀오너라. 저녁엔 동생과 함께 들르거라. 맏이 몫의 이야기가 아직 남았다. |
+| ch10_result_01.png | 10 | result | 조심해 다녀오너라. 저녁엔 동생과 함께 들르거라. 맏이 몫의 이야기가 아직 남았다. |
 | shots/ch10_intro_portrait.png | 10 | portrait shot ch10_intro | (없음) |
 | shots/ch10_intro.png | 10 | shot ch10_intro | (없음) |
 | shots/ch10_kit_portrait.png | 10 | portrait shot ch10_kit | (없음) |
 | shots/ch10_kit.png | 10 | shot ch10_kit | (없음) |
+| shots/ch10_result_wide_portrait.png | 10 | portrait shot ch10_result_wide | (없음) |
+| shots/ch10_result_wide.png | 10 | shot ch10_result_wide | (없음) |
+| shots/ch11_intro_portrait.png | 10 | portrait shot ch11_intro | (없음) |
+| shots/ch11_intro.png | 10 | shot ch11_intro | (없음) |
 | ch11_intro.png | 11 | intro | [kit:stealth] 쫓다 |
 | ch11_kit.png | 11 | kit | [kit:stealth] 쫓다 |
 | ch11_portrait_intro.png | 11 | portrait intro | [kit:stealth] 쫓다 |
@@ -251,8 +257,8 @@
 | ch11_result_01.png | 11 | result | 해를 등진 두 그림자가 엉켰다. 하나만 일어섰다. 달려든 니므롯의 두 사람도 에서가 눕혔다. |
 | ch11_result_02.png | 11 | result | …사람을, 죽였다. |
 | ch11_result_03.png | 11 | result | 그는 시신에서 가죽옷을 벗겨 들고 달렸다. 뒤에서 뿔나팔이 울렸다. |
-| shots/ch11_intro_portrait.png | 11 | portrait shot ch11_intro | (없음) |
-| shots/ch11_intro.png | 11 | shot ch11_intro | (없음) |
+| shots/ch11_intro__2.png | 11 | shot ch11_intro | (없음) |
+| shots/ch11_intro_portrait__2.png | 11 | portrait shot ch11_intro | (없음) |
 | shots/ch11_kit_portrait.png | 11 | portrait shot ch11_kit | (없음) |
 | shots/ch11_kit.png | 11 | shot ch11_kit | (없음) |
 | shots/ch11_result_silhouette_portrait.png | 11 | portrait shot ch11_result_silhouette | (없음) |

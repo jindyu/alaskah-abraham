@@ -301,10 +301,11 @@ export function buildHaranStage(): HaranStage {
   }
   const grave = gvb.build();
   grave.name = 'haran_grave';
-  // 머리돌 (9장 대표 소품 — 멀리서도 무덤으로 읽히게 높게)
+  // 머리돌 (9장 대표 소품 — 멀리서도 무덤으로 읽히게 높게). 무덤 북쪽(뒤)에 넓은 면이 남쪽(카메라 쪽)을 보게 세운다 —
+  // 예전처럼 동쪽 끝에 남북으로 세우면 북쪽을 보는 카메라에는 0.3 m 좁은 옆면만 보여 어두운 막대로 읽혔다
   const hvb = new VoxelBuilder(1343, false);
-  hvb.box(GX + 1.25, 0.3, GZ, 0.32, 1.5, 0.7, 0xc8b898, { tex: 'stone' });
-  hvb.box(GX + 1.25, 1.8, GZ, 0.42, 0.12, 0.8, 0xb0a080, { tex: 'stone' });
+  hvb.box(GX + 0.35, 0.3, GZ - 0.62, 0.86, 1.5, 0.3, 0xd6c8a8, { tex: 'stone' });
+  hvb.box(GX + 0.35, 1.8, GZ - 0.62, 1.0, 0.12, 0.4, 0xb8a888, { tex: 'stone' });
   const graveStone = hvb.build();
   graveStone.name = 'haran_grave_stone';
   grave.add(graveStone);

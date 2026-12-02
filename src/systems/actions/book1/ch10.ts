@@ -77,8 +77,10 @@ export function setupCh10(r: Rig): void {
   const setFire = (k: number): void => {
     const v = Math.max(0, Math.min(1, k));
     flame.visible = flameCore.visible = v > 0.12;
-    flame.scale.set(0.2 + v * 0.6, 0.15 + v * 0.95, 0.2 + v * 0.6); flame.position.y = 0.08 + flame.scale.y / 2;
-    flameCore.scale.set(0.1 + v * 0.25, 0.1 + v * 0.6, 0.1 + v * 0.25); flameCore.position.y = 0.12 + flameCore.scale.y / 2;
+    // 크기는 유닛 그대로 (propBox 가 scale 로 치수를 담는다) — 활활 타도 너비 0.36·높이 0.46 (예전엔 0.8×1.1 의 빛나는 노란 상자가
+    // 화로 뒤 아브라함의 몸을 통째로 가렸다)
+    flame.scale.set(0.12 + v * 0.24, 0.1 + v * 0.36, 0.12 + v * 0.24); flame.position.y = 0.08 + flame.scale.y / 2;
+    flameCore.scale.set(0.05 + v * 0.11, 0.05 + v * 0.25, 0.05 + v * 0.11); flameCore.position.y = 0.12 + flameCore.scale.y / 2;
     flare(c, 0.15 + v * 0.85);
   };
   setFire(0);

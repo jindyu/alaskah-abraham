@@ -22,8 +22,11 @@ export const PROCESSION_PICK = 'b1_procession';
 export const PROCESSION_STEADY = 'steady', PROCESSION_SLOPPY = 'sloppy';
 /** 박자를 이만큼 놓치면(박자 밖 누름 + 흘려보냄) 흐트러진 행렬로 친다 */
 export const SLOPPY_LAPSES = 8;
-/** 행렬이 시작되는 자리: 광장 가운데에서 남쪽으로 (행렬 길의 첫 점) */
-const START_BACK = 4.5;
+/**
+ * 행렬이 시작되는 자리: 광장 가운데에서 남쪽으로 (행렬 길의 첫 점) — 도입이 끝나 주인공이 서는 자리(staging start z 12)와 같게.
+ * 더 남쪽(예전 4.5 → z 15)이면 위젯 위로 주인공을 올린 세로 화면 아래 ⅓ 이상이 궁 밖 사막이었다 (샷 검사 ch02_kit 빈 공간)
+ */
+const START_BACK = 1.5;
 /** 기울기 게이지 1 일 때 상자가 기우는 각도 (rad) */
 const CHEST_TILT = 0.5;
 

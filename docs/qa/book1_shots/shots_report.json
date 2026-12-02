@@ -1,59 +1,12 @@
 {
-  "0": {
+  "10": {
     "intro": "ok",
-    "kit": "kind=keep",
-    "result": "8 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=keep",
-    "portrait result": "8 captions captured"
-  },
-  "1": {
-    "intro": "ok",
-    "kit": "kind=timing",
-    "result": "7 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=timing",
-    "portrait result": "7 captions captured"
-  },
-  "2": {
-    "intro": "ok",
-    "kit": "kind=stealth",
-    "walk_kit": "finished via anchor teleport",
-    "result": "2 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=stealth",
-    "portrait result": "2 captions captured"
-  },
-  "3": {
-    "intro": "ok",
-    "kit": "kind=timing",
-    "result": "2 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=timing",
-    "portrait result": "2 captions captured"
-  },
-  "4": {
-    "intro": "ok",
-    "kit": "kind=keep",
-    "result": "3 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=keep",
-    "portrait result": "3 captions captured"
-  },
-  "5": {
-    "intro": "ok",
-    "kit": "kind=charge",
+    "kit": "kind=rhythm",
     "result": "1 captions captured",
+    "console_errors": "WebSocket connection to 'ws://localhost:5222/?token=7vkiDkUl3n5o' failed: Error during WebSocket handshake: Unexpected response code: 200 | WebSocket connection to 'ws://127.0.0.1:5222/?token=7vkiDkUl3n5o' failed: Error during WebSocket handshake: Unexpected response code: 200 | [vite] failed to connect to websocket.\nyour current setup:\n  (browser) localhost:5222/ <--[HTTP]--> 127.0.0.1:5222/ (server)\n  (browser) localhost:5222/ <--[WebSocket (failing)]--> 127.0.0.1:5222/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr .",
     "portrait intro": "ok",
-    "portrait kit": "kind=charge",
-    "portrait result": "1 captions captured"
-  },
-  "6": {
-    "intro": "ok",
-    "kit": "kind=cards",
-    "result": "2 captions captured",
-    "portrait intro": "ok",
-    "portrait kit": "kind=cards",
-    "portrait result": "2 captions captured"
+    "portrait kit": "kind=rhythm",
+    "portrait result": "1 captions captured",
+    "portrait console_errors": "WebSocket connection to 'ws://localhost:5222/?token=7vkiDkUl3n5o' failed: Error during WebSocket handshake: Unexpected response code: 200 | WebSocket connection to 'ws://127.0.0.1:5222/?token=7vkiDkUl3n5o' failed: Error during WebSocket handshake: Unexpected response code: 200 | [vite] failed to connect to websocket.\nyour current setup:\n  (browser) localhost:5222/ <--[HTTP]--> 127.0.0.1:5222/ (server)\n  (browser) localhost:5222/ <--[WebSocket (failing)]--> 127.0.0.1:5222/ (server)\nCheck out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr ."
   }
 }

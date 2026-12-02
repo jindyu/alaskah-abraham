@@ -3,6 +3,8 @@ import type { Rig } from './rig';
 import { Actor } from '../../../entities/actor';
 import { PROCESSION_PICK, PROCESSION_SLOPPY } from './ch02';
 import type { Beat } from '../../../data/chapterSpec/schema';
+import { wearHideCloak } from '../../scenes/book1/visuals';
+import { kitShot } from '../kit/kitShot';
 
 /**
  * 6장 · 고발 (우르 왕좌홀, 아브람). 왕 앞에 서기(데라의 고발 — 5장 terah_answer 회수, 니므롯의 첫 마디 — 2장 bow_nimrod 회수) →
@@ -104,6 +106,15 @@ export function setupCh6(r: Rig): void {
   };
   placeGuards();
 
+  // 니므롯: 옥좌에서 내려와 단상 계단 맨 아래 칸에 서서 아브람을 내려다보며 묻는다 (논증 내내 아브람 바로 위 — 위젯 띠 밖에 보이게).
+  // 옥좌(z −10.8)는 아브람(계단 앞)에서 7 m 넘게 떨어져 놀이 화면 위로 잘린다 — 왕이 몸소 다가와 따지는 편이 장면도 산다
+  const king = new Actor('b1_ch6_nimrod', 'nimrod');
+  king.attachProp('scepter');
+  wearHideCloak(king);
+  r.prop(king.root);
+  king.root.position.set(STEPS.x, 0.18, STEPS.z - 2.05);
+  king.face({ x: STEPS.x, z: STEPS.z });
+
   // 왕의 물음은 대사 창이 아니라 카드 위젯의 물음 칸에 (명세 kit.element_cards.prompts — 라운드마다 하나)
   const prompts = (cards as { prompts?: readonly Beat[] }).prompts ?? [];
   for (const id of ROUNDS) {
@@ -135,11 +146,12 @@ export function setupCh6(r: Rig): void {
         const pl = r.player();
         r.teleport(STEPS);
         if (pl) pl.faceTo(STEPS.x, STEPS.z - 3);
-        r.shot(guards[1].root, 'guard');
+        kitShot(6, pl, king.root, 'nimrod');
       },
       onStop: () => { r.player()?.setPose(null); },
       onTick: (dt) => {
         for (let i = 0; i < guards.length; i++) guards[i].updateAnimation(dt, false);
+        king.updateAnimation(dt, false);
         if (st[1] > 0) { st[1] -= dt; if (st[1] <= 0) { r.player()?.setPose(null); r.player()?.playAction('lift'); } }
       },
     },

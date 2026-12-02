@@ -66,6 +66,7 @@ export function setupCh9(r: Rig): void {
     const [x, y, z] = STACK[k];
     const m = propBox(stones, k % 2 ? stoneTop : stoneMat, GRAVE.x + x, y, GRAVE.z + z, STONE_W, STONE_H, STONE_D);
     m.rotation.y = (k * 0.7) % 0.6 - 0.3;
+    m.name = 'b1_cairn_stone'; // 결과 장면(results.ts ch9)이 다 쌓인 돌무지를 보일 때 찾는다
     m.visible = false;
     set.push(m);
   }
@@ -77,7 +78,7 @@ export function setupCh9(r: Rig): void {
   r.prop(stones);
   // 샷 검사용 머리돌 상자 (무대의 머리돌은 병합된 메시라 따로 잴 수 없다 — 그리지 않는 같은 크기 상자)
   if (!probeMat) probeMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const head = propBox(new THREE.Group(), probeMat, GRAVE.x + 1.25, 0.3, GRAVE.z, 0.32, 1.5, 0.7);
+  const head = propBox(new THREE.Group(), probeMat, GRAVE.x + 0.35, 0.3, GRAVE.z - 0.62, 0.86, 1.5, 0.3); // 무대 haran.ts 의 머리돌과 같은 자리·크기
   head.name = 'b1_grave_stone_probe';
   r.prop(head);
   /** 쌓인 돌을 cairn.placed 에 맞춰 보인다 (떨어진 맨 위 돌은 사라진다) */

@@ -308,7 +308,13 @@ export function fireFlare(c: SceneContext, intensity: number): void {
       const level = new Float64Array(2);
       const st: FlareState = { light, level };
       v.flare = st;
-      t.embers.points.onBeforeRender = () => {
+      // 감쇠 고리: 늘 그려지는 투명 점 하나 (불똥 입자에 걸면 10장 꺼져 가는 불 구성에서 입자가 숨어 감쇠가 멈췄다 —
+      // 불이 세게 한 번 번쩍인 채로 7 세기에 머물러 결과 장면의 아브라함 옷이 하얗게 날아갔다)
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      hook.frustumCulled = false;
+      hook.position.copy(light.position);
+      t.root.add(hook);
+      hook.onBeforeRender = () => {
         if (level[0] <= 0) return;
         const now = performance.now();
         const dt = level[1] > 0 ? Math.min(0.1, (now - level[1]) / 1000) : 0;

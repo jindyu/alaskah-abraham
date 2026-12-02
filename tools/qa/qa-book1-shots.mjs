@@ -125,10 +125,13 @@ const INSTALL = (heartIdx) => {
         S.last = { k: key2, i }; tap('Digit' + Math.min(9, i + 1)); break;
       }
       case 'rhythm': {
-        // 짧게 ≈150ms, 길게 ≈950ms. 박자가 넘어가면(긴 박자는 누른 채 성공 판정) 바로 뗀다. 박자 사이 300ms 쉼.
+        // 짧게 ≈150ms, 길게 = 판정이 날 때까지 누른 채 (tests/book1Harness.ts solveKit 과 같은 정책 — 긴 숨 문턱은 kit 마다 다르다:
+        // 10장 불 살리기 FireRevive longMin 1.1초). 박자가 넘어가면(긴 박자는 누른 채 성공 판정) 바로 뗀다. 박자 사이 300ms 쉼.
+        // 10장은 박자를 다 맞추면 kit 가 자리에서 내려가고(땔감 가지러 감) 아래 상호작용 돌기가 fuel_k → feed_fire 차례로 얹는다.
         if (S.rh) {
           const long = m.longs[S.rh.idx];
-          const dur = long ? 950 : 150;
+          const longMs = fk && typeof fk.longMin === 'number' ? fk.longMin * 1000 + 600 : 1400;
+          const dur = long ? longMs : 150;
           if (m.step !== S.rh.idx || now - S.rh.t0 >= dur) { key('KeyE', 'keyup'); S.rh = null; S.rhLast = now; }
         } else if (m.step < m.longs.length && now - S.rhLast > 300) { key('KeyE'); S.rh = { idx: m.step, t0: now }; }
         break;

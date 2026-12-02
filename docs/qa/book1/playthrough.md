@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 1.3 | 44/19/15/0 | 1.3:1 | 53 | 9 | keep | - | - | 0 |
 | 1 | 0.9 | 31/21/1/0 | 1.4:1 | 11 | 7 | timing | - | - | 0 |
-| 2 | 0.6 | 23/0/14/0 | 1.6:1 | 14 | 5 | stealth | 1/3 | - | 0 |
+| 2 | 0.6 | 23/0/11/0 | 2.0:1 | 12 | 5 | stealth | 1/3 | - | 0 |
 | 3 | 0.8 | 29/14/2/0 | 1.8:1 | 17 | 7 | timing, sequence, hold | 1/2 1/3 | bow_nimrod=엎드림(1/1) | 0 |
 | 4 | 1.0 | 33/17/8/0 | 1.4:1 | 49 | 8 | keep | 1/3 | - | 0 |
 | 5 | 1.0 | 37/15/5/0 | 1.8:1 | 18 | 9 | charge | 1/3 | craft_eyes=깊이(1/1) | 0 |
@@ -32,7 +32,7 @@
 | 11 | 1.5 | 46/6/37/0 | 1.1:1 | 13 | 10 | stealth, keep, hold | 1/2 | esau_heart_2=복수 다짐(1/1) | 0 |
 | 12 | 1.1 | 37/10/10/6 | 1.4:1 | 13 | 9 | hold | 1/3 | esau_heart_2=복수 다짐(1/1)<br>nimrod_strike=매복(1/1) | 0 |
 
-합계: 14.2분 (읽기 488초 · kit 178초 · 걷기 158초 · 대기 27초), 입력 291회, 줄 111개, 읽기:하기 1.3:1, 선택 기록 12개(b1_procession=steady, bow_nimrod=엎드림, craft_eyes=깊이, customer_answer=나이를 물음, star_answer=아멘, terah_answer=풍자, palace_answer=담대히 선포, pack_keepsake=하란의 겉옷, haran_depart=아버지를 기리며, esau_heart_2=복수 다짐, nimrod_strike=매복, esau_oath=성경대로)
+합계: 14.1분 (읽기 488초 · kit 178초 · 걷기 155초 · 대기 27초), 입력 289회, 줄 111개, 읽기:하기 1.4:1, 선택 기록 12개(b1_procession=steady, bow_nimrod=엎드림, craft_eyes=깊이, customer_answer=나이를 물음, star_answer=아멘, terah_answer=풍자, palace_answer=담대히 선포, pack_keepsake=하란의 겉옷, haran_depart=아버지를 기리며, esau_heart_2=복수 다짐, nimrod_strike=매복, esau_oath=성경대로)
 
 ## 갈래 B
 
@@ -40,7 +40,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 1.3 | 44/21/15/0 | 1.2:1 | 56 | 9 | keep | - | - | 0 |
 | 1 | 0.9 | 31/22/1/0 | 1.4:1 | 12 | 7 | timing | - | - | 0 |
-| 2 | 0.7 | 29/0/14/0 | 2.1:1 | 14 | 7 | stealth | 2/3 | - | 0 |
+| 2 | 0.7 | 29/0/11/0 | 2.6:1 | 12 | 7 | stealth | 2/3 | - | 0 |
 | 3 | 0.7 | 26/12/2/0 | 1.8:1 | 16 | 6 | timing, sequence, hold | 2/2 2/3 | bow_nimrod=고개 듦(1/1) | 0 |
 | 4 | 1.2 | 38/27/8/0 | 1.1:1 | 57 | 9 | keep | 2/3 | - | 0 |
 | 5 | 1.0 | 33/19/5/0 | 1.3:1 | 22 | 8 | charge | 2/3 | craft_eyes=얕게(1/1) | 0 |
@@ -52,7 +52,7 @@
 | 11 | 1.5 | 49/7/33/0 | 1.2:1 | 13 | 12 | stealth, keep, hold | 2/2 | esau_heart_2=하나님 이야기(1/1) | 0 |
 | 12 | 1.1 | 38/10/10/6 | 1.4:1 | 14 | 9 | hold | 2/3 | esau_heart_2=하나님 이야기(1/1)<br>nimrod_strike=이름을 밝힘(1/1) | 0 |
 
-합계: 14.8분 (읽기 510초 · kit 198초 · 걷기 155초 · 대기 27초), 입력 311회, 줄 117개, 읽기:하기 1.3:1, 선택 기록 13개(b1_procession=steady, bow_nimrod=고개 듦, craft_eyes=얕게, b1_idol_flaws=1, customer_answer=말없이 판매, star_answer=이름을 물음, terah_answer=직언, palace_answer=침묵으로 맞섬, pack_keepsake=데라의 끌, haran_depart=새벽에 서둘러, esau_heart_2=하나님 이야기, nimrod_strike=이름을 밝힘, esau_oath=머뭇거림)
+합계: 14.8분 (읽기 510초 · kit 198초 · 걷기 152초 · 대기 27초), 입력 309회, 줄 117개, 읽기:하기 1.4:1, 선택 기록 13개(b1_procession=steady, bow_nimrod=고개 듦, craft_eyes=얕게, b1_idol_flaws=1, customer_answer=말없이 판매, star_answer=이름을 물음, terah_answer=직언, palace_answer=침묵으로 맞섬, pack_keepsake=데라의 끌, haran_depart=새벽에 서둘러, esau_heart_2=하나님 이야기, nimrod_strike=이름을 밝힘, esau_oath=머뭇거림)
 
 ## 갈래 C
 
@@ -60,7 +60,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | 1.3 | 44/19/15/0 | 1.3:1 | 53 | 9 | keep | - | - | 0 |
 | 1 | 0.9 | 31/21/1/0 | 1.4:1 | 11 | 7 | timing | - | - | 0 |
-| 2 | 0.6 | 22/0/14/0 | 1.6:1 | 14 | 5 | stealth | 3/3 | - | 0 |
+| 2 | 0.6 | 22/0/11/0 | 2.0:1 | 12 | 5 | stealth | 3/3 | - | 0 |
 | 3 | 0.7 | 26/12/2/0 | 1.8:1 | 15 | 6 | timing, sequence, hold | 2/2 3/3 | bow_nimrod=하늘을 봄(1/1) | 0 |
 | 4 | 1.0 | 37/17/8/0 | 1.5:1 | 49 | 9 | keep | 3/3 | - | 0 |
 | 5 | 0.9 | 33/13/5/0 | 1.8:1 | 17 | 8 | charge | 3/3 | craft_eyes=얕게(1/1) | 0 |
@@ -72,7 +72,7 @@
 | 11 | 1.5 | 49/6/33/0 | 1.2:1 | 13 | 12 | stealth, keep, hold | 2/2 | esau_heart_2=침묵(1/1) | 0 |
 | 12 | 1.1 | 39/10/10/6 | 1.5:1 | 13 | 9 | hold | 3/3 | esau_heart_2=침묵(1/1)<br>nimrod_strike=이름을 밝힘(1/1) | 0 |
 
-합계: 14.1분 (읽기 491초 · kit 173초 · 걷기 155초 · 대기 27초), 입력 288회, 줄 112개, 읽기:하기 1.4:1, 선택 기록 12개(b1_procession=steady, bow_nimrod=하늘을 봄, craft_eyes=얕게, customer_answer=흙이라 말함, star_answer=아버지를 생각함, terah_answer=간청, palace_answer=아버지를 감쌈, pack_keepsake=롯의 나무 낙타, haran_depart=새벽에 서둘러, esau_heart_2=침묵, nimrod_strike=이름을 밝힘, esau_oath=니므롯의 옷)
+합계: 14.0분 (읽기 491초 · kit 173초 · 걷기 152초 · 대기 27초), 입력 286회, 줄 112개, 읽기:하기 1.4:1, 선택 기록 12개(b1_procession=steady, bow_nimrod=하늘을 봄, craft_eyes=얕게, customer_answer=흙이라 말함, star_answer=아버지를 생각함, terah_answer=간청, palace_answer=아버지를 감쌈, pack_keepsake=롯의 나무 낙타, haran_depart=새벽에 서둘러, esau_heart_2=침묵, nimrod_strike=이름을 밝힘, esau_oath=니므롯의 옷)
 
 전체 중복 줄 합계: 0
 

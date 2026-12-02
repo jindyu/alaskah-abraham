@@ -246,7 +246,22 @@ function ch2(c: SceneContext): Step[] {
   const toTerah = new CamGlide();
   const toAbram = new CamGlide();
   // 세 컷이 차례로 가운데: 왕좌의 니므롯 → 무릎 꿇는 데라 → 상자를 든 아브람 (docs/BOOK1_SHOTS.md 2장 결과)
-  const TER = { dx: -2.4, dz: 1.0 }, ABR = { dx: 2.4, dz: 2.2 };
+  // 둘 다 붉은 카펫 한가운데 (빈 붉은 바탕이 인물을 떼어 낸다): 데라는 왕좌 앞 행렬 사이, 아브람은 행렬 끝 너머 남쪽 —
+  // 카펫 밖(구경꾼 줄 곁)이나 행렬 줄 사이에 서면 미디엄 샷에서 둘레 사람들에 묻혀 누가 누구인지 읽히지 않았다
+  const TER = { dx: -0.1, dz: 1.3 }, ABR = { dx: 0.0, dz: 5.0 };
+  // 데라·아브람 컷: 광장의 낮빛을 거두고 한 사람에게만 위에서 빛 기둥 — 둘레 군중·행렬은 어둠 속으로 (바쁜 군중 속에서 누가 데라인지 읽히지 않았다)
+  const spot = { l: null as THREE.SpotLight | null, rim: null as THREE.PointLight | null };
+  const spotOn = (x: number, z: number): void => {
+    const l = spot.l;
+    if (!l) return;
+    // 앞 위에서 (카메라 쪽, 낮게) — 바로 위에서 세게 비추면 정수리만 하얗게 타고 얼굴은 그늘졌다
+    l.position.set(x + 0.4, 3.8, z + 3.4);
+    l.target.position.set(x, 0.8, z);
+    l.intensity = 24;
+    // 뒤 위에서 차가운 테두리 빛 — 붉은 카펫 위의 붉은 옷(데라)이 바닥에 녹지 않게 윤곽을 긋는다
+    const rim = spot.rim;
+    if (rim) { rim.position.set(x - 0.3, 2.3, z - 1.1); rim.intensity = 5; }
+  };
   return weave(S.result.lines, {
     // 결과 대사: 0 니므롯이 데라에게 형상을 명함 (왕좌 컷, 해 원반이 한 번 더 빛난다) · 1 데라의 대답 (데라 컷)
     0: [
@@ -257,7 +272,16 @@ function ch2(c: SceneContext): Step[] {
       } },
     ],
     1: [
-      { do: () => toTerah.set(P.thX, P.thY + 1.3, P.thZ + 0.4, P.dX + TER.dx, 1.0, P.dZ + TER.dz).tilt(26, 30).framing(1.1, 1.0) },
+      // 데라·아브람은 미디엄 샷 (확대 2 — 화면 높이 1/4 이상). 확대와 함께 화각을 2.2 로 두면 보이는 폭(2.2/2 = 1.1)이 왕좌 컷과 같아 튀지 않고,
+      // 미끄러지며 1.4(보이는 폭 0.7)까지 다가선다
+      { do: () => {
+        moodLight(c, 0.09, 0xffd0b0);
+        spotOn(P.dX + TER.dx, P.dZ + TER.dz);
+        // 데라 컷에는 데라 한 사람 (아브람은 다음 컷에 들어선다)
+        if (cast.a.abram) cast.a.abram.root.visible = false;
+        zoomTo(c, pz(c, 2));
+        toTerah.set(P.thX, P.thY + 1.3, P.thZ + 0.4, P.dX + TER.dx, 1.05, P.dZ + TER.dz).tilt(26, 30).framing(2.2, 1.4);
+      } },
       glideStep(c, toTerah, 1.3),
       { do: () => {
         pose(cast.a.terah, 'kneel');
@@ -268,7 +292,11 @@ function ch2(c: SceneContext): Step[] {
       { wait: 0.6 },
     ],
     2: [
-      { do: () => toAbram.set(P.dX + TER.dx, 1.0, P.dZ + TER.dz, P.dX + ABR.dx, 1.0, P.dZ + ABR.dz).tilt(30, 32) },
+      { do: () => {
+        spotOn(P.dX + ABR.dx, P.dZ + ABR.dz);
+        if (cast.a.abram) cast.a.abram.root.visible = true;
+        toAbram.set(P.dX + TER.dx, 1.05, P.dZ + TER.dz, P.dX + ABR.dx, 1.05, P.dZ + ABR.dz).tilt(30, 32).framing(1.4, 1.4);
+      } },
       glideStep(c, toAbram, 1.2),
       markStep('ch02_result_abram', ['abram'], (o) => { o.push(cast.a.abram?.root); }),
       { wait: 0.6 },
@@ -289,8 +317,15 @@ function ch2(c: SceneContext): Step[] {
       wearHideCloak(cast.spawn(c, 'nimrod', 'nimrod', P.thX, P.thZ, { y: P.thY, face: 0, prop: 'scepter', pose: 'sit_throne' }));
       cast.spawn(c, 'g1', 'guard', P.thX - 3.2, P.thZ + 3.0, { face: 0, prop: 'spear' });
       cast.spawn(c, 'g2', 'guard', P.thX + 3.2, P.thZ + 3.0, { face: 0, prop: 'spear' });
-      cast.spawn(c, 'terah', 'terah', P.dX + TER.dx, P.dZ + TER.dz, { face: Math.PI });
-      cast.spawn(c, 'abram', 'abram_young', P.dX + ABR.dx, P.dZ + ABR.dz, { face: Math.PI, prop: 'wood', pose: 'carry_wood' });
+      // 데라는 카펫(행렬) 쪽을 향해 옆모습으로 무릎 꿇는다 · 아브람은 왕좌를 등지고 아버지 쪽(남서)을 본다 — 카메라는 늘 남쪽이라
+      // 둘 다 왕좌(북쪽)를 보면 등만 보여 누가 누구인지 읽히지 않았다
+      cast.spawn(c, 'terah', 'terah', P.dX + TER.dx, P.dZ + TER.dz, { face: Math.PI * 0.55 });
+      cast.spawn(c, 'abram', 'abram_young', P.dX + ABR.dx, P.dZ + ABR.dz, { face: -Math.PI * 0.18, prop: 'wood', pose: 'offer' });
+      const sl = new THREE.SpotLight(0xfff0d8, 0, 9, 0.3, 0.55, 1.0);
+      cast.add(c, sl);
+      cast.add(c, sl.target);
+      spot.l = sl;
+      spot.rim = cast.add(c, new THREE.PointLight(0xc8dcff, 0, 2.8, 1.2)) as THREE.PointLight;
       // 첫 컷: 왕좌의 니므롯 (가운데, 가깝게)
       camAt(c, P.thX, P.thY + 1.3, P.thZ + 0.4, 26, 1.1);
     } },
@@ -300,7 +335,7 @@ function ch2(c: SceneContext): Step[] {
   ], [
     { do: () => sfx(c, stingerOf(S)) },
     { wait: 1.4 },
-    { do: () => closeScene(c, cast) },
+    { do: () => { zoomTo(c, 1); closeScene(c, cast); } },
   ]);
 }
 
@@ -883,8 +918,10 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
         c.audio.playAmbience(S.audio.ambience, 1.5);
         const ab = cast.a.abram;
         if (ab) ab.root.visible = false; // 아브람은 식구 곁으로 물러났다 (문턱은 하란의 자리)
-        aim(cast, drag1, F.rx - 0.2, 0, F.rz);
-        aim(cast, drag2, F.rx - 1.1, 0, F.rz + 0.5);
+        // 아궁이 빛(mouthLight, 문턱 남쪽 1.4 m·높이 1.5)에 가슴을 붙이면 옷이 하얗게 타 버린다(초록 얼룩) → 빛 바로 남쪽,
+        // 불빛을 등진 자리에서 멈춘다. 경비가 하란의 팔을 잡고 불 쪽(북)으로 끌고 간다
+        aim(cast, drag1, F.rx - 0.15, 0, F.mz + HARAN_STOP_DZ);
+        aim(cast, drag2, F.rx - 0.75, 0, F.mz + HARAN_STOP_DZ - 0.35);
         dragCam.set(FAM.haran.x + 0.6, F.vy + 1.1, FAM.haran.z, F.rx - 0.4, 1.1, F.rz + 0.4).tilt(28, 16).framing(1.0, 1.0);
       } },
       walkStep(c, cast, [drag1, drag2], 2.0, dragCam),
@@ -897,9 +934,19 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
       // 하란: 아궁이 불빛을 등진 근접 (확대 2, 화면 높이 1/3 이상, 머리 위 여백) — 고개를 돌려 아버지 쪽을 본다
       const h = cast.a.haran;
       if (h) {
-        turnTo(h, h.root.position.x - 4, h.root.position.z + 5);
+        // 끌려가며 아버지 쪽(왼쪽 앞)을 돌아본다 — 얼굴이 카메라 쪽, 말풍선은 걷는다(얼굴 위 흰 판이 잡음으로 읽혔다)
+        h.clearBubble();
+        turnTo(h, h.root.position.x - 2.5, h.root.position.z + 5);
+        pose(h, 'bound');
+        // 경비는 하란의 팔을 쥐고 불 쪽으로 몸을 돌린 채 (등이 반쯤 보이는 옆모습)
+        const g = cast.a.g3;
+        if (g) { g.root.position.set(h.root.position.x - 0.62, 0, h.root.position.z - 0.3); turnTo(g, F.mx - 0.3, F.mz - 1.0); pose(g, 'command'); }
+        // 불빛을 등져 얼굴이 검게 묻혔다 → 카메라 쪽(남서)에서 약한 앞빛 하나 (군중 횃불빛처럼 따뜻하게)
+        const fill = new THREE.PointLight(0xffb27a, 5, 5.5, 1.6);
+        fill.position.set(h.root.position.x - 1.2, 1.9, h.root.position.z + 2.2);
+        cast.add(c, fill);
         zoomTo(c, 2);
-        camAt(c, h.root.position.x, 1.7, h.root.position.z, 14, 1.0);
+        camAt(c, h.root.position.x - 0.25, 1.5, h.root.position.z, 14, 1.0);
         haranSubj[0] = h.root;
         shotMark('ch07_result_haran', haranSubj, HARAN_NAMES);
       }
@@ -989,6 +1036,8 @@ function ch7(c: SceneContext, getPick: GetPick): Step[] {
 }
 const ABRAM_NAMES = ['abram'];
 const HARAN_NAMES = ['haran'];
+/** 하란이 끌려가다 멈추는 자리: 아궁이 문턱(mouthZ)에서 남쪽으로 (아궁이 빛 바로 남쪽 — 빛을 등진다) */
+const HARAN_STOP_DZ = 2.0;
 const TERAH_NAMES = ['terah'];
 
 // ─────────────────────────────────────────────────────────────
@@ -1125,10 +1174,26 @@ function ch9(c: SceneContext, getPick: GetPick): Step[] {
       cast.spawn(c, 'sarai', 'sarai', H.gx - 2.6, H.gz + 2.6, { face: Math.PI * 0.75 });
       cast.spawn(c, 'lot', 'lot', H.gx - 3.4, H.gz + 2.2, { face: Math.PI * 0.75, pose: 'carry_wood' });
       sfx(c, 'burial_earth');
-      // 지는 해의 낮은 빛이 머리돌을 비춘다 (서쪽 앞에서)
-      const sun = new THREE.PointLight(0xffb070, 6, 12, 1.2);
-      sun.position.set(H.gx - 2.0, 2.4, H.gz + 3.0);
-      cast.add(c, sun);
+      // 돌무지는 다 쌓였다 (이어하기·결과만 재생에서도 일곱 돌이 무덤 위에)
+      const cairnG = c.stageManager?.stage?.root?.getObjectByName('b1_cairn');
+      if (cairnG) for (const o of cairnG.children) if (o.name === 'b1_cairn_stone') o.visible = true;
+      // 빛: 황혼의 낮빛을 거두어 언덕 흙을 어둑한 적갈색으로 가라앉히고, 서쪽 지평선의 마지막 햇살 한 줄기만 머리돌·돌무지를 옆에서 낮게 긋는다
+      // + 뒤(북쪽) 위에서 금빛 테두리. 예전엔 앞쪽 가까운 주황 점광이 무덤 앞 흙까지 같은 세기로 비춰 머리돌·돌무지가 흙빛에 녹았다
+      moodLight(c, 0.42, 0xff8a60);
+      const ray = new THREE.SpotLight(0xffd8a0, 30, 9, 0.3, 0.45, 1.0);
+      ray.position.set(H.gx - 4.2, 1.9, H.gz + 1.0);
+      ray.target.position.set(H.gx, 0.9, H.gz - 0.3);
+      cast.add(c, ray);
+      cast.add(c, ray.target);
+      // 머리돌 앞면에만 좁게 (넓은 면이 남쪽을 본다 — 옆에서 긋는 햇살은 옆면만 비춘다)
+      const face = new THREE.SpotLight(0xffe0b0, 26, 8, 0.16, 0.35, 1.0);
+      face.position.set(H.gx - 2.2, 1.4, H.gz + 2.6);
+      face.target.position.set(H.gx + 0.35, 1.05, H.gz - 0.62);
+      cast.add(c, face);
+      cast.add(c, face.target);
+      const rim = new THREE.PointLight(0xffa040, 14, 3.2, 1.2);
+      rim.position.set(H.gx + 0.2, 2.6, H.gz - 1.6);
+      cast.add(c, rim);
       // 무덤과 무릎 꿇은 아브람 (확대 2, 지도 안쪽)
       zoomTo(c, 2);
       camAt(c, clampX(H.gx - 0.2), 1.3, H.gz + 0.8, 30, 1.0);
@@ -1149,7 +1214,8 @@ function ch9(c: SceneContext, getPick: GetPick): Step[] {
       aim(cast, tracks[1], H.gx - 7.4, 0, H.gz + 3.6);
       aim(cast, tracks[2], H.gx - 7.8, 0, H.gz + 2.8);
       sfx(c, 'travel_caravan');
-      stay.set(clampX(H.gx - 0.2), 1.3, H.gz + 0.8, clampX(H.gx + 0.5), 1.2, H.gz + 0.2).tilt(30, 24).framing(1.0, 1.0);
+      // 끝 구도: 머리돌과 무덤이 가운데, 기울기는 30 그대로 (낮추면 남쪽 장막 기둥이 화면 아래를 검게 덮었다)
+      stay.set(clampX(H.gx - 0.2), 1.3, H.gz + 0.8, clampX(H.gx), 1.1, H.gz + 0.1).tilt(30, 30).framing(1.0, 1.0);
     } },
     walkStep(c, cast, tracks, 3.6, stay),
   ], [
@@ -1289,8 +1355,9 @@ function ch10(c: SceneContext): Step[] {
   const hold = new CamGlide();
   const away = new CamGlide();
   const shot: THREE.Object3D[] = [];
-  /** 아브라함 자리: 화로 바로 북쪽 (화로를 사이에 두고 카메라를 본다) */
+  /** 아브라함 자리: 화로 북쪽 그의 낮은 의자 (화로를 사이에 두고 카메라를 본다) · F: 아브라함과 화로 사이 (카메라 초점) */
   const A = p3();
+  const F = p3();
   return weave(S.result.lines, {
     // 에서가 화로 동쪽에서 일어나 활을 메고 입구로 → 돌아본다 → 눈 감은 할아버지의 한마디
     0: [
@@ -1303,7 +1370,7 @@ function ch10(c: SceneContext): Step[] {
         c.particles?.emit('embers', T.hx, 0.4, T.hz, 8);
         aim(cast, leave, T.ex + 0.6, 0, T.ez - 0.6);
         // 두 사람 투샷 → 입구 쪽으로 조금 물러나며 에서를 보낸다 (아브라함은 화면 왼쪽 위에 남는다)
-        hold.set(A.x + 0.9, 1.5, A.z + 0.9, A.x + (T.ex - A.x) * 0.3 + 0.4, 1.5, A.z + (T.ez - A.z) * 0.3).tilt(30, 32).framing(1.0, 1.0);
+        hold.set(F.x + 0.9, 1.2, F.z, F.x + (T.ex - F.x) * 0.3 + 0.4, 1.2, F.z + (T.ez - F.z) * 0.3).tilt(30, 32).framing(1.0, 1.0);
       } },
       walkStep(c, cast, [leave], 2.8, hold),
       { do: () => {
@@ -1320,12 +1387,14 @@ function ch10(c: SceneContext): Step[] {
       hideStrays(c, 0, 0, 30); // 도입 연출의 아브라함이 결과 장면의 아브라함과 겹치지 않게
       const t = c.stageManager?.stage?.tentDetails;
       if (t) Object.assign(T, { hx: t.anchors.hearth.x, hz: t.anchors.hearth.z, sx: t.anchors.abrahamSeat.x, sz: t.anchors.abrahamSeat.z, ex: t.anchors.entrance.x, ez: t.anchors.entrance.z });
-      setP3(A, T.hx - 0.1, 0, T.hz - 1.3);
+      // 의자(등받이·방석, 방석 윗면 0.44)에 앉는다 — 화로 바로 뒤에 무릎 꿇으면 화로 불꽃이 몸을 가려 노란 덩어리로만 읽혔다
+      setP3(A, T.sx, 0, T.sz - 0.05);
+      setP3(F, (A.x + T.hx) * 0.5, 0, (A.z + T.hz) * 0.5);
       // 밤 → 새벽빛 (입구로 장밋빛이 든다)
       c.hud.flash({ r: 0.75, g: 0.6, b: 0.75, a: 0.5 }, 2.2);
       setChapterTimeOfDay('dawn', 2.5);
       // 아브라함: 화로 북쪽에 앉아 눈을 감고 — 얼굴이 카메라(남쪽) 쪽
-      cast.spawn(c, 'abraham', 'abraham', A.x, A.z, { pose: 'kneel', face: 0 });
+      cast.spawn(c, 'abraham', 'abraham', A.x, A.z, { pose: 'sit_throne', face: 0, prop: 'staff' });
       // 에서: 화로 동쪽 1.7 m (화면에서 아브라함과 겹치지 않게 옆으로 떨어져 앉는다)
       cast.spawn(c, 'esau', 'esau', T.hx + 1.7, T.hz + 0.2, { pose: 'kneel' });
       turnTo(cast.a.esau, T.hx, T.hz);
@@ -1333,9 +1402,13 @@ function ch10(c: SceneContext): Step[] {
       const dawn = new THREE.PointLight(0xffb8c8, 3.2, 10, 1.4);
       dawn.position.set(T.ex - 0.8, 1.8, T.ez - 2.2);
       cast.add(c, dawn);
+      // 아브라함의 얼굴빛: 입구 쪽 위에서 드는 하얀 새벽빛 (가까이·약하게) — 화로의 주황만 받으면 흰 수염·크림 옷·살빛이 한 덩어리로 뭉쳤다
+      const face = new THREE.PointLight(0xe8eeff, 2.2, 3.2, 1.4);
+      face.position.set(A.x + 0.7, 2.0, A.z + 1.5);
+      cast.add(c, face);
       sfx(c, 'kindling_fire');
       zoomTo(c, 2);
-      camAt(c, A.x + 0.9, 1.5, A.z + 0.9, 30, 1.0);
+      camAt(c, F.x + 0.9, 1.2, F.z, 30, 1.0);
       shot.length = 0;
       shot.push(cast.a.abraham!.root, measureBox(c, 'brazier', T.hx, 0, T.hz, 1.3, 1.3, 1.3));
     } },
@@ -1346,13 +1419,13 @@ function ch10(c: SceneContext): Step[] {
       sfx(c, 'wood_door_close');
       const e = cast.a.esau;
       if (e) e.root.visible = false;
-      away.set(A.x + (T.ex - A.x) * 0.3 + 0.4, 1.5, A.z + (T.ez - A.z) * 0.3, A.x, 1.0, A.z + 0.5).tilt(32, 22).framing(1.0, 1.0);
+      away.set(F.x + (T.ex - F.x) * 0.3 + 0.4, 1.2, F.z + (T.ez - F.z) * 0.3, F.x, 1.0, F.z).tilt(32, 22).framing(1.0, 1.0);
     } },
     glideStep(c, away, 2.4),
     { wait: 1.6 },
     { do: () => {
       // 롱테이크: 화로와 아브라함에서 천천히 멀어진다 (끝까지 두 대상이 가운데, 장막 안에 머문다 — 밖의 빈 하늘이 들지 않게)
-      away.set(A.x, 1.0, A.z + 0.5, A.x, 1.1, A.z + 0.6).tilt(22, 20).framing(1.0, 1.4);
+      away.set(F.x, 1.0, F.z, F.x, 1.1, F.z + 0.1).tilt(22, 20).framing(1.0, 1.4);
     } },
     glideStep(c, away, 5.0),
     { do: () => shotMark('ch10_result_wide', shot, WIDE_NAMES) },

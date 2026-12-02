@@ -148,7 +148,12 @@ export class Actor {
     // 수염
     if (c.beardColor) {
       const long = c.id === 'abraham' || c.id === 'melchizedek' || c.id === 'noah' || c.id === 'terah';
-      headBuilder.box(0, long ? 0.0 : 0.08, 0.12, 0.36, long ? 0.4 : 0.22, 0.22, c.beardColor);
+      headBuilder.box(0, long ? 0.0 : 0.08, 0.12, 0.36, long ? 0.33 : 0.22, 0.22, c.beardColor);
+      // 긴 수염은 턱 쪽 눈(0.23)을 덮어 얼굴이 흰 상자로만 읽혔다 — 수염 위, 두건 아래 살빛 띠에 눈을 한 번 더 (수염 앞면 0.23 보다 앞)
+      if (long) {
+        headBuilder.box(-0.09, 0.35, 0.2, 0.06, 0.05, 0.05, 0x111111);
+        headBuilder.box(0.09, 0.35, 0.2, 0.06, 0.05, 0.05, 0x111111);
+      }
     }
 
     // 모자/장식

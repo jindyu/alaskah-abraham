@@ -161,8 +161,8 @@ id 형식 `chNN_<intro|kit|result>[_<비트>]`. 대상 이름은 아래 표 그�
 | `ch02_intro` | `throne` · `terah` · `crowd_left`(frame, 선택) · `crowd_right`(frame, 선택) | 기본 |
 | `ch02_kit` | `player` · `crowd`(frame, 선택) | 기본 |
 | `ch02_result_nimrod` | `nimrod` · `throne`(frame, 선택) | 기본 |
-| `ch02_result_terah` | `terah` | 기본 |
-| `ch02_result_abram` | `abram` | 기본 |
+| `ch02_result_terah` | `terah`(높이≥0.25, 미디엄 샷) | 기본 |
+| `ch02_result_abram` | `abram`(높이≥0.25, 미디엄 샷) | 기본 |
 | `ch03_intro` | `terah` · `idol_shelf`(높이≥0.12) · `roof`(없어야) | 기본 |
 | `ch03_kit` | `player` · `target`(upper70, player 위) · `foreground`(lower30, 선택) | 기본 |
 | `ch03_kit_paint` | `player` · `target`(upper70, player 위) · `foreground`(lower30, 선택) | 기본 |
@@ -182,7 +182,7 @@ id 형식 `chNN_<intro|kit|result>[_<비트>]`. 대상 이름은 아래 표 그�
 | `ch07_result_haran` | `haran`(높이≥0.333) | 기본 |
 | `ch07_result_terah` | `terah`(높이≥0.333) | 기본 |
 | `ch08_intro_interlude` | `brazier` · `esau` | 밝기≥0.035 |
-| `ch08_intro_alley` | `terah` · `sarai` · `lot` · `bundle`(선택) · `wall_lamp`(frame, 선택) | 밝기≥0.035, 빈 공간≤0.3 |
+| `ch08_intro_alley` | `terah` · `sarai` · `lot`(셋 다 높이≥0.12) · `bundle`(선택) · `wall_lamp`(frame, 선택) | 밝기≥0.1, 빈 공간≤0.3 |
 | `ch08_kit` | `player` · `target`(upper70, player 위, 선택) · `patrol`(frame, 선택) | 밝기≥0.035, 빈 공간≤0.2 |
 | `ch08_result_gate` | `procession` · `gate` | 밝기≥0.035 |
 | `ch09_intro` | `terah` · `terah_tent`(선택) | 기본 |

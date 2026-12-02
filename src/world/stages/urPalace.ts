@@ -426,7 +426,9 @@ export function buildUrPalaceStage(): UrPalaceStage {
       throne: pt(0, tz),
     },
     spawn: { x: 0, z: 1.5 },
-    bounds: { minX: -PALACE_HALF + 4, maxX: PALACE_HALF - 4, minZ: -PALACE_HALF + 4, maxZ: PALACE_HALF - 4 },
+    // 무대 경계 = 궁의 대리석 바닥이 보이는 끝 (바닥 판은 ±20 이지만 둘레 사막 능선이 18 부터 솟아 덮는다). 걸을 수 있는 곳(col.bounds ±16)보다 넓다 —
+    // 남쪽 광장 끝(행렬이 시작되는 2장 어도 끝)에서 화면 아래에 들어오는 16~18 의 바닥은 궁 안의 바닥이지 지도 밖이 아니다
+    bounds: { minX: -PALACE_HALF + 2.5, maxX: PALACE_HALF - 2.5, minZ: -PALACE_HALF + 2.5, maxZ: PALACE_HALF - 2.5 },
     thronePos: new THREE.Vector3(0, 1.9, tz),
     braziers,
     applyChapter(book: number, chapter: number) {

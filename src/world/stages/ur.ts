@@ -1003,6 +1003,10 @@ export function buildUrStage(): UrStage {
   const nightGlowFloor = glowPatches([[BIX, BIZ + 1.2, 2.6], [BIX - 1.6, BIZ + 0.4, 1.2], [BIX + 1.6, BIZ + 0.4, 1.2], [OTX, OTZ + 0.6, 1.4], [BNX, BNZ + 0.5, 1.6]], 0xffa050, 0.5, 0.03);
   nightSet.visible = nightGlowFloor.visible = false;
   root.add(nightSet, nightGlowFloor);
+  // 8장 밤 골목: 벽 등잔마다 바닥에 번지는 빛 웅덩이 (등잔 사이는 어둡게 남는다 — 숨는 그늘). 데라 집 앞 등잔은 조금 크게
+  const alleyGlowFloor = glowPatches(alleyLamps.map(([lx, , lz], i) => [lx + (lx < 8 ? 0.7 : lx > 21 ? -0.7 : 0), lz + 0.6, i === 0 ? 3.0 : 1.9] as const), 0xffa850, 0.42, 0.03);
+  alleyGlowFloor.visible = false;
+  root.add(alleyGlowFloor);
   // 큰 신상 얼굴·몸통을 앞(카메라 쪽) 위에서 비추는 등잔 빛 — 발치 등잔만으로는 머리가 어둠에 묻혔다. 5장에만 켠다
   // (광원 수가 장마다 바뀌지 않게 끄는 대신 세기를 0 으로)
   const idolKey = new THREE.PointLight(0xffa050, 0, 8.0, 1.2);
@@ -1036,7 +1040,10 @@ export function buildUrStage(): UrStage {
       nightSet.visible = nightGlowFloor.visible = chapter === 5;
       skyCard.visible = chapter === 4;
       skyGoldMat.opacity = 0; starMat.opacity = 1;
-      idolKey.intensity = chapter === 5 ? 24 : 0;
+      // 5장: 큰 신상 얼굴을 비추는 등잔 빛 · 8장: 같은 빛을 데라 집 앞(반쯤 열린 이웃 문간의 등잔빛)으로 옮겨 떠나는 식구의 얼굴을 비춘다 (빛 수는 그대로 — 셰이더 재컴파일 없음)
+      idolKey.intensity = chapter === 5 ? 24 : chapter === 8 ? 12 : 0;
+      if (chapter === 8) idolKey.position.set(8.9, 2.7, -9.9); else idolKey.position.set(BIX + 0.3, 3.0, BIZ + 2.0);
+      alleyGlowFloor.visible = chapter === 8;
       for (const g of debris) g.visible = false;
       shelfWholeG.visible = true; shelfBrokenG.visible = false;
       if (chapter === 4) {

@@ -18,6 +18,13 @@ export const VIEW_UNITS = urlNum('view', DESIGN_VIEW_UNITS, 4, 40);
 /** 세로 화면에서 가로로 최소 담을 월드 유닛 수 (폰 세로에서 주변 NPC·소품이 잘리지 않게 약 15유닛) */
 const PORTRAIT_FIT_UNITS = 15;
 /**
+ * 세로 화면의 놀이(컷신 밖) 가로 폭 (유닛). 15 유닛을 담으면 세로로 32 유닛이 보여 주인공이 화면 높이의 5.5% 로 작고
+ * 지도 밖 빈 땅이 화면 절반을 채웠다 → 놀이 중에는 8 유닛으로 붙여 주인공이 화면 높이의 약 10% 가 되게 한다 (컷신은 15 그대로)
+ */
+export const PORTRAIT_PLAY_FIT_UNITS = 8;
+/** 컷신 ↔ 놀이 사이 세로 화각이 옮겨 가는 빠르기 (1/초, 지수 감쇠) */
+const PORTRAIT_FIT_RATE = 3;
+/**
  * 세로 화면에서 플레이어를 화면 위에서 이 비율 높이에 둔다. 세로 화면은 가로 15유닛을 담느라 세로로 30유닛 넘게 보여서
  * 0.42 로 올려 두면 아래 절반이 빈 땅이었다 → 가운데 가까이 내려 주인공 뒤(북쪽) 건물·소품을 더 담고, 아래 조작 단추·대화창 몫은 남긴다
  */
@@ -399,9 +406,10 @@ export class PixelRenderer {
     c.style.height = `${h * scale}px`;
     // 항해 전경의 최소 가로 폭(fitWidth)은 CameraRig 가 매 프레임 setFraming 으로 새 폭에 다시 맞춘다
     // 세로 화면(폰): 가로로 PORTRAIT_FIT_UNITS 유닛은 담기도록 구도의 하한을 둔다 (안 그러면 가로 약 5유닛만 보여 주변이 잘린다)
-    this.portraitFloor = innerHeight > innerWidth * 1.15 ? framingForWidth(vp, PORTRAIT_FIT_UNITS) : 0;
+    this.portrait = innerHeight > innerWidth * 1.15;
+    this.portraitFloor = this.portrait ? framingForWidth(vp, this.portraitFit) : 0;
     if (this.framing < this.portraitFloor) this.framing = this.portraitFloor;
-    else if (this.portraitFloor === 0 && this.framing > this.wantFraming) this.framing = this.wantFraming;
+    else if (this.framing > this.wantFraming) this.framing = Math.max(this.wantFraming, this.portraitFloor);
     // 화면 방향이 바뀌면 초점 높이를 새 기준으로 바로 맞춘다 (위젯 예약 구역이 있으면 그 자리로)
     this.focusTop = reservedFocusFromTop(this.focusBase(), this.reserve);
     this.shiftTex = this.focusShiftTexels();
@@ -424,8 +432,31 @@ export class PixelRenderer {
   }
 
   private portraitFloor = 0;
+  private portrait = false;
+  /** 세로 화면에서 지금 가로로 담는 폭 (유닛) — 컷신 15, 놀이 8 사이를 오간다 (setPortraitPlay) */
+  private portraitFit = PORTRAIT_FIT_UNITS;
   /** 세로 화면 (화각 하한이 걸림) — 연출이 세로에서 근접(확대 2)을 고를 때 */
-  get isPortrait(): boolean { return this.portraitFloor > 0; }
+  get isPortrait(): boolean { return this.portrait; }
+  /** 지금 세로 화각 하한이 담는 가로 폭 (유닛, QA·테스트용) */
+  get portraitFitUnits(): number { return this.portraitFit; }
+
+  /**
+   * 세로 화면에서 놀이 중(play=true)이면 화각 하한을 PORTRAIT_PLAY_FIT_UNITS 폭으로, 컷신 중이면 PORTRAIT_FIT_UNITS 폭으로
+   * dt 동안 부드럽게 옮긴다. 매 프레임 부른다. dt<=0 이면 바로. 가로 화면에서는 아무것도 하지 않는다. 할당 없음
+   */
+  setPortraitPlay(play: boolean, dt: number): void {
+    if (!this.portrait) return;
+    const want = play ? PORTRAIT_PLAY_FIT_UNITS : PORTRAIT_FIT_UNITS;
+    if (this.portraitFit === want) return;
+    const k = dt <= 0 ? 1 : 1 - Math.exp(-dt * PORTRAIT_FIT_RATE);
+    this.portraitFit += (want - this.portraitFit) * k;
+    if (Math.abs(want - this.portraitFit) < 0.02) this.portraitFit = want;
+    this.portraitFloor = framingForWidth(this.size, this.portraitFit);
+    const next = Math.max(this.wantFraming, this.portraitFloor);
+    if (next === this.framing) return;
+    this.framing = next;
+    this.applyFrustum();
+  }
   private wantFraming = 1;
   /** 주인공(따라가는 초점)을 둘 화면 위에서의 비율 — 지금 값과 위젯이 덮는 아래 비율 */
   private focusTop = LANDSCAPE_FOCUS_FROM_TOP;
