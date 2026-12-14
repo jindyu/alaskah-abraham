@@ -106,7 +106,7 @@ npm run qa:storyboard
 1. 저장소 폴더에서 Claude Code를 연다.
 2. "이어서 진행하자"라고 말한다. Claude는 `CLAUDE.md` → 현재 단계 계획(`docs/reboot/plans/stage<N>.md`)의 **"0. 진행 상황"** 을 읽고 멈춘 곳부터 잇는다.
 3. 이전 컴퓨터의 대화 기록은 넘어오지 않는다. 남겨야 할 결정·상태는 늘 저장소 문서(결정 기록 `docs/reboot/README.md`, 단계 계획의 진행 상황)에 적는다.
-4. 컴퓨터마다 따로 있는 것: 전역 지침 `~/.claude/CLAUDE.md`(Windows는 `%USERPROFILE%\.claude\CLAUDE.md`), Codex·Antigravity 플러그인. 같은 작업 분배 규칙을 쓰려면 이 파일을 옮겨 두고 플러그인을 설치한다.
+4. 컴퓨터마다 따로 있는 것: 전역 지침 `~/.claude/CLAUDE.md`(Windows는 `%USERPROFILE%\.claude\CLAUDE.md`)와 Codex·Antigravity 플러그인. 사본과 설치 순서가 [`docs/claude/`](claude/README.md)에 있다 — 새 컴퓨터에서 한 번 해 둔다.
 
 ## 8. 줄바꿈·인코딩
 
