@@ -1,0 +1,12 @@
+# 텍스트는 저장소에 LF 로 둔다 (Windows 체크아웃에서도 스크립트·셰이더·JSON 이 같은 바이트)
+* text=auto eol=lf
+
+# 바이너리: 줄바꿈 변환·병합 금지
+*.u8    binary
+*.u16   binary
+*.glb   binary
+*.blend binary
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.ogg   binary

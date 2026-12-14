@@ -1,12 +1,13 @@
 // 비교 스크린샷: 같은 구도로 여러 설정을 찍는다 (빌드된 dist 를 미리보기 서버로 띄움).
 //   node tools/qa/shots.mjs --out <폴더> name=<쿼리> [name=<쿼리> ...] [--size 1280x720]
-//   예: node tools/qa/shots.mjs --out docs/reboot/shots/exp a='stage=test_dunes&cam=near' b='stage=test_dunes&time=dusk&cam=near'
+//   예: node tools/qa/shots.mjs --out docs/reboot/shots/exp "a=stage=test_dunes&cam=near" "b=stage=test_dunes&time=dusk&cam=near"
+//   (쿼리에 & 가 있으니 큰따옴표로 감싼다: macOS·Windows 모두 됨)
 // 먼저 `npx vite build` 가 되어 있어야 한다.
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { startPreview } from './vite.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -15,17 +16,13 @@ const OUT = path.resolve(root, opt('--out', 'docs/reboot/shots/exp'));
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
 const shots = argv.filter((a) => /^[a-z0-9_]+=/.test(a)).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]);
 const PORT = 5176;
-const BASE = `http://localhost:${PORT}/`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'ignore' });
+const server = await startPreview(root, PORT);
+const BASE = server.url;
 let browser;
 let failed = false;
 try {
-  for (let k = 0; k < 100; k++) {
-    try { if ((await fetch(BASE)).ok) break; } catch { /* 아직 */ }
-    await sleep(150);
-  }
   const launch = { headless: true, args: ['--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist'] };
   if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH; else launch.channel = 'chrome';
   browser = await puppeteer.launch(launch);
@@ -51,6 +48,6 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
+  await server.close();
 }
 process.exit(failed ? 1 : 0);

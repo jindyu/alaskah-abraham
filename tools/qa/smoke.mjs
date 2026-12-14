@@ -1,11 +1,11 @@
 // 스모크 검사: 빌드 → 미리보기 서버 → 헤드리스 크롬으로 무대가 뜨는지 확인하고 스크린샷을 남긴다.
 //   node tools/qa/smoke.mjs [--stage test_dunes] [--out docs/reboot/shots/stage0] [--report docs/reboot/reports/stage0_smoke.json] [--no-build]
 // 크롬 위치: 환경 변수 CHROME_PATH, 없으면 설치된 Chrome 채널.
-import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { buildApp, startPreview } from './vite.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
@@ -14,7 +14,6 @@ const STAGE = opt('--stage', 'test_dunes');
 const OUT = path.join(root, opt('--out', 'docs/reboot/shots/stage0'));
 const REPORT = path.join(root, opt('--report', 'docs/reboot/reports/stage0_smoke.json'));
 const PORT = 5175;
-const BASE = `http://localhost:${PORT}/`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const DEVICES = {
@@ -25,28 +24,17 @@ const TIMES = ['afternoon', 'dusk'];
 
 if (!argv.includes('--no-build')) {
   console.log('[smoke] vite build');
-  const b = spawnSync('npx', ['vite', 'build'], { cwd: root, encoding: 'utf8' });
-  if (b.status !== 0) {
-    console.error(b.stdout, b.stderr);
+  try {
+    await buildApp(root);
+  } catch (e) {
+    console.error('[smoke] build failed', e);
     process.exit(1);
   }
 }
 
 console.log('[smoke] preview server');
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
-let serverLog = '';
-server.stdout.on('data', (d) => (serverLog += d));
-server.stderr.on('data', (d) => (serverLog += d));
-
-async function waitServer() {
-  for (let k = 0; k < 100; k++) {
-    try {
-      if ((await fetch(BASE)).ok) return;
-    } catch { /* 아직 안 뜸 */ }
-    await sleep(150);
-  }
-  throw new Error(`preview server did not start:\n${serverLog}`);
-}
+const server = await startPreview(root, PORT);
+const BASE = server.url;
 
 async function waitState(page, timeout = 30000) {
   const t0 = Date.now();
@@ -62,7 +50,6 @@ const results = [];
 let browser;
 let failed = false;
 try {
-  await waitServer();
   const launch = { headless: true, args: ['--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist'] };
   if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
   else launch.channel = 'chrome';
@@ -109,7 +96,7 @@ try {
       if (unexpected.length) problems.push(`console errors: ${unexpected.join(' | ')}`);
     }
     if (problems.length) failed = true;
-    results.push({ case: name, url, gpu, ok: problems.length === 0, problems, state: s, screenshot: path.relative(root, shot) });
+    results.push({ case: name, url, gpu, ok: problems.length === 0, problems, state: s, screenshot: path.relative(root, shot).split(path.sep).join('/') });
     console.log(`[smoke] ${name}: ${problems.length ? 'FAIL ' + problems.join('; ') : 'ok'}`
       + (s?.ready ? ` — fps ${s.fps}, tris ${s.triangles}, calls ${s.drawCalls}, terrain ${s.terrainMs.toFixed(0)}ms, load ${s.loadMs.toFixed(0)}ms` : ''));
     await page.close();
@@ -119,10 +106,10 @@ try {
   console.error('[smoke]', e);
 } finally {
   await browser?.close();
-  server.kill();
+  await server.close();
 }
 
 mkdirSync(path.dirname(REPORT), { recursive: true });
 writeFileSync(REPORT, JSON.stringify({ at: new Date().toISOString(), stage: STAGE, ok: !failed, results }, null, 2) + '\n');
-console.log(`[smoke] ${failed ? 'FAILED' : 'OK'} — report ${path.relative(root, REPORT)}`);
+console.log(`[smoke] ${failed ? 'FAILED' : 'OK'} — report ${path.relative(root, REPORT).split(path.sep).join('/')}`);
 process.exit(failed ? 1 : 0);

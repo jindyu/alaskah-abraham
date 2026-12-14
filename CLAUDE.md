@@ -21,14 +21,9 @@ This file is the authoritative guidance for all coding agents working in this re
 
 Current stage: **1** (`docs/reboot/plans/stage1.md`).
 
-## Setting up a new machine
+## Setting up a new machine (Windows · macOS)
 
-1. `npm ci`, then `npm run build` (type check + tests + build).
-2. Chrome (or `CHROME_PATH`) for QA screenshots: `npm run qa:smoke`, `npm run qa:storyboard`.
-3. Python 3 + Pillow (and a Korean font; `KO_FONT` if not found) for `qa:storyboard`.
-4. Blender 4.x only to rebuild stages (`BLENDER_PATH` if not at the macOS default). Exported stage data in `public/stages/` is committed, so the game and QA run without Blender.
-5. Local-only folders are not in git and are re-made by tools: `docs/reboot/shots/` (`qa:smoke`, `qa:storyboard`, `tools/qa/shots.mjs`), `art/stages/*.blend` (`stage:make`).
-6. Optional, for reading old code as a checklist: `git clone https://github.com/jindyu/alaskah-abraham-legacy ../alaskah-abraham-legacy`.
+Follow [`docs/SETUP.md`](docs/SETUP.md): Node 24+, Chrome, Python 3 + Pillow (storyboards only), Blender 4.x (rebuilding stages only); `npm ci`, then `npm run build`, `npm run qa:smoke`. Local-only folders (`docs/reboot/shots/`, `art/stages/*.blend`) are not in git and are re-made by the tools. Tools must keep working on both Windows and macOS: no shell-only syntax in `tools/`, spawn `process.execPath` instead of `npx`, build paths with `path`.
 
 ## Process
 
