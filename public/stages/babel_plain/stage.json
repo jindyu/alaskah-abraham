@@ -1,0 +1,42 @@
+{
+  "id": "babel_plain",
+  "version": 0,
+  "terrain": {
+    "size": [
+      400.0,
+      400.0
+    ],
+    "grid": [
+      201,
+      201
+    ],
+    "splatGrid": [
+      801,
+      801
+    ],
+    "height": {
+      "file": "height.u16",
+      "min": -3.622,
+      "max": 0.5173
+    },
+    "splat": "splat.u8",
+    "mask": "mask.u8",
+    "palette": {
+      "sand": "#c8b38c",
+      "dirt": "#9a7856",
+      "grass": "#7f8a4c",
+      "rock": "#a07a58"
+    },
+    "jitter": 0.3,
+    "seed": 33
+  },
+  "props": "props.glb",
+  "sun": {
+    "dir": [
+      0.6,
+      -0.28,
+      0.75
+    ],
+    "time": "dusk"
+  }
+}

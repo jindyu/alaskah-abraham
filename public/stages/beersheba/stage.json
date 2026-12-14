@@ -1,0 +1,42 @@
+{
+  "id": "beersheba",
+  "version": 0,
+  "terrain": {
+    "size": [
+      256.0,
+      256.0
+    ],
+    "grid": [
+      129,
+      129
+    ],
+    "splatGrid": [
+      513,
+      513
+    ],
+    "height": {
+      "file": "height.u16",
+      "min": -5.2193,
+      "max": 11.6514
+    },
+    "splat": "splat.u8",
+    "mask": "mask.u8",
+    "palette": {
+      "sand": "#cfb48b",
+      "dirt": "#9d7b57",
+      "grass": "#8a9157",
+      "rock": "#857669"
+    },
+    "jitter": 0.3,
+    "seed": 21
+  },
+  "props": "props.glb",
+  "sun": {
+    "dir": [
+      0.4,
+      -0.6,
+      0.5
+    ],
+    "time": "night"
+  }
+}

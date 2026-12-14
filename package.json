@@ -1,0 +1,27 @@
+{
+  "name": "alaskah-abraham",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json && vitest run && vite build",
+    "preview": "vite preview --port 5174",
+    "test": "vitest run",
+    "stage:make-test": "node tools/blender/run.mjs make_test_dunes",
+    "stage:make": "node tools/blender/run.mjs make",
+    "stage:export": "node tools/blender/run.mjs export",
+    "stage:check": "node --no-warnings tools/stages/check-stage.mjs",
+    "qa:smoke": "node tools/qa/smoke.mjs"
+  },
+  "dependencies": {
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/three": "^0.186.0",
+    "puppeteer-core": "^24.0.0",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

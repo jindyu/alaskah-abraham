@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+__pycache__/
+
+# Blender 자동 백업
+*.blend1
+
+# 스크린샷·콘티·QA 이미지는 로컬 전용 (R18): 도구로 언제든 다시 찍는다
+docs/reboot/shots/
+docs/reboot/reports/*_smoke.json
+
+# 스크립트(tools/blender/)가 만드는 .blend 는 로컬 전용 (R18). 손으로 칠한 원본이 생기면 !art/stages/<id>.blend 로 넣는다
+art/stages/*.blend
