@@ -1,5 +1,6 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, MeshToonMaterial, Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { sharedRamp } from '../src/world/render/ramp.ts';
 import { buildStage } from '../src/world/stage/stageLoader.ts';
 import { testField, toU16, validManifest } from './helpers.ts';
 
@@ -47,6 +48,21 @@ describe('buildStage', () => {
     st.dispose();
     expect(spies.length).toBeGreaterThan(1);
     for (const s of spies) expect(s).toHaveBeenCalledTimes(1);
+  });
+
+  it('소품 재질은 툰으로 바뀌고, 해제해도 공용 계단 텍스처는 남는다', () => {
+    const { m, buffers } = data();
+    const st = buildStage(m, buffers, props());
+    const mats: unknown[] = [];
+    st.root.traverse((o) => { if ((o as Mesh).isMesh) mats.push((o as Mesh).material); });
+    expect(mats.every((x) => x instanceof MeshToonMaterial)).toBe(true);
+    const ramp = sharedRamp('prop');
+    let disposed = 0;
+    const onDispose = () => { disposed++; };
+    ramp.addEventListener('dispose', onDispose);
+    st.dispose();
+    ramp.removeEventListener('dispose', onDispose);
+    expect(disposed).toBe(0);
   });
 
   it('높이 파일 크기가 틀리면 알린다', () => {

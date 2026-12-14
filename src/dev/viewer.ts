@@ -8,6 +8,10 @@ import { noteError } from '../core/diagnostics.ts';
 import { applyLighting, type StageLights } from '../world/stage/lighting.ts';
 import { findMarker, type Marker, type MarkerKind } from '../world/stage/markers.ts';
 import { fitVerticalFov, shotFovFromProps } from '../world/camera/shotFov.ts';
+import { gradeOrDefault } from '../world/render/grades.ts';
+import { PostPipeline } from '../world/render/post.ts';
+import { createSky } from '../world/render/sky.ts';
+import { setRim } from '../world/render/toon.ts';
 import { loadStage, type LoadedStage } from '../world/stage/stageLoader.ts';
 
 /**
@@ -16,12 +20,18 @@ import { loadStage, type LoadedStage } from '../world/stage/stageLoader.ts';
  *   &shot=<id>  무대의 구도 마커 cam_<id> 로 본다 (세로 화면이면 cam_<id>_p 가 있으면 그것). 숫자 키 1~9 로 구도 전환
  *   &clean=1    HUD·마커 기둥·탐침을 숨긴다 (콘티·비교 촬영용)
  *   &cam=near   출발점 뒤 가까이 (사람 눈높이에 가까운 구도로 비교할 때)
+ *   &grade=present|tent  색 등급 (기본 present)  ·  &bloom=1 블룸 켜기  ·  &post=0 후처리 끄기(비교용)
+ *   &time=night 도 있다 (등불은 무대 마커 light=lamp 에서)
  */
 export interface ViewerState {
   ready: boolean;
   error: string | null;
   stageId: string;
   time: string;
+  /** 색 등급 이름, 블룸·후처리 켜짐 */
+  grade: string;
+  bloom: boolean;
+  post: boolean;
   /** 지금 보는 구도 id (없으면 '') */
   shot: string;
   fps: number;
@@ -50,8 +60,10 @@ export function startViewer(container: HTMLElement): ViewerState {
   let shotId = q.get('shot');
   let shot: Marker | null = null;
   let shotFov = 45;
+  const [gradeName, grade] = gradeOrDefault(q.get('grade'));
   const state: ViewerState = {
     ready: false, error: null, stageId, time: q.get('time') ?? '', shot: shotId ?? '', fps: 0, frames: 0,
+    grade: gradeName, bloom: q.get('bloom') === '1', post: q.get('post') !== '0',
     triangles: 0, drawCalls: 0, terrainMs: 0, loadMs: 0, terrainTriangles: 0, chunks: 0, markers: [], probeGap: 0,
   };
 
@@ -61,8 +73,14 @@ export function startViewer(container: HTMLElement): ViewerState {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
+  const post = new PostPipeline(renderer);
+  post.enabled = state.post;
+  post.bloom = state.bloom;
+  post.setGrade(grade);
 
   const scene = new Scene();
+  const sky = createSky();
+  scene.add(sky.mesh);
   const camera = new PerspectiveCamera(45, 1, 0.15, 3500);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -79,6 +97,7 @@ export function startViewer(container: HTMLElement): ViewerState {
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
     renderer.setSize(w, h);
+    post.setSize();
     camera.aspect = w / h;
     if (shot) camera.fov = fitVerticalFov(shotFov, camera.aspect);
     camera.updateProjectionMatrix();
@@ -106,7 +125,8 @@ export function startViewer(container: HTMLElement): ViewerState {
       probe.position.set(px, ground + 0.9, pz);
       state.probeGap = probe.position.y - 0.9 - ground;
     }
-    renderer.render(scene, camera);
+    sky.follow(camera);
+    post.render(scene, camera);
     state.frames++;
     fpsFrames++;
     fpsTime += dt;
@@ -115,12 +135,12 @@ export function startViewer(container: HTMLElement): ViewerState {
       fpsFrames = 0;
       fpsTime = 0;
     }
-    state.triangles = renderer.info.render.triangles;
-    state.drawCalls = renderer.info.render.calls;
+    state.triangles = post.stats.triangles;
+    state.drawCalls = post.stats.calls;
     hudTime += dt;
     if (hudTime >= 0.5) {
       hudTime = 0;
-      hud.textContent = `${state.stageId} · ${state.time}${state.shot ? ` · ${state.shot}` : ''}\nfps ${state.fps}  tris ${state.triangles}  calls ${state.drawCalls}\n`
+      hud.textContent = `${state.stageId} · ${state.time} · ${state.post ? state.grade : 'no post'}${state.bloom ? ' + bloom' : ''}${state.shot ? ` · ${state.shot}` : ''}\nfps ${state.fps}  tris ${state.triangles}  calls ${state.drawCalls}\n`
         + `terrain ${state.terrainMs.toFixed(0)}ms (${state.terrainTriangles} tris, ${state.chunks} chunks)  load ${state.loadMs.toFixed(0)}ms`;
     }
   }, undefined, (n) => fail(new Error(`render loop stopped after ${n} consecutive failures`)));
@@ -138,6 +158,11 @@ export function startViewer(container: HTMLElement): ViewerState {
       scene.add(s.root);
       lights = applyLighting(scene, s.manifest, state.time || s.manifest.sun.time, s.markers);
       state.time = lights.time;
+      sky.set({
+        zenith: lights.preset.zenith, horizon: lights.preset.fog, glowColor: lights.preset.glowColor,
+        glow: lights.preset.glow, glowTightness: lights.preset.glowTightness,
+      }, lights.sunDir);
+      setRim(lights.preset.rimColor, lights.preset.rimStrength);
       Object.assign(state, {
         terrainMs: s.stats.terrainMs, loadMs: s.stats.loadMs,
         terrainTriangles: s.stats.terrainTriangles, chunks: s.stats.chunks,

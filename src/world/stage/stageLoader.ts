@@ -1,4 +1,5 @@
-import { Group, Mesh, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
+import { Group, Mesh, type BufferGeometry, type Material, type MeshToonMaterial, type Object3D, type Texture } from 'three';
+import { toonFromStandard } from '../render/toon.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { heightfieldFromU16 } from '../terrain/heightfield.ts';
 import { paletteFromHex } from '../terrain/terrainColor.ts';
@@ -67,12 +68,18 @@ export function buildStage(
 
   let markers: Marker[] = [];
   if (props) {
+    // glTF 재질(MeshStandardMaterial) → 공용 툰 재질 (D1-2). 같은 원본은 같은 툰 재질로.
+    const toon = new Map<Material, MeshToonMaterial>();
     props.traverse((o) => {
-      if ((o as Mesh).isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map((m) => toonFromStandard(m, toon))
+        : toonFromStandard(mesh.material, toon);
     });
+    for (const src of toon.keys()) src.dispose(); // 텍스처는 툰 재질이 이어 쓴다
     root.add(props);
     const scan = collectMarkers(props);
     if (scan.errors.length) throw new Error(`stage '${manifest.id}' markers:\n${scan.errors.join('\n')}`);
@@ -149,7 +156,10 @@ function disposeTree(root: Object3D): void {
     else mats.add(mm);
   });
   for (const mat of mats) {
-    for (const v of Object.values(mat)) if (v && (v as Texture).isTexture) texs.add(v as Texture);
+    for (const v of Object.values(mat)) {
+      // 공용 텍스처(계단 텍스처 등, userData.shared)는 무대가 바뀌어도 남긴다
+      if (v && (v as Texture).isTexture && !(v as Texture).userData.shared) texs.add(v as Texture);
+    }
   }
   for (const g of geos) g.dispose();
   for (const t of texs) t.dispose();

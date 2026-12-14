@@ -1,4 +1,5 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RGBAFormat, UnsignedByteType } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshToonMaterial, RGBAFormat, UnsignedByteType } from 'three';
+import { sharedRamp } from '../render/ramp.ts';
 import type { TerrainPalette } from './terrainColor.ts';
 import type { ByteMap } from './terrainMesh.ts';
 
@@ -7,6 +8,7 @@ import type { ByteMap } from './terrainMesh.ts';
  *  - 땅 종류 지도(splat)를 텍스처로 올려 픽셀마다 읽는다 → 길·풀밭 경계 해상도가 삼각형 크기와 무관.
  *  - 경계는 값 노이즈로 흔든 뒤 날카롭게(sharp) 해서, 번지지 않고 손으로 칠한 듯한 가장자리를 만든다.
  *  - 면 단위로 남기는 것: 면 법선(각진 음영), 경사 바위(`rock` 속성), 명도 흔들기(정점 색).
+ *  - 음영은 툰 계단 (D1-2). 지형용 계단은 소품보다 대비가 낮다 (TERRAIN_RAMP).
  */
 export interface TerrainMaterialOptions {
   /** 경계 날카로움 (지수). 1 = 그대로 섞기, 클수록 또렷 */
@@ -20,7 +22,7 @@ const ALL_SAND: ByteMap = { nx: 2, nz: 2, data: new Uint8Array([255, 0, 0, 0, 25
 
 export function createTerrainMaterial(
   splatOrNull: ByteMap | null, palette: TerrainPalette, sizeX: number, sizeZ: number, opts: TerrainMaterialOptions = {},
-): MeshLambertMaterial {
+): MeshToonMaterial {
   const splat = splatOrNull ?? { ...ALL_SAND, data: ALL_SAND.data.slice() };
   const tex = new DataTexture(splat.data, splat.nx, splat.nz, RGBAFormat, UnsignedByteType);
   tex.magFilter = LinearFilter;
@@ -31,7 +33,7 @@ export function createTerrainMaterial(
 
   // 표본 (i, j) 는 x = -sx/2 + i·dx — 텍셀 중심에 맞춘다: u = x·(w-1)/(sx·w) + 0.5
   const uv = splatUvScale(splat.nx, splat.nz, sizeX, sizeZ);
-  const mat = new MeshLambertMaterial({ vertexColors: true });
+  const mat = new MeshToonMaterial({ vertexColors: true, gradientMap: sharedRamp('terrain') });
   mat.userData.splatTexture = tex;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSplat = { value: tex };
@@ -70,12 +72,12 @@ vec3 tc = uSand * w.x + uDirt * w.y + uGrass * w.z + uRock * w.w;
 tc = mix(tc, uRock, vRock);
 diffuseColor.rgb *= tc * vColor.rgb;`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-v0';
+  mat.customProgramCacheKey = () => 'terrain-splat-toon-v1';
   return mat;
 }
 
 /** 재질과 그 텍스처를 해제한다. */
-export function disposeTerrainMaterial(mat: MeshLambertMaterial): void {
+export function disposeTerrainMaterial(mat: MeshToonMaterial): void {
   (mat.userData.splatTexture as DataTexture | undefined)?.dispose();
   mat.dispose();
 }

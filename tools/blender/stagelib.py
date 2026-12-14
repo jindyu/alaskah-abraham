@@ -41,8 +41,8 @@ def collection(name):
     return col
 
 
-def material(name, rgb):
-    """단색 재질 (회색 상자 단계). glTF 로 나갈 때 baseColor 만 쓰인다."""
+def material(name, rgb, emit=0.0):
+    """단색 재질 (회색 상자 단계). glTF 로는 baseColor (+ emit > 0 이면 발광색 = rgb·emit) 가 나간다."""
     mat = bpy.data.materials.get(name)
     if mat:
         return mat
@@ -52,6 +52,11 @@ def material(name, rgb):
     bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
     bsdf.inputs["Roughness"].default_value = 1.0
     mat.diffuse_color = (*rgb, 1.0)
+    if emit > 0:
+        # Blender 4.0+ 는 "Emission Color", 그 전은 "Emission"
+        col = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+        col.default_value = (*rgb, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = emit
     return mat
 
 

@@ -75,7 +75,7 @@ def main():
     wood = L.material("wood", (0.36, 0.25, 0.16))
     clay = L.material("clay", (0.66, 0.44, 0.29))
     stone = L.material("stone", (0.55, 0.50, 0.44))
-    lamp = L.material("lamp_flame", (1.0, 0.62, 0.22))
+    lamp = L.material("lamp_flame", (1.0, 0.62, 0.22), emit=1.0)
     esau_m = L.material("esau_robe", (0.58, 0.28, 0.16))
     abraham_m = L.material("abraham_robe", (0.86, 0.84, 0.78))
     skin = L.material("skin", (0.72, 0.52, 0.38))

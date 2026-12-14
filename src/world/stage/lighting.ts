@@ -3,8 +3,8 @@ import type { Marker } from './markers.ts';
 import type { StageManifest } from './stageManifest.ts';
 
 /**
- * 단계 0 의 빛: 해 1개(그림자) + 반구광 + 안개. 툰 셰이딩·색 등급은 단계 1.
- * 시간 프리셋 두 개만 둔다 — 아름다움이 아니라 '바뀌는지'를 보는 용도.
+ * 빛: 해 1개(그림자) + 반구광 + 안개 + 마커의 등불. 시간대 프리셋이 하늘(돔)·림 색도 함께 정한다 (단계 1-2).
+ * 안개 색 = 하늘의 지평선 색 → 지형 끝이 하늘에 녹는다.
  */
 export interface TimePreset {
   sunColor: string;
@@ -14,9 +14,19 @@ export interface TimePreset {
   sky: string;
   ground: string;
   hemiIntensity: number;
+  /** 안개 색 = 하늘 지평선 색 */
   fog: string;
   fogNear: number;
   fogFar: number;
+  /** 하늘 꼭대기 색 */
+  zenith: string;
+  /** 해(밤에는 달) 둘레 빛: 색·세기·또렷함 */
+  glowColor: string;
+  glow: number;
+  glowTightness: number;
+  /** 툰 재질 가장자리 빛 */
+  rimColor: string;
+  rimStrength: number;
 }
 
 export const TIME_PRESETS: Record<string, TimePreset> = {
@@ -24,28 +34,38 @@ export const TIME_PRESETS: Record<string, TimePreset> = {
     sunColor: '#fff4e0', sunIntensity: 2.4, sunDir: null,
     sky: '#bcd3ea', ground: '#b89870', hemiIntensity: 1.1,
     fog: '#cdd9e3', fogNear: 140, fogFar: 460,
+    zenith: '#7ea6d4', glowColor: '#fff1d6', glow: 0.25, glowTightness: 6,
+    rimColor: '#fff4e0', rimStrength: 0.15,
   },
   dusk: {
     sunColor: '#ffb070', sunIntensity: 2.0, sunDir: [-0.85, -0.28, -0.35],
     sky: '#8f86b2', ground: '#6e4c3a', hemiIntensity: 0.75,
     fog: '#d8a184', fogNear: 110, fogFar: 420,
+    zenith: '#6a679e', glowColor: '#ffb070', glow: 0.9, glowTightness: 5,
+    rimColor: '#ffb070', rimStrength: 0.55,
   },
-  // 밤: '해'는 달빛 (단계 1 콘티용 초안, 1-2 에서 다듬는다)
+  // 밤: '해'는 달빛. 장막 안은 마커의 등불이 밝힌다
   night: {
-    sunColor: '#9db2dd', sunIntensity: 0.4, sunDir: [0.4, -0.6, 0.5],
+    sunColor: '#9db2dd', sunIntensity: 0.75, sunDir: [0.4, -0.6, 0.5],
     sky: '#1d2540', ground: '#231d1a', hemiIntensity: 0.5,
     fog: '#121829', fogNear: 50, fogFar: 260,
+    zenith: '#070b19', glowColor: '#9db2dd', glow: 0.3, glowTightness: 40,
+    rimColor: '#9db2dd', rimStrength: 0.12,
   },
 };
 
 /** 등불: 마커 사용자 속성 light = "lamp" 인 곳에 점광원. 그림자는 첫 등불 하나만 (D1-3·모바일 예산). */
-export const LAMP = { color: '#ffae5a', intensity: 6, distance: 14, decay: 2, shadowMap: 512 };
+export const LAMP = { color: '#ffae5a', intensity: 3.2, distance: 14, decay: 2, shadowMap: 512 };
 
 export interface StageLights {
   sun: DirectionalLight;
   hemi: HemisphereLight;
   lamps: PointLight[];
   time: string;
+  /** 쓰인 프리셋 (하늘·림을 맞출 때) */
+  preset: TimePreset;
+  /** 해(달) 빛이 나아가는 방향, 단위 벡터 */
+  sunDir: Vector3;
   dispose(): void;
 }
 
@@ -91,7 +111,7 @@ export function applyLighting(
   scene.fog = new Fog(p.fog, p.fogNear, p.fogFar);
 
   return {
-    sun, hemi, lamps, time: resolved,
+    sun, hemi, lamps, time: resolved, preset: p, sunDir: dir,
     dispose() {
       sun.shadow.map?.dispose();
       sun.dispose();

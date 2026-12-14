@@ -9,10 +9,11 @@ import { buildApp } from './vite.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RAW = 'docs/reboot/shots/stage1/storyboard_raw';
+// [세로 이름, 가로 이름, 무대, 구도(+ 추가 인자)] — 장면 A 는 장막 색 등급
 const SHOTS = [
-  ['a1', 'a1_tent_close', 'beersheba', 'tent_close'],
-  ['a2', 'a2_tent_mid', 'beersheba', 'tent_mid'],
-  ['a3', 'a3_camp_wide', 'beersheba', 'camp_wide'],
+  ['a1', 'a1_tent_close', 'beersheba', 'tent_close&grade=tent'],
+  ['a2', 'a2_tent_mid', 'beersheba', 'tent_mid&grade=tent'],
+  ['a3', 'a3_camp_wide', 'beersheba', 'camp_wide&grade=tent'],
   ['b1', 'b1_base_wide', 'babel_plain', 'base_wide'],
   ['b2', 'b2_base_mid', 'babel_plain', 'base_mid'],
   ['b3', 'b3_river_far', 'babel_plain', 'river_far'],
