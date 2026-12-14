@@ -1,8 +1,24 @@
 # 단계 1 계획 — 아트 테스트 (디오라마 두 장면)
 
-> 상태: **승인됨 (2026-12-14), 진행 중** · 작성 2026-12-14
+> 상태: **승인됨 (2026-12-14), 진행 중 — 1-1 콘티 끝, 사용자 확인 대기** · 작성 2026-12-14
 > 앞 단계: [단계 0 보고서](../reports/stage0.md) · 반영한 결정: R16(지형은 텍스처로 칠함), R17(디오라마 + 지점 이동)
 > 진행 방식(R11): 이 계획 승인 → 진행(중간에 콘티 확인 1회) → 결과 평가 → 그 평가를 반영해 단계 2 계획.
+
+## 0. 진행 상황 (이어서 할 사람은 여기부터)
+
+| 작업 | 상태 | 메모 |
+|---|---|---|
+| 1-1 콘티 | **끝 (2026-12-14), 사용자 확인 대기** | 판 2장은 로컬 전용이라 `npm run qa:storyboard`로 다시 만들어 보여 준다 → `docs/reboot/shots/stage1/storyboard_A.png`, `storyboard_B.png` |
+| 1-2 ~ 1-8 | 시작 전 | 사용자가 콘티를 확인한 뒤 1-2(렌더 양식)부터 |
+
+1-1에서 한 일:
+- 무대 두 개를 스크립트로 세움: `tools/blender/stages/beersheba.py`(장면 A, 밤), `babel_plain.py`(장면 B, 해질녘). 공용 도우미 `tools/blender/stagelib.py`. 만들기 `npm run stage:make -- <id>` → 내보내기 `stage:export` → 검사 `stage:check`.
+- 구도 마커 6개(`cam_tent_close`·`cam_tent_mid`·`cam_camp_wide`, `cam_base_wide`·`cam_base_mid`·`cam_river_far`), 마커 속성 `fov`. 뷰어 `?stage=<id>&shot=<id>&clean=1`, 숫자 키로 구도 전환.
+- 세로 화면은 가로 시야를 지키도록 세로 시야를 넓힘(`src/world/camera/shotFov.ts`, 최대 100°). `cam_<id>_p`가 있으면 세로 전용 구도.
+- 임시 `night` 시간 프리셋과 등불 점광원(마커 속성 `light = "lamp"`, 그림자는 첫 등불만) — 1-2에서 다듬는다.
+- 고친 버그: 뷰어의 궤도 조작 각도 제한이 올려다보는 구도를 비틀었다 → 구도 모드에서는 궤도 조작을 끈다.
+
+사용자와 이야기했지만 아직 정하지 않은 것: 긴 여정의 처리(README 열린 결정 O9).
 
 ## 1. 목표
 

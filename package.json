@@ -12,7 +12,8 @@
     "stage:make": "node tools/blender/run.mjs make",
     "stage:export": "node tools/blender/run.mjs export",
     "stage:check": "node --no-warnings tools/stages/check-stage.mjs",
-    "qa:smoke": "node tools/qa/smoke.mjs"
+    "qa:smoke": "node tools/qa/smoke.mjs",
+    "qa:storyboard": "node tools/qa/storyboard.mjs"
   },
   "dependencies": {
     "three": "^0.186.1"

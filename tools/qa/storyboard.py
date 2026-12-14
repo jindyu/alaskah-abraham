@@ -1,15 +1,31 @@
 # 콘티 판 만들기 (단계 1-1): 구도 3장(가로) + 세로 썸네일 + 메모 + 팔레트
-#   python3 tools/qa/storyboard.py "$PWD"   (먼저 tools/qa/shots.mjs 로 storyboard_raw 를 찍는다, Pillow 필요)
+#   보통은 `npm run qa:storyboard` (촬영까지 한 번에). 이 파일만: python3 tools/qa/storyboard.py <저장소 경로>
+#   Pillow 와 한글 글꼴이 필요하다 (macOS·Windows 기본 글꼴, 리눅스는 Noto Sans CJK). 다른 글꼴: 환경 변수 KO_FONT
+import os
 import sys
 from PIL import Image, ImageDraw, ImageFont
 root = sys.argv[1]
 RAW = root + "/docs/reboot/shots/stage1/storyboard_raw/"
 OUT = root + "/docs/reboot/shots/stage1/"
-FONT = "/System/Library/Fonts/AppleSDGothicNeo.ttc"
-f_title = ImageFont.truetype(FONT, 34, index=6)
-f_head = ImageFont.truetype(FONT, 24, index=6)
-f_body = ImageFont.truetype(FONT, 19, index=0)
-f_small = ImageFont.truetype(FONT, 16, index=0)
+# (경로, 굵은 글꼴 index 또는 경로, 보통 글꼴 index 또는 경로)
+FONTS = [
+    ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 6, 0),
+    ("C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/malgunbd.ttf", "C:/Windows/Fonts/malgun.ttf"),
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 1, 1),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 1, 1),
+]
+if os.environ.get("KO_FONT"):
+    FONTS.insert(0, (os.environ["KO_FONT"], os.environ["KO_FONT"], os.environ["KO_FONT"]))
+def font(kind, size):
+    for path, bold, regular in FONTS:
+        if os.path.exists(path):
+            v = bold if kind == "bold" else regular
+            return ImageFont.truetype(v, size) if isinstance(v, str) else ImageFont.truetype(path, size, index=v)
+    sys.exit("한글 글꼴을 찾지 못했다: 환경 변수 KO_FONT 에 .ttf/.otf 경로를 준다")
+f_title = font("bold", 34)
+f_head = font("bold", 24)
+f_body = font("regular", 19)
+f_small = font("regular", 16)
 
 SHEETS = {
   "A": dict(

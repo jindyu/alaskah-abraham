@@ -17,7 +17,18 @@ This file is the authoritative guidance for all coding agents working in this re
 |---|---|
 | `docs/reboot/README.md` | Decision log (R1…), open decisions, document map |
 | `docs/reboot/01_요구사항.md` … `06_개발_순서.md` | Requirements, story, devices & systems, scene flow, art & tech, development order |
-| `docs/reboot/plans/stage<N>.md` | **The approved plan for the current stage. Work only inside it.** |
+| `docs/reboot/plans/stage<N>.md` | **The approved plan for the current stage. Work only inside it.** Its section "0. 진행 상황" says where work stopped and what comes next. |
+
+Current stage: **1** (`docs/reboot/plans/stage1.md`).
+
+## Setting up a new machine
+
+1. `npm ci`, then `npm run build` (type check + tests + build).
+2. Chrome (or `CHROME_PATH`) for QA screenshots: `npm run qa:smoke`, `npm run qa:storyboard`.
+3. Python 3 + Pillow (and a Korean font; `KO_FONT` if not found) for `qa:storyboard`.
+4. Blender 4.x only to rebuild stages (`BLENDER_PATH` if not at the macOS default). Exported stage data in `public/stages/` is committed, so the game and QA run without Blender.
+5. Local-only folders are not in git and are re-made by tools: `docs/reboot/shots/` (`qa:smoke`, `qa:storyboard`, `tools/qa/shots.mjs`), `art/stages/*.blend` (`stage:make`).
+6. Optional, for reading old code as a checklist: `git clone https://github.com/jindyu/alaskah-abraham-legacy ../alaskah-abraham-legacy`.
 
 ## Process
 
