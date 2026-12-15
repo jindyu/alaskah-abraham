@@ -16,8 +16,8 @@
     ],
     "height": {
       "file": "height.u16",
-      "min": -5.2193,
-      "max": 11.6514
+      "min": -5.2192,
+      "max": 17.1344
     },
     "splat": "splat.u8",
     "mask": "mask.u8",

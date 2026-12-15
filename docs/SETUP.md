@@ -2,7 +2,7 @@
 
 이 저장소를 새 컴퓨터에 받아서 이어 작업하는 방법. Windows와 macOS 둘 다 같은 명령으로 돌아가게 만들어 두었다.
 
-> 검증 상태 (2026-12-14): macOS에서 전부 실행해 확인했다. Windows는 코드를 Windows 기준으로 점검해 고쳤지만 **아직 실제로 돌려 보지 않았다.** 처음 받은 뒤 [5. 첫 확인](#5-첫-확인)을 돌려 보고, 막히는 곳이 있으면 오류 메시지를 그대로 Claude에게 보여 주면 된다.
+> 검증 상태: macOS에서 전부 실행해 확인했다 (2026-12-14). **Windows 11에서도 [5. 첫 확인](#5-첫-확인) 넷과 `stage:make`·`stage:export`를 실제로 돌려 통과했다 (2026-12-15, Node 26, Python 3.10, 휴대용 Blender 4.0.2).** 막히는 곳이 있으면 오류 메시지를 그대로 Claude에게 보여 주면 된다.
 
 ## 1. 필요한 것
 
@@ -27,6 +27,7 @@ py -3 -m pip install pillow
 
 - 설치 뒤 **PowerShell 창을 새로 연다** (PATH 반영).
 - `python`을 치면 Microsoft Store가 열리는 경우: 위처럼 `py -3`를 쓰면 된다. 도구도 `py -3`를 먼저 찾는다.
+- `winget`이 없는 PC: Blender는 휴대용 압축본(`https://download.blender.org/release/Blender4.0/blender-4.0.2-windows-x64.zip`)을 풀어 쓰면 된다.
 - Blender를 기본 위치(`C:\Program Files\Blender Foundation\…`)가 아닌 곳(Steam, 휴대용 압축본 등)에 깔았으면 경로를 알려 준다:
   ```powershell
   setx BLENDER_PATH "D:\Tools\Blender\blender.exe"   # 새 창부터 적용

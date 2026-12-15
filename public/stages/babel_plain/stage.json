@@ -17,13 +17,13 @@
     "height": {
       "file": "height.u16",
       "min": -3.622,
-      "max": 0.5173
+      "max": 8.714
     },
     "splat": "splat.u8",
     "mask": "mask.u8",
     "palette": {
       "sand": "#c8b38c",
-      "dirt": "#9a7856",
+      "dirt": "#6f5640",
       "grass": "#7f8a4c",
       "rock": "#a07a58"
     },

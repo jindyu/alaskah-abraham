@@ -1,4 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshToonMaterial, RGBAFormat, UnsignedByteType } from 'three';
+import { sharedDetailTiles } from './detailTiles.ts';
 import { sharedRamp } from '../render/ramp.ts';
 import type { TerrainPalette } from './terrainColor.ts';
 import type { ByteMap } from './terrainMesh.ts';
@@ -15,7 +16,16 @@ export interface TerrainMaterialOptions {
   sharpness?: number;
   /** 경계 흔들기 세기 (0..1) */
   edgeJitter?: number;
+  /** 세부 무늬 세기 (0 = 끔). 기본은 setTerrainDetailDefault 값 */
+  detail?: number;
 }
+
+/** 세부 무늬 기본 세기 (D1-9: 대비 낮게). 뷰어의 &detail=0 이 바꾼다 */
+export const DEFAULT_DETAIL_STRENGTH = 0.3;
+/** 무늬 한 칸의 실제 길이 (m) */
+export const DETAIL_TILE_METERS = 1.5;
+let detailDefault = DEFAULT_DETAIL_STRENGTH;
+export function setTerrainDetailDefault(v: number): void { detailDefault = v; }
 
 /** 땅 종류 지도가 없는 무대: 전부 모래 */
 const ALL_SAND: ByteMap = { nx: 2, nz: 2, data: new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]) };
@@ -34,6 +44,8 @@ export function createTerrainMaterial(
   // 표본 (i, j) 는 x = -sx/2 + i·dx — 텍셀 중심에 맞춘다: u = x·(w-1)/(sx·w) + 0.5
   const uv = splatUvScale(splat.nx, splat.nz, sizeX, sizeZ);
   const mat = new MeshToonMaterial({ vertexColors: true, gradientMap: sharedRamp('terrain') });
+  const detailStrength = { value: opts.detail ?? detailDefault };
+  mat.userData.detailStrength = detailStrength;
   mat.userData.splatTexture = tex;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSplat = { value: tex };
@@ -44,6 +56,9 @@ export function createTerrainMaterial(
     shader.uniforms.uRock = { value: palette.rock };
     shader.uniforms.uSharp = { value: opts.sharpness ?? 6 };
     shader.uniforms.uJitter = { value: opts.edgeJitter ?? 0.35 };
+    shader.uniforms.uDetail = { value: sharedDetailTiles() };
+    shader.uniforms.uDetailStrength = detailStrength;
+    shader.uniforms.uDetailScale = { value: 1 / DETAIL_TILE_METERS };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float rock;\nvarying float vRock;\nvarying vec2 vXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock;\nvXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -52,7 +67,8 @@ export function createTerrainMaterial(
 uniform sampler2D uSplat;
 uniform vec2 uUV;
 uniform vec3 uSand, uDirt, uGrass, uRock;
-uniform float uSharp, uJitter;
+uniform float uSharp, uJitter, uDetailStrength, uDetailScale;
+uniform sampler2D uDetail;
 varying float vRock;
 varying vec2 vXZ;
 float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -70,9 +86,13 @@ w = pow(max(w, 0.0), vec4(uSharp));
 w /= max(w.x + w.y + w.z + w.w, 1e-4);
 vec3 tc = uSand * w.x + uDirt * w.y + uGrass * w.z + uRock * w.w;
 tc = mix(tc, uRock, vRock);
+vec4 dw = mix(w, vec4(0.0, 0.0, 0.0, 1.0), vRock);
+float dn = dot(texture2D(uDetail, vXZ * uDetailScale), dw) - 0.5;
+float dFade = 1.0 - smoothstep(18.0, 60.0, length(vViewPosition));
+tc *= 1.0 + dn * uDetailStrength * 2.0 * dFade;
 diffuseColor.rgb *= tc * vColor.rgb;`);
   };
-  mat.customProgramCacheKey = () => 'terrain-splat-toon-v1';
+  mat.customProgramCacheKey = () => 'terrain-splat-toon-v2-detail';
   return mat;
 }
 

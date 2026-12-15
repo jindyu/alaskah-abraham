@@ -43,7 +43,7 @@ try {
     await page.screenshot({ path: path.join(OUT, `${name}.png`) });
     if (!s?.ready) failed = true;
     if (errs.length) { failed = true; console.log(errs.join('\n')); }
-    console.log(`[shots] ${name}: ${s?.ready ? `tris ${s.triangles}, terrain ${s.terrainMs.toFixed(0)}ms` : `FAIL ${s?.error ?? 'timeout'}`}`);
+    console.log(`[shots] ${name}: ${s?.ready ? `tris ${s.triangles}, calls ${s.drawCalls}, terrain ${s.terrainMs.toFixed(0)}ms` : `FAIL ${s?.error ?? 'timeout'}`}`);
     await page.close();
   }
 } finally {

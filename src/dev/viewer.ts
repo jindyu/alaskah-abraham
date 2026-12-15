@@ -9,9 +9,13 @@ import { applyLighting, type StageLights } from '../world/stage/lighting.ts';
 import { findMarker, type Marker, type MarkerKind } from '../world/stage/markers.ts';
 import { fitVerticalFov, shotFovFromProps } from '../world/camera/shotFov.ts';
 import { gradeOrDefault } from '../world/render/grades.ts';
+import { setTerrainDetailDefault } from '../world/terrain/terrainMaterial.ts';
+import { updateWater } from '../world/render/water.ts';
 import { PostPipeline } from '../world/render/post.ts';
 import { createSky } from '../world/render/sky.ts';
 import { setRim } from '../world/render/toon.ts';
+import { loadActor, type Actor } from '../world/actors/actorLoader.ts';
+import { placeActor, type ActorPlacement } from '../world/actors/placement.ts';
 import { loadStage, type LoadedStage } from '../world/stage/stageLoader.ts';
 
 /**
@@ -21,6 +25,9 @@ import { loadStage, type LoadedStage } from '../world/stage/stageLoader.ts';
  *   &clean=1    HUD·마커 기둥·탐침을 숨긴다 (콘티·비교 촬영용)
  *   &cam=near   출발점 뒤 가까이 (사람 눈높이에 가까운 구도로 비교할 때)
  *   &grade=present|tent  색 등급 (기본 present)  ·  &bloom=1 블룸 켜기  ·  &post=0 후처리 끄기(비교용)
+ *   &scatter=0  식생 흩뿌리기 끄기(측정용)  ·  &detail=0 지형 세부 무늬 끄기(비교용)
+ *   &actors=<set>  public/actors/_test/<set>/ 의 인물(esau·abraham_old)을 마커 act_<id> 에 놓는다 (r1·r55·r40·r25; 없으면 인물 없음)
+ *   &pose_esau=<클립>  &pose_abraham=<클립>  포즈 클립 접두사 (기본 kneel / lie)  ·  &expr=worry  두 인물 표정 worry=1
  *   &time=night 도 있다 (등불은 무대 마커 light=lamp 에서)
  */
 export interface ViewerState {
@@ -47,6 +54,17 @@ export interface ViewerState {
   probeGap: number;
 }
 
+/**
+ * 인물 배치표: 마커 id → 파일·기본 포즈·보정. 마커 회전이 없어(항등) 앞이 glTF -Z 이므로 보정이 필요하면 여기서 한다 (무대 데이터는 건드리지 않는다).
+ */
+const ACTOR_DEFS: Record<string, { file: string; pose: string; placement: ActorPlacement }> = {
+  abraham: { file: 'abraham_old', pose: 'lie', placement: { dy: 0.03 } },
+  esau: { file: 'esau', pose: 'kneel', placement: {} },
+};
+
+/** 무대 소품에 들어 있는 인물 자리표시 상자 (실제 인물을 켜면 뺀다) */
+const PLACEHOLDER_NODES = ['abraham', 'abraham_head', 'esau', 'esau_head'];
+
 const MARKER_COLORS: Record<MarkerKind, string> = {
   spawn: '#2f9e44', gate: '#7048e8', act: '#f08c00', cam: '#1c7ed6', path: '#868e96',
 };
@@ -57,6 +75,10 @@ export function startViewer(container: HTMLElement): ViewerState {
   const freeze = q.get('freeze') === '1';
   const camNear = q.get('cam') === 'near';
   const clean = q.get('clean') === '1';
+  const actorSet = q.get('actors');
+  const expr = q.get('expr');
+  const actors: Actor[] = [];
+  if (q.get('detail') === '0') setTerrainDetailDefault(0);
   let shotId = q.get('shot');
   let shot: Marker | null = null;
   let shotFov = 45;
@@ -114,9 +136,13 @@ export function startViewer(container: HTMLElement): ViewerState {
   let fpsFrames = 0;
   let fpsTime = 0;
   let hudTime = 0;
+  let waterTime = 0;
 
   const loop = new Loop((dt) => {
     if (!shot) controls.update(dt);
+    if (!freeze) waterTime += dt; // freeze=1(QA 촬영)이면 수면도 멈춰 같은 화면
+    if (!freeze) for (let i = 0; i < actors.length; i++) actors[i].update(dt);
+    updateWater(waterTime);
     if (stage) {
       if (!freeze) probeAngle += dt * 0.25;
       const px = probeCenter.x + Math.cos(probeAngle) * 18;
@@ -152,7 +178,7 @@ export function startViewer(container: HTMLElement): ViewerState {
     hud.style.background = 'rgba(160,20,20,.85)';
   }
 
-  loadStage(stageId)
+  loadStage(stageId, { scatter: q.get('scatter') !== '0', dropNodes: actorSet ? PLACEHOLDER_NODES : undefined })
     .then((s) => {
       stage = s;
       scene.add(s.root);
@@ -179,9 +205,26 @@ export function startViewer(container: HTMLElement): ViewerState {
       if (spawn) probeCenter.copy(spawn.position);
       if (!clean) s.root.add(probe);
       placeCamera(s);
-      state.ready = true;
+      return actorSet ? addActors(s) : undefined;
     })
+    .then(() => { state.ready = true; })
     .catch(fail);
+
+  /** &actors=<set>: 무대 마커 act_<id> 에 인물을 놓는다. 무대 root 에 붙이므로 무대와 함께 해제된다. */
+  async function addActors(s: LoadedStage): Promise<void> {
+    if (!/^[a-z0-9_]+$/.test(actorSet ?? '')) throw new Error(`actors '${actorSet}': invalid set name`);
+    await Promise.all(Object.entries(ACTOR_DEFS).map(async ([id, def]) => {
+      const marker = findMarker(s.markers, 'act', id);
+      if (!marker) return; // 이 무대에 자리가 없는 인물
+      const pose = q.get(`pose_${id}`) ?? def.pose;
+      const actor = await loadActor(id, `./actors/_test/${actorSet}/${def.file}.glb`, { pose });
+      if (!actor.poseName) throw new Error(`actor '${id}': no clip '${pose}'`);
+      if (expr) actor.setExpression(expr, 1);
+      placeActor(actor.root, marker, def.placement);
+      s.root.add(actor.root);
+      actors.push(actor);
+    }));
+  }
 
   /** 구도 마커로 카메라를 놓는다. 세로 화면이면 세로용(cam_<id>_p)이 있으면 그것을 쓴다. */
   function useShot(s: LoadedStage, id: string): boolean {

@@ -1,5 +1,6 @@
 // 스모크 검사: 빌드 → 미리보기 서버 → 헤드리스 크롬으로 무대가 뜨는지 확인하고 스크린샷을 남긴다.
-//   node tools/qa/smoke.mjs [--stage test_dunes] [--out docs/reboot/shots/stage0] [--report docs/reboot/reports/stage0_smoke.json] [--no-build]
+//   node tools/qa/smoke.mjs [--stage test_dunes[,beersheba,...]] [--budget] [--out docs/reboot/shots/stage0] [--report docs/reboot/reports/stage0_smoke.json] [--no-build]
+//   --stage 는 여러 번 또는 쉼표로 여러 무대를 줄 수 있다. --budget: 모바일 드로우콜 ≤ 120, 삼각형 ≤ 250000 을 넘으면 실패 (stage1 §6).
 // 크롬 위치: 환경 변수 CHROME_PATH, 없으면 설치된 Chrome 채널.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,9 +11,13 @@ import { buildApp, startPreview } from './vite.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : dflt);
-const STAGE = opt('--stage', 'test_dunes');
-const OUT = path.join(root, opt('--out', 'docs/reboot/shots/stage0'));
-const REPORT = path.join(root, opt('--report', 'docs/reboot/reports/stage0_smoke.json'));
+const STAGES = argv.flatMap((a, i) => (argv[i - 1] === '--stage' ? a.split(',') : [])).filter(Boolean);
+if (STAGES.length === 0) STAGES.push('test_dunes');
+const STAGE = STAGES.join(',');
+const BUDGET = argv.includes('--budget');
+const BUDGET_MOBILE = { calls: 120, triangles: 250000 };
+const OUT = path.resolve(root, opt('--out', 'docs/reboot/shots/stage0'));
+const REPORT = path.resolve(root, opt('--report', 'docs/reboot/reports/stage0_smoke.json'));
 const PORT = 5175;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,7 +63,7 @@ try {
 
   const cases = [];
   for (const [device, viewport] of Object.entries(DEVICES)) {
-    for (const time of TIMES) cases.push({ device, viewport, time, stage: STAGE, expectError: false });
+    for (const stage of STAGES) for (const time of TIMES) cases.push({ device, viewport, time, stage, expectError: false });
   }
   cases.push({ device: 'desktop', viewport: DEVICES.desktop, time: 'afternoon', stage: 'no_such_stage', expectError: true });
 
@@ -80,7 +85,7 @@ try {
       await sleep(3000); // fps 를 재려면 몇 초 돌린다
       s = await page.evaluate(() => window.__reboot.state());
     }
-    const name = c.expectError ? 'error_missing_stage' : `${c.device}_${c.time}`;
+    const name = c.expectError ? 'error_missing_stage' : STAGES.length > 1 ? `${c.stage}_${c.device}_${c.time}` : `${c.device}_${c.time}`;
     const shot = path.join(OUT, `${name}.png`);
     await page.screenshot({ path: shot });
     const problems = [];
@@ -91,6 +96,10 @@ try {
       if (s.error) problems.push(`error: ${s.error}`);
       if (s.markers.length < 1) problems.push('no markers');
       if (Math.abs(s.probeGap) > 0.01) problems.push(`probe gap ${s.probeGap}`);
+      if (BUDGET && c.device === 'mobile') {
+        if (s.drawCalls > BUDGET_MOBILE.calls) problems.push(`mobile draw calls ${s.drawCalls} > ${BUDGET_MOBILE.calls}`);
+        if (s.triangles > BUDGET_MOBILE.triangles) problems.push(`mobile triangles ${s.triangles} > ${BUDGET_MOBILE.triangles}`);
+      }
       if (s.diagnostics > 0) problems.push(`${s.diagnostics} diagnostics`);
       const unexpected = consoleErrors.filter((e) => !/favicon/.test(e));
       if (unexpected.length) problems.push(`console errors: ${unexpected.join(' | ')}`);
@@ -110,6 +119,6 @@ try {
 }
 
 mkdirSync(path.dirname(REPORT), { recursive: true });
-writeFileSync(REPORT, JSON.stringify({ at: new Date().toISOString(), stage: STAGE, ok: !failed, results }, null, 2) + '\n');
+writeFileSync(REPORT, JSON.stringify({ at: new Date().toISOString(), stage: STAGE, budget: BUDGET ? BUDGET_MOBILE : null, ok: !failed, results }, null, 2) + '\n');
 console.log(`[smoke] ${failed ? 'FAILED' : 'OK'} — report ${path.relative(root, REPORT).split(path.sep).join('/')}`);
 process.exit(failed ? 1 : 0);

@@ -91,6 +91,11 @@ class Terrain:
         me = bpy.data.meshes.new("TERRAIN")
         me.from_pydata(verts, [], faces)
         me.update()
+        # 평면 UV: 지형 전체가 0..1 (SPLAT·MASK 이미지가 읽는 좌표, D1-5)
+        uv = me.uv_layers.new(name="UVMap")
+        for lp in me.loops:
+            vx, vy, _vz = verts[lp.vertex_index]
+            uv.data[lp.index].uv = ((vx + half) / self.size, (vy + half) / self.size)
         for name, values in (("splat", splat), ("mask", mask)):
             attr = me.color_attributes.new(name=name, type="FLOAT_COLOR", domain="POINT")
             for k, v in enumerate(values):
@@ -100,7 +105,37 @@ class Terrain:
         obj["stage_size"] = [self.size, self.size]
         obj["stage_grid"] = [self.grid, self.grid]
         obj["stage_splat_grid"] = [self.splat_grid, self.splat_grid]
+        self.obj = obj
         return obj
+
+    def paint_image(self, name, res, fn):
+        """RGBA 이미지 `name`(SPLAT 또는 MASK)을 res×res 로 만들어 fn(x, y) -> (r, g, b, a) 로 칠한다 (D1-5).
+
+        x, y 는 Blender 월드 좌표(지형 가운데가 원점), 픽셀 중심에서 값을 구한다. 값은 0..1 데이터로 다룬다
+        (Non-Color, 알파도 채널). .blend 에 묶어 저장(pack)하고, TERRAIN 재질에 이미지 텍스처 노드를 달아
+        Blender 에서 텍스처 페인트로 손볼 수 있게 한다. 내보내기는 이 이미지가 있으면 정점 색 대신 읽는다.
+        """
+        half = self.size / 2
+        img = bpy.data.images.new(name, res, res, alpha=True, float_buffer=False)
+        img.colorspace_settings.name = "Non-Color"
+        img.alpha_mode = "CHANNEL_PACKED"
+        buf = [0.0] * (4 * res * res)
+        for j in range(res):
+            y = -half + (j + 0.5) / res * self.size
+            for i in range(res):
+                o = (j * res + i) * 4
+                buf[o:o + 4] = fn(-half + (i + 0.5) / res * self.size, y)
+        img.pixels.foreach_set(buf)
+        img.pack()
+        mat = bpy.data.materials.get("terrain_paint")
+        if mat is None:
+            mat = bpy.data.materials.new("terrain_paint")
+            mat.use_nodes = True
+            self.obj.data.materials.append(mat)
+        node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        node.name = node.label = name
+        return img
 
 
 def _obj(name, bm, mat, col, loc=(0, 0, 0), rot_z=0.0):
@@ -229,6 +264,122 @@ def horizon_ring(name, inner_half, outer, z, mat, col):
     return _obj(name, bm, mat, col)
 
 
+def _orient_up(bm):
+    """면 법선이 위(+z)를 향하게 맞춘다 (한 겹 판의 앞면)."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for fc in bm.faces:
+        if fc.normal.z < 0:
+            fc.normal_flip()
+
+
+def far_ridge(name, center, radius, arc, height, mat, col, seed, steps=18, width=60.0, base_z=-4.0):
+    """원경 산등성이: 무대 바깥 반지름 radius 의 호(arc = (시작°, 끝°), 0 = +x, 반시계)를 따라 선 낮은 삼각 단면 띠.
+
+    height = 꼭대기 z(안팎에서 들쭉날쭉, 시드 고정), 안쪽·바깥쪽 비탈이 base_z 까지 내려간다. 양 끝은 가라앉는다.
+    면 수는 steps×4 삼각형. 재질을 지평선 안개색에 가깝게 잡으면 안개 속으로 녹는다. 플레이 구역 밖에만 둔다.
+    """
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    cx, cy = center
+    cols = []
+    top = base_z + (height - base_z) * 0.6
+    for k in range(steps + 1):
+        a = math.radians(arc[0] + (arc[1] - arc[0]) * k / steps)
+        ca, sa = math.cos(a), math.sin(a)
+        span = height - base_z
+        top = max(base_z + span * 0.35, min(height, top + (rnd.random() - 0.5) * span * 0.9))
+        fade = min(1.0, k / 2, (steps - k) / 2)
+        inner = bm.verts.new((cx + ca * (radius - width), cy + sa * (radius - width), base_z))
+        crest = bm.verts.new((cx + ca * radius, cy + sa * radius, base_z + (top - base_z) * (0.15 + 0.85 * fade)))
+        outer = bm.verts.new((cx + ca * (radius + width), cy + sa * (radius + width), base_z))
+        cols.append((inner, crest, outer))
+    for k in range(steps):
+        (i0, c0, o0), (i1, c1, o1) = cols[k], cols[k + 1]
+        bm.faces.new((i0, i1, c1, c0))
+        bm.faces.new((c0, c1, o1, o0))
+    _orient_up(bm)
+    return _obj(name, bm, mat, col)
+
+
+def far_wall(name, a, b, height, thick, mat, col, z=0.0, merlon=(2.2, 1.6, 7.0),
+             tower=(80.0, 12.0, 1.4), gaps=(), gate_tower=None):
+    """원경 성벽 실루엣: 점 a → b 직선 위의 한 덩어리 메시 (벽 + 성가퀴 + 일정 간격 망루).
+
+    merlon = (폭, 높이, 간격), tower = (간격, 한 변, 벽보다 더 솟는 배율). gaps = [(시작, 끝)] 은 a 에서 잰
+    거리 구간으로 벽·성가퀴를 비운다(성문). gate_tower = (한 변, 높이) 이면 틈 양끝에 문루를 세운다.
+    """
+    ax, ay = a
+    bx, by = b
+    length = math.hypot(bx - ax, by - ay)
+    ang = math.atan2(by - ay, bx - ax)
+    ca, sa = math.cos(ang), math.sin(ang)
+    bm = bmesh.new()
+
+    def add(s0, s1, w, z0, z1):
+        """a→b 축 위 s0..s1, 폭 w, 높이 z0..z1 인 상자"""
+        new = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+        for v in new:
+            along = s0 + (v.co.x + 0.5) * (s1 - s0)
+            across = v.co.y * w
+            v.co = Vector((ax + ca * along - sa * across, ay + sa * along + ca * across,
+                           z + z0 + (v.co.z + 0.5) * (z1 - z0)))
+
+    def open_at(s):
+        return not any(g0 <= s <= g1 for g0, g1 in gaps)
+
+    cuts = [0.0]
+    for g0, g1 in sorted(gaps):
+        cuts += [g0, g1]
+    cuts.append(length)
+    for k in range(0, len(cuts), 2):
+        if cuts[k + 1] - cuts[k] > 0.5:
+            add(cuts[k], cuts[k + 1], thick, 0.0, height)
+    mw, mh, pitch = merlon
+    s = pitch / 2
+    while s < length:
+        if open_at(s):
+            add(s - mw / 2, s + mw / 2, thick * 0.8, height, height + mh)
+        s += pitch
+    tp, tw, tk = tower
+    s = tp / 2
+    while s < length:
+        if open_at(s - tw) and open_at(s + tw):
+            add(s - tw / 2, s + tw / 2, tw, 0.0, height * tk)
+        s += tp
+    if gate_tower:
+        gw, gh = gate_tower
+        for g0, g1 in gaps:
+            add(g0 - gw / 2, g0 + gw / 2, gw, 0.0, gh)
+            add(g1 - gw / 2, g1 + gw / 2, gw, 0.0, gh)
+    return _obj(name, bm, mat, col)
+
+
+def water_ribbon(name, centerline, width, z, mat, col, seg=10.0, across=4):
+    """강 수면: 중심선(점 목록)을 따라 폭 width 로 깔린 평평한 띠 (z 높이). 게임의 출렁임 셰이더가 정점을
+    움직이므로 seg(m) 간격·across 칸으로 나눠 둔다. 재질 이름은 `water` (게임이 이 이름으로 재질을 바꾼다)."""
+    pts = []
+    for k in range(len(centerline) - 1):
+        (x0, y0), (x1, y1) = centerline[k], centerline[k + 1]
+        n = max(1, round(math.hypot(x1 - x0, y1 - y0) / seg))
+        pts += [(x0 + (x1 - x0) * t / n, y0 + (y1 - y0) * t / n) for t in range(n)]
+    pts.append(centerline[-1])
+    bm = bmesh.new()
+    rows = []
+    for k, (x, y) in enumerate(pts):
+        px, py = pts[min(k + 1, len(pts) - 1)]
+        qx, qy = pts[max(k - 1, 0)]
+        dx, dy = px - qx, py - qy
+        d = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / d, dx / d
+        rows.append([bm.verts.new((x + nx * width * (c / across - 0.5), y + ny * width * (c / across - 0.5), z))
+                     for c in range(across + 1)])
+    for k in range(len(rows) - 1):
+        for c in range(across):
+            bm.faces.new((rows[k][c], rows[k][c + 1], rows[k + 1][c + 1], rows[k + 1][c]))
+    _orient_up(bm)
+    return _obj(name, bm, mat, col)
+
+
 def marker(name, loc, col, look_at=None, **props):
     """마커(빈 객체). 로컬 +Y 가 앞, +Z 가 위 (R14). props 는 glTF extras 로 나간다 (예: fov=40)."""
     obj = bpy.data.objects.new(name, None)
@@ -238,7 +389,9 @@ def marker(name, loc, col, look_at=None, **props):
     if look_at is not None:
         d = Vector(look_at) - Vector(loc)
         obj.rotation_mode = "QUATERNION"
-        obj.rotation_quaternion = d.to_track_quat("Y", "Z")
+        # 운영체제마다 삼각함수의 마지막 비트가 달라 Windows·macOS 결과가 어긋난다 → 소수 5자리로 맞춘다
+        q = d.to_track_quat("Y", "Z")
+        obj.rotation_quaternion = [round(c, 5) for c in q]
     for k, v in props.items():
         obj[k] = v
     col.objects.link(obj)

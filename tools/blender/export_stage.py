@@ -53,6 +53,50 @@ def point_colors(me, name, default):
     return [tuple(d.color) for d in attr.data]
 
 
+class MapImage:
+    """Blender 이미지(SPLAT·MASK)에서 읽은 RGBA 지도 (D1-5).
+
+    표본 추출은 고정: UV 에서 **쌍선형(bilinear)**, 픽셀 중심 규약(u·w − 0.5), 가장자리는 끝 픽셀로 고정(clamp).
+    원본 이미지는 Non-Color 로 읽고 알파는 채널 그대로(CHANNEL_PACKED) 다룬다 → 4채널 모두 데이터.
+    """
+
+    def __init__(self, name):
+        img = bpy.data.images.get(name)
+        if img is None:
+            raise LookupError(name)
+        if img.size[0] == 0 or img.size[1] == 0:
+            fail(f"image '{name}' has no pixel data (pack it into the .blend or keep the file next to it)")
+        img.colorspace_settings.name = "Non-Color"
+        img.alpha_mode = "CHANNEL_PACKED"
+        self.name = name
+        self.w, self.h = img.size
+        self.px = array.array("f", bytes(4 * 4 * self.w * self.h))
+        img.pixels.foreach_get(self.px)
+
+    def sample(self, u, v):
+        w, h, px = self.w, self.h, self.px
+        fx, fy = u * w - 0.5, v * h - 0.5
+        x0, y0 = math.floor(fx), math.floor(fy)
+        tx, ty = fx - x0, fy - y0
+        xa, xb = min(max(x0, 0), w - 1), min(max(x0 + 1, 0), w - 1)
+        ya, yb = min(max(y0, 0), h - 1), min(max(y0 + 1, 0), h - 1)
+        out = []
+        for c in range(4):
+            p00, p10 = px[(ya * w + xa) * 4 + c], px[(ya * w + xb) * 4 + c]
+            p01, p11 = px[(yb * w + xa) * 4 + c], px[(yb * w + xb) * 4 + c]
+            out.append((p00 * (1 - tx) + p10 * tx) * (1 - ty) + (p01 * (1 - tx) + p11 * tx) * ty)
+        return tuple(out)
+
+
+def open_map_image(name):
+    try:
+        img = MapImage(name)
+    except LookupError:
+        return None
+    print(f"[export_stage] '{name}' image {img.w}x{img.h} (bilinear via TERRAIN UV)")
+    return img
+
+
 def to_bytes(values):
     out = bytearray(len(values) * 4)
     for k, v in enumerate(values):
@@ -72,8 +116,16 @@ def bake_terrain(obj, size, grid):
     verts = [mw @ v.co for v in me.vertices]
     tris = [tuple(t.vertices) for t in me.loop_triangles]
     bvh = BVHTree.FromPolygons(verts, tris)
-    splat_src = point_colors(me, "splat", (1, 0, 0, 0))
-    mask_src = point_colors(me, "mask", (1, 0, 0, 0))
+    # 이미지(SPLAT·MASK)가 있으면 UV 로 읽고, 없으면 정점 색(splat·mask)을 읽는다 (D1-5)
+    imgs = {"splat": open_map_image("SPLAT"), "mask": open_map_image("MASK")}
+    splat_src = None if imgs["splat"] else point_colors(me, "splat", (1, 0, 0, 0))
+    mask_src = None if imgs["mask"] else point_colors(me, "mask", (1, 0, 0, 0))
+    uvs = None
+    if any(imgs.values()):
+        if me.uv_layers.active is None:
+            fail("TERRAIN has no UV map — SPLAT/MASK images are read through its UVs")
+        uvs = me.uv_layers.active.data
+    tri_loops = [tuple(t.loops) for t in me.loop_triangles]
     top = max(v.z for v in verts) + 10.0
     down = Vector((0.0, 0.0, -1.0))
     heights, splat, mask = [], [], []
@@ -91,8 +143,15 @@ def bake_terrain(obj, size, grid):
             heights.append(loc.z)
             a, b, c = tris[idx]
             w = bary(loc, verts[a], verts[b], verts[c])
-            for src, dst, dflt in ((splat_src, splat, (1, 0, 0, 0)), (mask_src, mask, (1, 0, 0, 0))):
-                if src is None:
+            uv = None
+            if uvs is not None:
+                la, lb, lc = tri_loops[idx]
+                ua, ub, uc = uvs[la].uv, uvs[lb].uv, uvs[lc].uv
+                uv = (w[0] * ua.x + w[1] * ub.x + w[2] * uc.x, w[0] * ua.y + w[1] * ub.y + w[2] * uc.y)
+            for src, dst, dflt, im in ((splat_src, splat, (1, 0, 0, 0), imgs["splat"]), (mask_src, mask, (1, 0, 0, 0), imgs["mask"])):
+                if im is not None:
+                    dst.append(im.sample(uv[0], uv[1]))
+                elif src is None:
                     dst.append(dflt)
                 else:
                     ca, cb, cc = src[a], src[b], src[c]
@@ -198,7 +257,7 @@ def main():
         "props": "props.glb" if has_props else None,
         "sun": template["sun"],
     }
-    with open(os.path.join(OUT, "stage.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(OUT, "stage.json"), "w", encoding="utf-8", newline="\n") as f:  # Windows에서도 LF
         json.dump(manifest, f, ensure_ascii=False, indent=2)
         f.write("\n")
     print(f"[export_stage] {STAGE_ID}: grid {grid[0]}x{grid[1]}, height {hmin}..{hmax} m, props={has_props} -> {OUT}")

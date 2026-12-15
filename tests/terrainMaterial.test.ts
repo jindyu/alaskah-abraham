@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { paletteFromHex } from '../src/world/terrain/terrainColor.ts';
-import { createTerrainMaterial, disposeTerrainMaterial, splatUvScale } from '../src/world/terrain/terrainMaterial.ts';
+import { createTerrainMaterial, disposeTerrainMaterial, splatUvScale, DEFAULT_DETAIL_STRENGTH, setTerrainDetailDefault } from '../src/world/terrain/terrainMaterial.ts';
+import { DETAIL_TILE_SIZE, detailTileValue, generateDetailTiles, sharedDetailTiles } from '../src/world/terrain/detailTiles.ts';
 import type { DataTexture } from 'three';
 import { validManifest } from './helpers.ts';
 
@@ -31,5 +32,44 @@ describe('terrain material (텍스처 칠하기)', () => {
     (m.userData.splatTexture as DataTexture).addEventListener('dispose', () => n++);
     disposeTerrainMaterial(m);
     expect(n).toBe(1);
+  });
+});
+
+describe('세부 무늬 타일 (D1-9)', () => {
+  it('타일 가장자리가 반대쪽과 이어진다 (이음매 없음)', () => {
+    for (let k = 0; k < 4; k++) {
+      for (let i = 0; i < DETAIL_TILE_SIZE; i += 7) {
+        expect(detailTileValue(k, DETAIL_TILE_SIZE, i)).toBeCloseTo(detailTileValue(k, 0, i), 6);
+        expect(detailTileValue(k, i, DETAIL_TILE_SIZE)).toBeCloseTo(detailTileValue(k, i, 0), 6);
+      }
+    }
+  });
+
+  it('결정적이고 값이 낮은 대비 범위 안이다', () => {
+    const a = generateDetailTiles(), b = generateDetailTiles();
+    expect(Array.from(a)).toEqual(Array.from(b));
+    for (let k = 0; k < 4; k++) {
+      let min = 255, max = 0, sum = 0;
+      for (let i = k; i < a.length; i += 4) { min = Math.min(min, a[i]!); max = Math.max(max, a[i]!); sum += a[i]!; }
+      expect(min).toBeGreaterThanOrEqual(0.5 * 255 - 0.31 * 255);
+      expect(max).toBeLessThanOrEqual(0.5 * 255 + 0.31 * 255);
+      expect(max - min).toBeGreaterThan(20);
+      expect(Math.abs(sum / (a.length / 4) - 128)).toBeLessThan(20);
+    }
+  });
+
+  it('공용 텍스처는 하나이고 shared 표시가 있다', () => {
+    const t = sharedDetailTiles();
+    expect(sharedDetailTiles()).toBe(t);
+    expect(t.userData.shared).toBe(true);
+  });
+
+  it('캐시 키가 바뀌었고 세기 기본값이 있다, detail=0 으로 끈다', () => {
+    const m = createTerrainMaterial(null, palette, 10, 10);
+    expect(m.customProgramCacheKey()).toContain('detail');
+    expect((m.userData.detailStrength as { value: number }).value).toBe(DEFAULT_DETAIL_STRENGTH);
+    setTerrainDetailDefault(0);
+    expect((createTerrainMaterial(null, palette, 10, 10).userData.detailStrength as { value: number }).value).toBe(0);
+    setTerrainDetailDefault(DEFAULT_DETAIL_STRENGTH);
   });
 });
