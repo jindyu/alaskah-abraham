@@ -13,3 +13,7 @@ docs/reboot/reports/*_smoke.json
 
 # 스크립트(tools/blender/)가 만드는 .blend 는 로컬 전용 (R18). 손으로 칠한 원본이 생기면 !art/stages/<id>.blend 로 넣는다
 art/stages/*.blend
+
+# 인물 시험본 (1-5): tools/blender/actors/experiments/ 의 스크립트로 다시 만든다. 채택된 인물만 public/actors/ 에 넣는다
+public/actors/_test/
+art/actors/_work/
